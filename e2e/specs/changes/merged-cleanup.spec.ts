@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { startChange, chatCheckpoint } from "../../fixtures/daemon";
-import { expect, expectShared, openChangePanel, test } from "../../fixtures/orso";
+import { expect, expectShared, openChangePanel, openTasks, sharePreview, test } from "../../fixtures/orso";
 
 const BRANCH = "content/merged-post";
 const FILE = "merged-post.md";
@@ -54,9 +54,9 @@ test("merged change shows as merged; Clean up returns to updated main", async ({
   git(projectDir, ["commit", "-m", "checkpoint: merged post"]);
 
   await openChangePanel(page);
-  await page.getByTestId("share-preview").click();
+  await sharePreview(page);
   await expectShared(page);
-  await expect(page.getByTestId("task-status")).toHaveText("Draft");
+  await expect(page.getByTestId("task-status-label")).toHaveText("Draft");
   await expect(page.getByTestId("cleanup-change")).toHaveCount(0);
 
   // The PR is merged on GitHub.
@@ -64,7 +64,7 @@ test("merged change shows as merged; Clean up returns to updated main", async ({
   github.setPrStatus({ draft: false, state: "closed", merged: true });
   await page.reload();
 
-  await expect(page.getByTestId("task-status")).toHaveText("Published", { timeout: 30_000 });
+  await expect(page.getByTestId("task-status-label")).toHaveText("Published", { timeout: 30_000 });
   const cleanup = page.getByTestId("cleanup-change");
   await expect(cleanup).toBeVisible();
   await expect(cleanup).toHaveText(/Clean up/);
@@ -82,7 +82,7 @@ test("merged change shows as merged; Clean up returns to updated main", async ({
 
   // The changes menu no longer lists it.
   await openChangePanel(page);
-  await page.getByTestId("changes-menu").click();
+  await openTasks(page);
   await expect(page.getByTestId("changes-menu-content")).toBeVisible();
   await expect(page.locator(`[data-testid="change-item"][data-branch="${BRANCH}"]`)).toHaveCount(0);
   await expect(page.getByText("No open tasks")).toBeVisible();

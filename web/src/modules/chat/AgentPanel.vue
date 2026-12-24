@@ -9,13 +9,15 @@ const ChatPanel = defineAsyncComponent(() => import("./ChatPanel.vue"));
 const props = withDefaults(
   defineProps<{
     projectId: string;
-    /** Floating host shows minimize/close in the chat header. */
+    /** The floating host puts its own bar over the chat. */
     layout?: "sidebar" | "floating";
+    /** Just the message box, without the header and transcript. */
+    collapsed?: boolean;
   }>(),
   { layout: "sidebar" },
 );
 
-const emit = defineEmits<{ minimize: []; close: [] }>();
+const emit = defineEmits<{ expand: [] }>();
 
 const outbox = useAgentOutboxStore();
 /** Null until the lazy panel has loaded; the outbox waits for it. */
@@ -51,8 +53,8 @@ watch([() => outbox.messages.length, chat], deliverToChat, {
       :project-id="props.projectId"
       :active="true"
       :layout="props.layout"
-      @minimize="emit('minimize')"
-      @close="emit('close')"
+      :collapsed="props.collapsed"
+      @expand="emit('expand')"
     />
   </div>
 </template>

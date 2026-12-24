@@ -62,6 +62,15 @@ describe("CoachMarks", () => {
     expect(card()).toBeNull();
   });
 
+  it("starts again from the first step when asked, even once seen", async () => {
+    seen = ["modes"];
+    const w = await start();
+    (w.vm as unknown as { start(): void }).start();
+    vi.advanceTimersByTime(700);
+    await flushPromises();
+    expect(card()?.textContent).toContain("Edits happen on a task");
+  });
+
   it("can be skipped", async () => {
     await start();
     await click("coach-skip");

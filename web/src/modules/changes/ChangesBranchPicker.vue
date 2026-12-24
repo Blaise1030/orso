@@ -247,7 +247,8 @@ const groups = computed<CommandPaletteGroup<ChangeRow>[]>(() => {
       />
     </UFieldGroup>
   </div>
-  <template v-else>
+  <!-- `trigger` replaces the button that opens the list; the consumer then sets `open`. -->
+  <slot v-else name="trigger">
     <UButton
       color="neutral"
       variant="ghost"
@@ -266,14 +267,14 @@ const groups = computed<CommandPaletteGroup<ChangeRow>[]>(() => {
           variant="subtle"
           size="sm"
           label="DRAFT"
-          class="shrink-0 px-1.5 py-0 text-[10px] font-semibold tracking-wide @max-md/rail:hidden"
+          class="shrink-0 px-1.5 py-0 text-[10px] font-semibold tracking-wide"
           data-testid="working-on"
         />
         <span v-else class="bg-success size-1.5 shrink-0 rounded-full" data-testid="on-live"><span class="sr-only">Live</span></span>
       </template>
       <span class="truncate" data-testid="active-change">{{ triggerLabel }}</span>
     </UButton>
-  </template>
+  </slot>
 
   <UModal
     v-if="!embedded"

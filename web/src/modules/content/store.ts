@@ -350,7 +350,9 @@ export const useContentStore = defineStore("content", () => {
     if (!canLeave()) return;
     const version = ++selectionRequest; selectionPending = true;
     releaseImages();
-    creation.value = null; selectedCollection.value = name; targetBranch = null; entry.value = null; lifecycle.value = null; draftSource.value = ""; draftFields.value = {}; draftItems.value = null; draftBody.value = ""; commitMessage.value = ""; entries.value = []; changedOnDisk.value = false; error.value = null; clearSaveState();
+    // Closing an entry keeps its list on screen while it reloads.
+    const sameList = selectedCollection.value === name;
+    creation.value = null; selectedCollection.value = name; targetBranch = null; entry.value = null; lifecycle.value = null; draftSource.value = ""; draftFields.value = {}; draftItems.value = null; draftBody.value = ""; commitMessage.value = ""; if (!sameList) entries.value = []; changedOnDisk.value = false; error.value = null; clearSaveState();
     try { const next = await daemon.api.listContentEntries(projectId.value, name); if (version === selectionRequest) entries.value = next; }
     catch(e) { if (version === selectionRequest) error.value = errorMessage(e); }
     finally { if (version === selectionRequest) selectionPending = false; }

@@ -16,6 +16,7 @@ import path from "node:path";
 import { test, type Browser, type Frame, type Page } from "@playwright/test";
 
 import { api, pushPullHead, type orsoEnv } from "../fixtures/daemon";
+import { openTaskMenu } from "../fixtures/orso";
 import {
   IMG_DIR,
   openContext,
@@ -199,7 +200,7 @@ async function closeWithin(context: import("@playwright/test").BrowserContext): 
   ]);
 }
 
-/** Docked assistant beside the workspace (the hero), instead of the floating button. */
+/** Docked assistant beside the workspace (the hero), instead of the floating message box. */
 async function docked(page: Page): Promise<void> {
   await page.addInitScript(() => localStorage.setItem("orso.chat.panelLayout", "sidebar"));
 }
@@ -264,12 +265,12 @@ async function showBlog(env: orsoEnv, page: Page): Promise<void> {
 
 async function openStatus(page: Page, state: string): Promise<void> {
   await page.locator(`[data-testid="task-status"][data-state="${state}"]`).waitFor({ timeout: 60_000 });
-  await page.getByTestId("task-status").click();
+  await openTaskMenu(page);
   await settle(page, 800);
 }
 
 async function createTask(page: Page): Promise<void> {
-  await page.getByTestId("header-new-task").click();
+  await page.keyboard.press("ControlOrMeta+n");
   await page.getByTestId("new-change-title").fill(TASK.title);
   await page.getByTestId("new-change-description").fill(TASK.description);
   await page.getByRole("button", { name: "Create task", exact: true }).click();
@@ -300,7 +301,7 @@ async function capture(browser: Browser, scheme: Scheme): Promise<void> {
     stage("start a task");
     // 1. Start a task.
     await page.setViewportSize(CARD);
-    await page.getByTestId("header-new-task").click();
+    await page.keyboard.press("ControlOrMeta+n");
     await page.getByTestId("new-change-title").fill(TASK.title);
     await page.getByTestId("new-change-description").fill(TASK.description);
     await settle(page, 600);
@@ -314,7 +315,7 @@ async function capture(browser: Browser, scheme: Scheme): Promise<void> {
         await showBlog(env, p);
       },
       async (p) => {
-        await p.getByTestId("header-new-task").click();
+        await p.keyboard.press("ControlOrMeta+n");
         await p.waitForTimeout(500);
         await p.getByTestId("new-change-title").pressSequentially(TASK.title, { delay: 45 });
         await p.getByTestId("new-change-description").pressSequentially(TASK.description, { delay: 12 });
@@ -432,6 +433,7 @@ async function capture(browser: Browser, scheme: Scheme): Promise<void> {
     // Share preview: the task becomes a pull request.
     await page.goto(project(env, "preview"));
     await previewReady(page);
+    await openTaskMenu(page);
     await page.getByTestId("share-preview").click();
     await page
       .locator('[data-testid="task-status"]:not([data-state="unshared"])')

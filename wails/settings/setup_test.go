@@ -351,6 +351,16 @@ func TestToursAndRailOrderRoundTrip(t *testing.T) {
 	if s, v := e.raw("POST", "/api/setup/tours", []byte(`{"tour":"modes"}`)); s != 200 || !same(v, obj{"seen": []string{"modes"}}) {
 		t.Fatal(s, v)
 	}
+	// Asked for again: it leaves the list, and stays off it.
+	if s, v := e.raw("POST", "/api/setup/tours", []byte(`{"tour":"modes","seen":false}`)); s != 200 || !same(v, obj{"seen": []string{}}) {
+		t.Fatal(s, v)
+	}
+	if _, v := e.raw("GET", "/api/setup/tours", nil); !same(v, obj{"seen": []string{}}) {
+		t.Fatal(v)
+	}
+	if s, _ := e.raw("POST", "/api/setup/tours", []byte(`{"tour":"modes","seen":"no"}`)); s != 400 {
+		t.Fatal(s)
+	}
 	if _, v := e.raw("GET", "/api/setup/rail-order", nil); !same(v, obj{"order": nil}) {
 		t.Fatal(v)
 	}

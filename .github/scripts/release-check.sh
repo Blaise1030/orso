@@ -6,6 +6,9 @@
 #   F3.1 the 8 CLI tarballs and their .sha256, each holding the Go orso binary for its target
 #   F3.2 scripts/install.sh, pointed at the local files, installs an orso that prints the version
 #   F3.3 homebrew-formula.sh points at those tarballs and checksums
+#   auto-update F6.1 (docs/specs/2026-12-24-auto-update.md; every other F-number
+#        here is from 2026-12-15-remove-rust.md):
+#        each Mac target's orso-<target>.app.zip and .sha256, holding only a validly signed orso.app
 #   and the workflows: no Rust or Tauri, DMG upload needs the Go build, e2e runs the Linux Go binary.
 # F3.2 runs on this machine's own target: Linux x86_64 needs a Linux host (or Docker).
 # usage: .github/scripts/release-check.sh [--no-build]   (macOS; --no-build checks an earlier build)
@@ -67,6 +70,25 @@ for t in $macs; do
   hdiutil detach -quiet "$mnt"
 done
 
+# auto-update F6.1. The updater refuses a zip with a second top-level entry, such as __MACOSX.
+for t in $macs; do
+  f=orso-$t.app.zip
+  [ -f "$dist/$f" ] || { fail "auto-update F6.1 missing $f"; continue; }
+  sha_ok "$f" && pass "auto-update F6.1 $f.sha256 matches" || fail "auto-update F6.1 $f.sha256"
+  top=$(zipinfo -1 "$dist/$f" | cut -d/ -f1 | sort -u)
+  [ "$top" = orso.app ] && pass "auto-update F6.1 $f holds only orso.app" || { fail "auto-update F6.1 $f holds: $top"; continue; }
+  x=$work/x-$f
+  mkdir "$x"
+  unzip -q "$dist/$f" -d "$x"
+  plist=$x/orso.app/Contents/Info.plist
+  id=$(plutil -extract CFBundleIdentifier raw "$plist")
+  ver=$(plutil -extract CFBundleShortVersionString raw "$plist")
+  [ "$id" = io.github.blaise1030.orso ] && [ "$ver" = "$version" ] &&
+    pass "auto-update F6.1 $t: $id, $ver" || fail "auto-update F6.1 $t: id=$id version=$ver"
+  codesign --verify --deep --strict "$x/orso.app" &&
+    pass "auto-update F6.1 $t app signature verifies" || fail "auto-update F6.1 $t app signature"
+done
+
 # F3.1
 for t in $targets; do
   case $t in
@@ -113,6 +135,11 @@ ruby -ryaml -e '
   check[d.keys.sort == %w[build-go upload], "F1.1 desktop-release has only the Go build and the upload (#{d.keys.join(", ")})"]
   check[Array(d["upload"]["needs"]) == ["build-go"] && d["upload"]["if"].nil?, "F1.1 upload needs build-go and fails when it fails"]
   check[d["build-go"]["steps"].any? { |s| s["run"].to_s.include?(".github/scripts/release-dmg.sh") }, "F1.1 build-go runs release-dmg.sh"]
+  steps = d["build-go"]["steps"]
+  at = ->(text) { steps.index { |s| "#{s["run"]} #{s["uses"]}".include?(text) } }
+  zip = at[".github/scripts/check-update-zip.sh "]
+  check[zip && zip.between?(at["release-dmg.sh"], at["actions/upload-artifact"]) && (steps[zip].keys & %w[if continue-on-error]).empty?,
+        "auto-update F6.2 build-go checks every update zip after the build and before the upload"]
   check[!File.read(".github/workflows/release.yml").match?(/rust/i), "F3.1 release.yml has no Rust"]
   check[!File.read(".github/workflows/desktop-release.yml").match?(/tauri|orso-go-/i), "F1.1 desktop-release.yml names no Tauri or orso-go- asset"]
   tap = r["publish"]["steps"].map { |s| s["run"].to_s }.find { |run| run.include?("homebrew-formula.sh") }.to_s
@@ -129,6 +156,8 @@ ruby -ryaml -e '
   check[!e.key?("continue-on-error") && e["steps"].none? { |s| s.key?("continue-on-error") } && e["if"] == "needs.check.outputs.release == " + 39.chr + "true" + 39.chr,
         "F3.4 e2e can fail the release, and skips only when there is nothing to release"]
   check[Array(r["publish"]["needs"]).include?("e2e"), "F3.4 publish waits for e2e"]
+  check[Array(r["publish"]["needs"]).include?("desktop") && r["desktop"]["with"]["attach"] == false && !Array(r["desktop"]["needs"]).include?("publish"),
+        "publish waits for the Mac app and uploads it with everything else"]
   exit(fails == 0 ? 0 : 1)
 ' || fails=$((fails + 1))
 

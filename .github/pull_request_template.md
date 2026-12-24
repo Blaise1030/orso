@@ -14,7 +14,7 @@ Open as a draft until verification passes; mark ready for review after.
 
 ## How it was tested
 
-<!-- The green ci.yml run on the latest commit (link), the local checks you ran (docs/conventions/verification.md) with their results, and tests added or changed. CI is the gate: run it with `gh workflow run ci.yml --ref <branch>` and fix it until green. -->
+<!-- The local checks you ran (docs/conventions/verification.md) with their results, and tests added or changed. CI runs on every push and gates the merge. -->
 
 ## Review
 

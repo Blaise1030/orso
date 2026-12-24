@@ -52,12 +52,14 @@ const props = withDefaults(
   defineProps<{
     projectId: string;
     active: boolean;
-    /** Floating layout adds minimize/close beside the usual header actions. */
+    /** In the floating layout the card around it has the expand and dock buttons. */
     layout?: "sidebar" | "floating";
+    /** Just the message box and what needs an answer; sending asks for the whole chat. */
+    collapsed?: boolean;
   }>(),
   { layout: "sidebar" },
 );
-const emit = defineEmits<{ minimize: []; close: [] }>();
+const emit = defineEmits<{ expand: [] }>();
 const panelLayout = useChatPanelLayout();
 const macDesktop = isMacDesktop();
 const route = useRoute();
@@ -769,6 +771,7 @@ function sendWithPageContext(text: string, previewText = text) {
 }
 
 function submit(text: string) {
+  if (props.collapsed) emit("expand");
   // Badges (picked elements, selections) are sent as their reference text, where they sit.
   const typed = expandReferences(text).trim();
   const previewText = promptPreview(text).trim() || attachments.value.map((a) => a.name).join(", ");
@@ -910,125 +913,105 @@ defineExpose({ insert, insertReference, replaceReference, send: sendWithPageCont
   <div
     data-testid="chat-panel"
     class="text-default bg-transparent flex h-full min-h-0 flex-col"
+    :class="layout === 'floating' && 'justify-end'"
   >
-    <ChatHeader
-      data-testid="chat-header"
-      :title="activeSummary?.title || 'New chat'"
-      new-chat-label="New chat"
-      :data-tauri-drag-region="macDesktop && layout !== 'floating' ? 'deep' : undefined"
-      @new="startNew"
-    >
-      <template #leading>
-        <ChatHistory
-          v-model:open="historyOpen"
-          :chats="chats"
-          :active-id="activeId"
-          :running-ids="store.runningChatIds(projectId)"
-          @pick="store.setActive(projectId, $event)"
-          @remove="removeChat"
-        />
-      </template>
-      <template #title>
-        <ChatTitle class="flex-1 px-1 text-sm" :title="activeSummary?.title || 'New chat'" data-testid="chat-title" />
-      </template>
-      <template #actions>
-        <UBadge
-          v-if="syncPhase"
-          color="neutral"
-          :variant="syncPhaseBadge(syncPhase) === 'outline' ? 'outline' : 'soft'"
-          data-testid="sync-phase"
-          class="shrink-0"
-          :label="PHASE_LABEL[syncPhase]"
-        />
-        <UButton
-          v-if="isSync && !syncTerminal"
-          color="neutral"
-          variant="ghost"
-          size="sm"
-          data-testid="sync-end"
-          :label="SYNC_ACTIONS.end"
-          @click="changes.endSyncChat(projectId, activeSyncSessionId, activeId ?? undefined)"
-        />
-      </template>
-      <template v-if="layout === 'floating'" #end>
-        <UButton
-          color="neutral"
-          variant="ghost"
-          size="sm"
-          icon="i-hugeicons-sidebar-right"
-          aria-label="Move chat to the sidebar"
-          title="Move to sidebar"
-          class="group"
-          :ui="{ leadingIcon: 'transition-transform duration-200 ease-out [@media(hover:hover)]:group-hover:translate-x-0.5 motion-reduce:transition-none' }"
-          data-testid="agent-dock-sidebar"
-          @click="panelLayout.set('sidebar')"
-        />
-        <UButton
-          color="neutral"
-          variant="ghost"
-          size="sm"
-          icon="i-hugeicons-minus-sign"
-          aria-label="Minimize agent"
-          data-testid="agent-minimize"
-          @click="emit('minimize')"
-        />
-      </template>
-      <template v-else #end>
-        <UButton
-          color="neutral"
-          variant="ghost"
-          size="sm"
-          icon="i-hugeicons-square-arrow-up-right"
-          aria-label="Pop the chat out into a floating window"
-          title="Pop out"
-          class="group"
-          :ui="{ leadingIcon: 'transition-transform duration-200 ease-out [@media(hover:hover)]:group-hover:translate-x-px [@media(hover:hover)]:group-hover:-translate-y-px motion-reduce:transition-none' }"
-          data-testid="agent-pop-out"
-          @click="panelLayout.set('floating')"
-        />
-      </template>
-    </ChatHeader>
+    <div v-show="!collapsed" class="contents">
+      <ChatHeader
+        data-testid="chat-header"
+        :title="activeSummary?.title || 'New chat'"
+        new-chat-label="New chat"
+        :data-tauri-drag-region="macDesktop && layout !== 'floating' ? 'deep' : undefined"
+        @new="startNew"
+      >
+        <template #leading>
+          <ChatHistory
+            v-model:open="historyOpen"
+            :chats="chats"
+            :active-id="activeId"
+            :running-ids="store.runningChatIds(projectId)"
+            @pick="store.setActive(projectId, $event)"
+            @remove="removeChat"
+          />
+        </template>
+        <template #title>
+          <ChatTitle class="flex-1 px-1 text-sm" :title="activeSummary?.title || 'New chat'" data-testid="chat-title" />
+        </template>
+        <template #actions>
+          <UBadge
+            v-if="syncPhase"
+            color="neutral"
+            :variant="syncPhaseBadge(syncPhase) === 'outline' ? 'outline' : 'soft'"
+            data-testid="sync-phase"
+            class="shrink-0"
+            :label="PHASE_LABEL[syncPhase]"
+          />
+          <UButton
+            v-if="isSync && !syncTerminal"
+            color="neutral"
+            variant="ghost"
+            size="sm"
+            data-testid="sync-end"
+            :label="SYNC_ACTIONS.end"
+            @click="changes.endSyncChat(projectId, activeSyncSessionId, activeId ?? undefined)"
+          />
+        </template>
+        <template v-if="layout !== 'floating'" #end>
+          <UButton
+            color="neutral"
+            variant="ghost"
+            size="sm"
+            icon="i-hugeicons-square-arrow-up-right"
+            aria-label="Pop the chat out into a floating window"
+            title="Pop out"
+            class="group"
+            :ui="{ leadingIcon: 'transition-transform duration-200 ease-out [@media(hover:hover)]:group-hover:translate-x-px [@media(hover:hover)]:group-hover:-translate-y-px motion-reduce:transition-none' }"
+            data-testid="agent-pop-out"
+            @click="panelLayout.set('floating')"
+          />
+        </template>
+      </ChatHeader>
 
-    <div
-      v-if="loadingChat"
-      class="text-muted flex min-h-0 flex-1 items-start gap-2 p-3 text-sm"
-      role="status"
-      data-testid="chat-loading"
-    >
-      <UIcon name="i-hugeicons-loading-03" class="size-4 animate-spin" aria-hidden="true" />
-      <span>Loading chat…</span>
+      <div
+        v-if="loadingChat"
+        class="text-muted flex min-h-0 flex-1 items-start gap-2 p-3 text-sm"
+        role="status"
+        data-testid="chat-loading"
+      >
+        <UIcon name="i-hugeicons-loading-03" class="size-4 animate-spin" aria-hidden="true" />
+        <span>Loading chat…</span>
+      </div>
+      <ChatEmpty
+        v-else-if="messages.length === 0"
+        title="What should we change?"
+        description="Your assistant edits your site and saves a checkpoint after each turn."
+        :suggestions="SUGGESTIONS"
+        suggestion-testid="chat-suggestion"
+        @pick="suggest"
+      />
+      <!-- The working indicator floats over the bottom edge; keep the last line clear of it. -->
+      <ChatTranscript
+        v-else
+        :messages="visibleMessages"
+        :streaming="streaming"
+        :can-load-earlier="windowStart > 0"
+        :list-class="['gap-4 p-3', streaming && 'pb-10']"
+        @load-earlier="loadEarlierMessages"
+      >
+        <template #default="{ message: m }">
+          <ChatMessage
+            data-testid="chat-message"
+            :project-id="projectId"
+            :message="m"
+            :provider="provider"
+            :streaming="streaming && m.id === messages.at(-1)?.id"
+            @assistant-action="handleAssistantAction($event.action, $event.provider)"
+            @edit-message="insert"
+          />
+        </template>
+      </ChatTranscript>
     </div>
-    <ChatEmpty
-      v-else-if="messages.length === 0"
-      title="What should we change?"
-      description="Your assistant edits your site and saves a checkpoint after each turn."
-      :suggestions="SUGGESTIONS"
-      suggestion-testid="chat-suggestion"
-      @pick="suggest"
-    />
-    <!-- The working indicator floats over the bottom edge; keep the last line clear of it. -->
-    <ChatTranscript
-      v-else
-      :messages="visibleMessages"
-      :streaming="streaming"
-      :can-load-earlier="windowStart > 0"
-      :list-class="['gap-4 p-3', streaming && 'pb-10']"
-      @load-earlier="loadEarlierMessages"
-    >
-      <template #default="{ message: m }">
-        <ChatMessage
-          data-testid="chat-message"
-          :project-id="projectId"
-          :message="m"
-          :provider="provider"
-          :streaming="streaming && m.id === messages.at(-1)?.id"
-          @assistant-action="handleAssistantAction($event.action, $event.provider)"
-          @edit-message="insert"
-        />
-      </template>
-    </ChatTranscript>
 
-    <div class="relative flex shrink-0 flex-col gap-2 p-2">
+    <div :class="['relative flex flex-col gap-2 p-2', collapsed ? 'min-h-0 overflow-y-auto pt-1' : 'shrink-0']">
       <UButton
         v-if="tailTrimmed"
         color="neutral"
@@ -1048,7 +1031,7 @@ defineExpose({ insert, insertReference, replaceReference, send: sendWithPageCont
       >
         <div
           v-if="streaming"
-          class="text-muted pointer-events-none absolute bottom-full left-3 flex items-center gap-1.5 py-1 text-xs"
+          :class="['text-muted pointer-events-none flex items-center gap-1.5 text-xs', collapsed ? 'px-1' : 'absolute bottom-full left-3 py-1']"
           role="status"
           data-testid="chat-working"
         >

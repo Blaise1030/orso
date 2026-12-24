@@ -59,44 +59,57 @@ async function setup(start: string, waiting = 0) {
     ],
   });
   await router.push(start);
-  const w = mount(RouterView, { global: { plugins: [router, queryPlugin().plugin] } });
+  const w = mount(RouterView, { attachTo: document.body, global: { plugins: [router, queryPlugin().plugin] } });
   mounted.push(w);
   await flushPromises();
   return { w, router };
 }
 
-it("links each tab and marks the current one, including nested pages", async () => {
-  const { w, router } = await setup("/p/my%20site/content/blog/welcome");
-  expect(w.get('[data-testid="workspace-tab-content"]').attributes("aria-current")).toBe("page");
-  expect(w.get('[data-testid="workspace-tab-preview"]').attributes("aria-current")).toBeUndefined();
-  expect(w.get('[data-testid="workspace-tab-code"]').attributes("href")).toBe("/p/my%20site/code");
-
-  await w.get('[data-testid="workspace-tab-code"]').trigger("click"); await flushPromises();
-  expect(router.currentRoute.value.name).toBe("project-code");
-  expect(w.get('[data-testid="workspace-tab-code"]').attributes("aria-current")).toBe("page");
-
-});
-
-it("shows the label only on the selected tab, without animating", async () => {
-  const { w } = await setup("/p/site/content");
-  const label = (id: string) => w.find(`[data-testid="rail-tab-label"][data-tab="${id}"]`);
-  expect(label("content").text()).toBe("Content");
-  expect(label("preview").exists()).toBe(false);
-  expect(w.get('[data-testid="workspace-tab-content"]').classes()).not.toContain("transition-all");
-
-  await w.get('[data-testid="workspace-tab-code"]').trigger("click");
+type Rail = Awaited<ReturnType<typeof setup>>["w"];
+const trigger = (w: Rail) => w.get('[data-testid="rail-tabs"]');
+/** A tab in the open menu, which is teleported to the body. */
+const tab = (id: string) => document.body.querySelector<HTMLElement>(`[data-testid="workspace-tab-${id}"]`);
+const tabIds = () =>
+  [...document.body.querySelectorAll('[data-testid^="workspace-tab-"]')].map((t) => t.getAttribute("data-testid")!.slice("workspace-tab-".length));
+async function openMenu(w: Rail) {
+  await trigger(w).trigger("click");
   await flushPromises();
-  expect(label("code").text()).toBe("Code");
-  expect(label("content").exists()).toBe(false);
+}
+
+it("links each tab in the menu and marks the current one, including nested pages", async () => {
+  const { w, router } = await setup("/p/my%20site/content/blog/welcome");
+  await openMenu(w);
+  expect(tab("content")!.getAttribute("aria-current")).toBe("page");
+  expect(tab("preview")!.getAttribute("aria-current")).toBeNull();
+  expect(tab("code")!.getAttribute("href")).toBe("/p/my%20site/code");
+
+  tab("code")!.click();
+  await flushPromises();
+  expect(router.currentRoute.value.name).toBe("project-code");
+  await openMenu(w);
+  expect(tab("code")!.getAttribute("aria-current")).toBe("page");
 });
 
-it("renders Settings as the last tab, linking to the project's settings", async () => {
+it("names the open tab on the menu button, and follows it", async () => {
+  const { w, router } = await setup("/p/site/content");
+  expect(trigger(w).text()).toBe("Content");
+  expect(trigger(w).attributes("aria-label")).toBe("Go to: Content");
+  await router.push("/p/site/code");
+  await flushPromises();
+  expect(trigger(w).text()).toBe("Code");
+});
+
+it("still offers the menu on a page that is not one of the tabs", async () => {
+  const { w } = await setup("/p/site/history");
+  expect(trigger(w).text()).toBe("Go to");
+});
+
+it("lists Settings last, linking to the project's settings", async () => {
   const { w } = await setup("/p/my%20site/preview");
-  // Review lives in the footer, so it is left out here.
-  const tabs = w.findAll('[data-testid^="workspace-tab-"]:not([data-testid="workspace-tab-review"])');
-  expect(tabs.at(-1)!.attributes("data-testid")).toBe("workspace-tab-settings");
-  expect(tabs.at(-1)!.attributes("href")).toBe("/p/my%20site/settings");
-  expect(tabs.at(-1)!.attributes("aria-label")).toBe("Settings");
+  await openMenu(w);
+  expect(tabIds().at(-1)).toBe("settings");
+  expect(tab("settings")!.getAttribute("href")).toBe("/p/my%20site/settings");
+  expect(tab("settings")!.textContent).toContain("Settings");
 });
 
 it("is a horizontal strip for the top bar, not a full-height column", async () => {
@@ -110,34 +123,19 @@ it("is a horizontal strip for the top bar, not a full-height column", async () =
   expect(rail.attributes("data-tauri-drag-region")).toBeUndefined();
 });
 
-it("starts with what you're working on, then the tabs", async () => {
-  const { w } = await setup("/p/site/preview");
-  const start = w.get('[data-testid="project-rail-start"]').element;
-  const divider = w.get('[data-testid="project-rail-home-divider"]').element;
-  const first = w.get('[data-testid="rail-tab-item-preview"]').element;
-  // Working on (with back, inside a task) → divider → first tab.
-  expect(w.find('[data-testid="project-rail-home"]').exists()).toBe(false);
-  expect(start.compareDocumentPosition(divider) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(divider.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(w.find('[data-testid="project-rail-back"]').exists()).toBe(false);
-  expect(w.find('[data-testid="project-rail-forward"]').exists()).toBe(false);
-});
-
 it("keeps Review out of the edit tabs, in a Reviews · Drafts switch with its count (F8.3)", async () => {
   const { w } = await setup("/p/site/preview", 2);
-  expect(order(w)).toEqual(["preview", "content", "design", "code", "settings"]);
-  expect(w.find('[data-testid="workspace-tab-review"]').exists()).toBe(false);
-  expect(w.find('[data-testid="workspace-tab-history"]').exists()).toBe(false);
+  await openMenu(w);
+  expect(tabIds()).toEqual(["preview", "content", "design", "code", "settings"]);
   expect(w.get('[data-testid="mode-switch"]').text()).toMatch(/Reviews\s*2\s*Drafts/);
   expect(w.get('[data-testid="place-build"]').attributes("aria-current")).toBe("page");
 });
 
-it("in Review hides the task picker and edit tabs, and Drafts goes back to the last tab", async () => {
+it("in Review hides the edit tabs, and Drafts goes back to the last tab", async () => {
   const { w, router } = await setup("/p/site/content", 2);
   await router.push("/p/site/review"); await flushPromises();
   expect(w.get('[data-testid="place-review"]').attributes("aria-current")).toBe("page");
-  expect(w.find('[data-testid="project-rail-start"]').exists()).toBe(false);
-  expect(order(w)).toEqual([]);
+  expect(w.find('[data-testid="rail-tabs"]').exists()).toBe(false);
   expect(w.get('[data-testid="place-build"]').attributes("href")).toBe("/p/site/content");
 });
 
@@ -150,11 +148,6 @@ it("reloads the review inbox when the project changes", async () => {
   w.unmount();
 });
 
-const order = (w: Awaited<ReturnType<typeof setup>>["w"]) =>
-  w
-    .findAll('[data-testid^="workspace-tab-"]')
-    .map((t) => t.attributes("data-testid")!.slice("workspace-tab-".length));
-
 afterEach(() => {
   mounted.splice(0).forEach((w) => w.unmount());
   document.body.innerHTML = "";
@@ -162,33 +155,29 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it("cannot be reordered: tabs are not draggable and Alt+arrows do nothing", async () => {
-  const { w } = await setup("/p/site/preview");
-  expect(w.find('[draggable="true"]').exists()).toBe(false);
-  await w.get('[data-testid="workspace-tab-content"]').trigger("keydown", { key: "ArrowRight", altKey: true });
-  expect(order(w)).toEqual(["preview", "content", "design", "code", "settings"]);
-  expect(localStorage.getItem("orso.rail.order")).toBeNull();
-});
 
 it("keeps tabs missing from a saved order, and drops unknown ones", async () => {
   localStorage.setItem("orso.rail.order", JSON.stringify(["code", "gone", "preview"]));
   const { w } = await setup("/p/site/preview");
-  expect(order(w)).toEqual(["code", "preview", "content", "design", "settings"]);
+  await openMenu(w);
+  expect(tabIds()).toEqual(["code", "preview", "content", "design", "settings"]);
 });
 
 it("has no Code tab until Code is turned on in Settings", async () => {
   setFeature("code", false);
   const { w } = await setup("/p/site/preview");
-  expect(order(w)).toEqual(["preview", "content", "design", "settings"]);
+  await openMenu(w);
+  expect(tabIds()).toEqual(["preview", "content", "design", "settings"]);
   setFeature("code", true);
   await flushPromises();
-  expect(order(w)).toContain("code");
+  expect(tabIds()).toContain("code");
 });
 
 it("has no Plugins tab or key until Plugins is turned on, then shows it at once", async () => {
   // Not on the first tab, so a key that opened Plugins and got sent back would still show.
   const { w, router } = await setup("/p/site/content");
-  expect(order(w)).not.toContain("plugins");
+  await openMenu(w);
+  expect(tabIds()).not.toContain("plugins");
   const push = vi.spyOn(router, "push");
   modDigit(5);
   await flushPromises();
@@ -197,7 +186,7 @@ it("has no Plugins tab or key until Plugins is turned on, then shows it at once"
 
   setFeature("plugins", true);
   await flushPromises();
-  expect(order(w)).toEqual(["preview", "content", "design", "code", "plugins", "settings"]);
+  expect(tabIds()).toEqual(["preview", "content", "design", "code", "plugins", "settings"]);
   modDigit(5);
   await flushPromises();
   expect(router.currentRoute.value.name).toBe("project-plugins");
@@ -223,7 +212,8 @@ it("keeps a Go to key on its tab when the rail's saved order changes", async () 
   localStorage.setItem("orso.rail.order", JSON.stringify(["code", "preview", "content", "design", "plugins", "settings"]));
   const { w, router } = await setup("/p/site/preview");
   // The saved order is in effect: Code is drawn first, yet Mod+2 is still Content, not the tab in second place.
-  expect(order(w)[0]).toBe("code");
+  await openMenu(w);
+  expect(tabIds()[0]).toBe("code");
   modDigit(2);
   await flushPromises();
   expect(router.currentRoute.value.name).toBe("project-content");
@@ -234,7 +224,7 @@ it("ignores the Go to keys in Reviews", async () => {
   for (const n of [1, 2, 3, 4, 5, 6]) modDigit(n);
   await flushPromises();
   expect(router.currentRoute.value.name).toBe("project-review");
-  expect(w.find('[data-testid="workspace-tab-preview"]').exists()).toBe(false);
+  expect(w.find('[data-testid="rail-tabs"]').exists()).toBe(false);
 });
 
 it("Mod+Shift+R goes to Reviews, and back to the tab it left", async () => {
@@ -264,44 +254,39 @@ it("handles none of its keys once the rail is gone, and leaves them to the brows
   expect(push).not.toHaveBeenCalled();
 });
 
-// The tooltip opens after a pause on the tab, and its text is teleported to the body.
-async function hoverTab(w: Awaited<ReturnType<typeof setup>>["w"], testid: string) {
-  vi.useFakeTimers();
-  try {
-    await w.get(`[data-testid="${testid}"]`).trigger("pointermove", { pointerType: "mouse" });
-    await vi.advanceTimersByTimeAsync(400);
-  } finally {
-    vi.useRealTimers();
-  }
-  await flushPromises();
-  return document.body.querySelector('[role="tooltip"]')?.textContent ?? null;
-}
+/** The keys a tab shows beside its name in the menu. */
+const keysOf = (id: string) => [...tab(id)!.querySelectorAll("kbd")].map((k) => k.textContent!.trim()).join(" ");
 
-it("hovering a tab that is not selected shows its name and key (F3.1)", async () => {
+it("shows each tab's key in the menu (F3.1)", async () => {
   const { w } = await setup("/p/site/preview");
-  expect(await hoverTab(w, "workspace-tab-content")).toBe("Content ⌘2");
+  await openMenu(w);
+  expect(tab("content")!.textContent).toContain("Content");
+  expect(keysOf("content")).toBe("⌘2");
 });
 
 it("shows Ctrl+2 outside macOS (F3.1)", async () => {
   vi.stubGlobal("navigator", { platform: "Win32", userAgent: "" });
   const { w } = await setup("/p/site/preview");
-  expect(await hoverTab(w, "workspace-tab-content")).toBe("Content Ctrl+2");
+  await openMenu(w);
+  expect(keysOf("content")).toBe("Ctrl+2");
 });
 
 it("keeps a tab's key with the tab when the rail is reordered (F3.1)", async () => {
   localStorage.setItem("orso.rail.order", JSON.stringify(["code", "preview", "content", "design", "plugins", "settings"]));
   const { w } = await setup("/p/site/preview");
-  expect(await hoverTab(w, "workspace-tab-code")).toBe("Code ⌘4");
+  await openMenu(w);
+  expect(keysOf("code")).toBe("⌘4");
 });
 
 it("shows a tab's new key without a reload, and none when it has none (F3.3)", async () => {
   const { w } = await setup("/p/site/preview");
+  await openMenu(w);
   setBinding("go:content", "Mod+Shift+K");
   await flushPromises();
-  expect(await hoverTab(w, "workspace-tab-content")).toBe("Content ⇧⌘K");
+  expect(keysOf("content")).toBe("⇧⌘K");
   clearBinding("go:content");
   await flushPromises();
-  expect(await hoverTab(w, "workspace-tab-content")).toBe("Content");
+  expect(keysOf("content")).toBe("");
 });
 
 it("the mode you are not in shows the key that switches to it, and follows a changed key (F3.1, F3.3)", async () => {
@@ -323,10 +308,6 @@ it("in Reviews, Drafts carries the switch key and Reviews does not (F3.1)", asyn
   expect(w.get('[data-testid="place-review"]').attributes("title")).toBe("Reviews");
 });
 
-it("gives the selected tab no tooltip, as before (F3.1)", async () => {
-  const { w } = await setup("/p/site/content");
-  expect(await hoverTab(w, "workspace-tab-content")).toBeNull();
-});
 
 it("writes the Reviews / Drafts key the Ctrl way outside macOS (F3.1)", async () => {
   vi.stubGlobal("navigator", { platform: "Win32", userAgent: "" });

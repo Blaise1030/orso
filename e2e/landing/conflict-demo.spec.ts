@@ -16,6 +16,7 @@ import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 
 import { startChange } from "../fixtures/daemon";
+import { showTask } from "../fixtures/orso";
 import { Demo } from "./demokit/demokit";
 import { openContext, POST, POST_FILE, previewReady, project, settle, startDemo, type Scheme } from "./demo";
 
@@ -102,6 +103,8 @@ test("the assistant combines two edits to the same paragraph", async ({ browser 
     await demo.pause(3500);
     await demo.zoomOut();
     await demo.caption("Sync with the live site");
+    await showTask(page);
+    await demo.click(page.getByTestId("task-status"));
     await demo.click(page.getByTestId("get-latest"));
     const panel = page.getByTestId("chat-panel");
     await expect(panel).toBeVisible({ timeout: 60_000 });

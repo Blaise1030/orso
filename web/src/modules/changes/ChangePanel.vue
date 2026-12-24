@@ -72,7 +72,7 @@ const ui = { base: "size-7 justify-center rounded-md", leadingIcon: "size-4" };
       active-color="primary"
       active-variant="soft"
       :ui="{
-        base: 'relative h-7 items-center justify-center gap-1.5 rounded-full px-2',
+        base: 'relative h-7 items-center justify-center gap-1.5 rounded-md px-2',
         leadingIcon: 'size-4',
       }"
       :class="railEnd ? undefined : 'mr-1 shadow-xs'"

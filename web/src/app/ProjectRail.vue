@@ -49,7 +49,7 @@ const tabs = computed(() =>
   order.value.filter((id) => !isTabHidden(id)).map((id) => byId.get(id)!),
 );
 const buildTab = computed(() => lastBuildTab.value ?? tabs.value[0]?.id ?? "preview");
-/** The key that opens a tab, for its tooltip: tabs without a "Go to" action have none. */
+/** The key that opens a tab, shown in the menu: tabs without a "Go to" action have none. */
 const tabKbds = (tab: ProjectTab) => (GO_TABS.some((t) => t === tab) ? bindingKbds(`go:${tab}` as ActionId) : []);
 /** "Reviews (⇧⌘R)": the name, then the key when the switch has one. The key goes to the other mode, so the segment you are on shows no key. */
 const withHint = (label: string, id: ActionId, isCurrent: boolean) => {
@@ -90,12 +90,11 @@ useActionHandler("reviewMode", () => {
   void router.push(projectPath(props.projectId, reviewing.value ? buildTab.value : "review"));
 });
 
-/** The rail's tabs with their route and, when the tab has a "Go to" key, a tooltip showing it. */
+/** The rail's tabs with their route and, when the tab has a "Go to" key, that key. */
 const railTabs = computed<RailTab<RouteLocationRaw>[]>(() =>
   tabs.value.map((tab) => ({
     ...tab,
     to: projectPath(props.projectId, tab.id),
-    tooltip: tab.label,
     kbds: tabKbds(tab.id),
   })),
 );
@@ -110,11 +109,10 @@ const railTabs = computed<RailTab<RouteLocationRaw>[]>(() =>
       :tabs="railTabs"
       :active-tab="active"
       :link="RouterLink"
-      :labels="{ rail: 'Project', mode: 'Mode', tabs: 'Edit tabs' }"
+      :labels="{ rail: 'Project', mode: 'Mode', tabs: 'Go to' }"
     >
-      <!-- What you are working on: the task (change) picker. -->
-      <template #start><slot name="start" /></template>
-      <template #footer="{ reviewing: isReviewing, fold }"><slot name="footer" :reviewing="isReviewing" :fold="fold" /></template>
+      <template #tools><slot name="tools" /></template>
+      <template #footer="{ reviewing: isReviewing }"><slot name="footer" :reviewing="isReviewing" /></template>
     </ProjectRailView>
   </TooltipProvider>
 </template>

@@ -53,17 +53,17 @@ export default defineConfig(({ mode }) => ({
         // Menus are frosted glass: the page shows through, blurred.
         dropdownMenu: { slots: { content: "bg-default/80 backdrop-blur-xl" } },
         contextMenu: { slots: { content: "bg-default/80 backdrop-blur-xl" } },
-        // Single-line fields are pills like the buttons; a textarea keeps a soft corner so lines fit.
-        input: { slots: { base: "rounded-full" } },
-        inputNumber: { slots: { base: "rounded-full" } },
-        inputMenu: { slots: { base: "rounded-full", content: "bg-default/80 backdrop-blur-xl" } },
-        inputTags: { slots: { base: "rounded-full" } },
-        select: { slots: { base: "rounded-full", content: "bg-default/80 backdrop-blur-xl" } },
-        selectMenu: { slots: { base: "rounded-full", content: "bg-default/80 backdrop-blur-xl" } },
-        textarea: { slots: { base: "rounded-xl" } },
+        // Fields share the buttons' corner.
+        input: { slots: { base: "rounded-md" } },
+        inputNumber: { slots: { base: "rounded-md" } },
+        inputMenu: { slots: { base: "rounded-md", content: "bg-default/80 backdrop-blur-xl" } },
+        inputTags: { slots: { base: "rounded-md" } },
+        select: { slots: { base: "rounded-md", content: "bg-default/80 backdrop-blur-xl" } },
+        selectMenu: { slots: { base: "rounded-md", content: "bg-default/80 backdrop-blur-xl" } },
+        textarea: { slots: { base: "rounded-md" } },
         button: {
-          // Every button is a pill; pressing scales it down a touch, so a click is felt at once.
-          slots: { base: "rounded-full transition-[color,background-color,border-color,box-shadow,scale] duration-150 ease-out active:scale-[0.97] motion-reduce:active:scale-100 disabled:active:scale-100 aria-disabled:active:scale-100" },
+          // Pressing scales it down a touch, so a click is felt at once.
+          slots: { base: "rounded-md transition-[color,background-color,border-color,box-shadow,scale] duration-150 ease-out active:scale-[0.97] motion-reduce:active:scale-100 disabled:active:scale-100 aria-disabled:active:scale-100" },
           // Secondary (neutral subtle) buttons are white like outline ones; grey `soft` stays for
           // selected states.
           compoundVariants: [

@@ -66,7 +66,7 @@ content:
 | `list` | boolean | `false` | The file holds a list of items. JSON, YAML and CSV only. |
 | `singleton` | boolean | `false` | Treat a collection as one entry, named after the collection. |
 | `filename` | string or object | none | How new entries are named (see below). |
-| `view` | object | none | Columns, sorting, search and layout of the entry list (see below). |
+| `view` | object | none | Names, sorting, filters, search and layout of the entry list (see below). |
 | `operations` | object | all on | Turn creating, renaming or deleting off (see below). |
 | `icon` | string | per type | Sidebar icon (see below). |
 | `create` | object | none | `create.label` is the text of the new-entry button. |
@@ -153,19 +153,18 @@ content:
 | Key | Type | Default | What it does |
 | --- | ---- | ------- | ------------ |
 | `layout` | `list` or `tree` | `list` | `tree` shows nested folders, which you can fold. |
-| `fields` | list of strings | none | Columns of the list. Without it, the list shows entry names. Dotted paths such as `author.name` reach into objects. |
-| `primary` | string | `title` if listed in `fields`, else the entry name | The column that opens the entry. |
-| `sort` | list of strings | `fields` | Columns you can sort by, by clicking the heading. |
+| `fields` | list of strings | none | Fields you can sort and filter the list by. Without it, you can sort by entry name only. Dotted paths such as `author.name` reach into objects. |
+| `primary` | string | `title` if listed in `fields`, else the entry name | The field shown as the entry's name in the list. |
+| `sort` | list of strings | `fields` | Fields offered under **Sort by** in the **Sort and filter** menu. |
 | `search` | list of strings | `fields` plus the entry name | What the search box matches. |
-| `default.sort` | string | `primary` | The column the list is sorted by when it opens. |
+| `default.sort` | string | `primary` | The field the list is sorted by when it opens. |
 | `default.order` | `asc` or `desc` | `asc` | The order it is sorted in. |
-| `default.search` | string | empty | Text already in the search box. |
 | `node` | string or object | none | Tree only: the file that stands for its folder, such as `index.md`. |
 | `node.filename` | string | required in the object | The same file name, when you also set `hideDirs`. |
 | `node.hideDirs` | `nodes`, `others` or `all` | none | Tree only: folders to leave out. `nodes` hides folders that have the node file and shows that file as an entry. `others` hides folders without one. `all` hides every folder. |
 | `foldersFirst` | boolean | `false` | Tree only: list folders before entries. |
 
-Without `fields`, the list is sorted by entry name, A to Z.
+Without `fields`, the list is sorted by entry name, A to Z. A tree has no **Sort and filter** menu.
 
 ```yaml
 content:

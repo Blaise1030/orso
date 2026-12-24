@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from "vitest";
-import { mount } from "@vue/test-utils";
+import { flushPromises, mount } from "@vue/test-utils";
 import ProjectRailView from "./ProjectRailView.vue";
 
 const labels = { rail: "Project", mode: "Mode", tabs: "Edit tabs" };
@@ -14,15 +14,18 @@ const tabs = [
 ];
 
 describe("ProjectRailView", () => {
-  it("names only the active tab and fills the start and footer slots", () => {
+  it("names the active tab, lists them all in its menu, and fills the footer slot", async () => {
     const w = mount(ProjectRailView, {
       props: { modes, mode: "build", tabs, activeTab: "preview", labels },
-      slots: { start: "<b>Task</b>", footer: "<i>Actions</i>" },
+      slots: { footer: "<i>Actions</i>" },
+      attachTo: document.body,
     });
-    expect(w.get("[data-testid='rail-tab-label']").text()).toBe("Preview");
-    expect(w.findAll("[data-testid^='workspace-tab-']")).toHaveLength(2);
-    expect(w.get("[data-testid='project-rail-start']").text()).toBe("Task");
+    expect(w.get("[data-testid='rail-tabs']").text()).toBe("Preview");
+    await w.get("[data-testid='rail-tabs']").trigger("click");
+    await flushPromises();
+    expect([...document.body.querySelectorAll("[data-testid^='workspace-tab-']")].map((t) => t.textContent!.trim())).toEqual(["Preview", "Content"]);
     expect(w.get("[data-testid='project-rail-footer']").text()).toBe("Actions");
+    w.unmount();
   });
 
   it("hides the task and tabs while reviewing, and reports a mode switch", async () => {

@@ -259,7 +259,6 @@ describe("pending images in the draft", () => {
     const router = await contentRouter();
     w = mount(RouterView, { global: { plugins: [router] }, attachTo: document.body }); mounted.push(w);
     await flushPromises();
-    await w.get('[data-testid="content-collection"]').trigger("click"); await flushPromises();
     await w.get('[data-testid="content-entry"]').trigger("click"); await flushPromises();
     await vi.waitFor(() => w.get('[data-testid="body-editor"]'));
     await flushPromises();

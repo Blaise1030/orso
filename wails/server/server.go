@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -35,6 +36,7 @@ import (
 	"github.com/Blaise1030/orso/wails/settings"
 	"github.com/Blaise1030/orso/wails/static"
 	"github.com/Blaise1030/orso/wails/terminal"
+	"github.com/Blaise1030/orso/wails/updates"
 )
 
 // Config is src/config.rs Config. Optional strings are "" when unset.
@@ -66,6 +68,8 @@ type Config struct {
 	WrapStatic func(http.Handler) http.Handler
 	// PickFolder shows the desktop app's native folder picker ("" when cancelled); nil outside it.
 	PickFolder func() (string, error)
+	// Updates lets the Mac app find updates and replace itself; nil outside it. New sets Busy, Emit and PrefsDir.
+	Updates *updates.Deps
 }
 
 // Daemon is the composed app state plus its router.
@@ -81,6 +85,7 @@ type Daemon struct {
 	origins     *preview.Origins
 	watcher     *preview.Watcher
 	changes     *changes.Service
+	updates     *updates.Service
 	stopRuntime func()
 	closeOnce   sync.Once
 
@@ -101,6 +106,15 @@ func New(cfg Config) (*Daemon, error) {
 	}
 	stateDir := filepath.Join(cfg.ProjectsDir, projects.StateDir)
 	events := &platform.EventBus{}
+	if cfg.Updates != nil {
+		deps := *cfg.Updates
+		deps.Emit, deps.PrefsDir = events.Emit, settings.DefaultPrefsDir()
+		cfg.Updates = &deps
+	}
+	updater, err := updates.New(cfg.Updates)
+	if err != nil {
+		return nil, err
+	}
 	hookExe := platform.HookExePath(cfg.HookExe)
 
 	// Assistants: managed runtimes, provider resolution and sign-in (state.rs with_options).
@@ -153,6 +167,9 @@ func New(cfg Config) (*Daemon, error) {
 	gh := github.Open(cfg.Github, stateDir)
 	chats := chat.NewManager(events, stateDir)
 	chats.Guide = assistant.AgentGuide()
+	if cfg.Updates != nil {
+		cfg.Updates.Busy = func() bool { return slices.ContainsFunc(projectsView.IDs(), chats.AnyWorking) }
+	}
 
 	// Preview: origins, dev servers, screenshots and the fs.change watcher.
 	pcfg := preview.Config{Token: cfg.Token, NoAuth: cfg.NoAuth, Origin: cfg.Origin, Port: cfg.Port,
@@ -245,6 +262,7 @@ func New(cfg Config) (*Daemon, error) {
 	checkpoints.Register(mux, projectsView, func(dir string) string { return settings.SitePrefix(dir, parser) })
 	changesSvc.Register(mux)
 	files.Register(mux, projectsView)
+	updates.Register(mux, updater)
 	shell := static.Handler()
 	if cfg.WrapStatic != nil {
 		shell = cfg.WrapStatic(shell)
@@ -264,7 +282,7 @@ func New(cfg Config) (*Daemon, error) {
 		devservers.SetPath(p)
 	}}
 	return &Daemon{Handler: h, cfg: cfg, events: events, registry: reg, github: gh, chats: chats,
-		devservers: devservers, origins: origins, watcher: watcher, changes: changesSvc, stopRuntime: stopRuntime,
+		devservers: devservers, origins: origins, watcher: watcher, changes: changesSvc, updates: updater, stopRuntime: stopRuntime,
 		runtimes: runtimes, git: git}, nil
 }
 
@@ -304,6 +322,10 @@ func (d *Daemon) Serve(ctx context.Context, ln net.Listener) error {
 		}),
 	}
 
+	updatesCtx, stopUpdates := context.WithCancel(ctx)
+	updatesDone := make(chan struct{})
+	go func() { defer close(updatesDone); d.updates.Run(updatesCtx) }()
+
 	srv := &http.Server{Handler: d.Handler, ReadHeaderTimeout: 30 * time.Second}
 	served := make(chan error, 1)
 	go func() { served <- srv.Serve(ln) }()
@@ -322,7 +344,12 @@ func (d *Daemon) Serve(ctx context.Context, ln net.Listener) error {
 	if errors.Is(err, http.ErrServerClosed) {
 		err = nil
 	}
+	stopUpdates()
 	d.Close()
+	select { // a download cut off here still deletes its partial copy
+	case <-updatesDone:
+	case <-time.After(gitWorkGrace):
+	}
 	return err
 }
 

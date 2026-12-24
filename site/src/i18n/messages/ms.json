@@ -291,7 +291,7 @@
         },
         "requirements": {
           "question": "Apakah yang diperlukan pasukan saya untuk menjalankannya?",
-          "answer": "Sebuah Mac dengan macOS 11 atau lebih baharu, akaun GitHub dengan akses ke repo, dan tempat ejen yang sudah anda bayar (atau OpenCode, yang percuma). Apabila anda log masuk ke GitHub, anda memilih repositori yang boleh digunakan oleh Orso. Orso ialah aplikasi desktop: tiada apa-apa untuk dihoskan dan tiada pelayan untuk dijalankan. Windows dan Linux tidak disokong."
+          "answer": "Sebuah Mac dengan macOS 13 atau lebih baharu, akaun GitHub dengan akses ke repo, dan tempat ejen yang sudah anda bayar (atau OpenCode, yang percuma). Apabila anda log masuk ke GitHub, anda memilih repositori yang boleh digunakan oleh Orso. Orso ialah aplikasi desktop: tiada apa-apa untuk dihoskan dan tiada pelayan untuk dijalankan. Windows dan Linux tidak disokong."
         },
         "free": {
           "question": "Bagaimana ia boleh percuma?",

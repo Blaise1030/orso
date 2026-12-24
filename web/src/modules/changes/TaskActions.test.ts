@@ -6,8 +6,6 @@ import type { PrStatus } from "@/core/types";
 import { createFakeDaemon } from "@/test/fakeDaemon";
 import TaskActions from "./TaskActions.vue";
 import { useChangesStore } from "./store";
-import { newTaskOpen } from "./newTask";
-import { clearBinding, resetOverrides, setBinding } from "@/lib/keybindings";
 import { emitGitReady, gitDownloading } from "@/test/managedGit";
 import { ApiError } from "@/core/api";
 import { toast } from "@/lib/toast";
@@ -22,8 +20,6 @@ vi.mock("@/lib/toast", () => ({ toast: { error: vi.fn(), success: vi.fn(), info:
 
 afterEach(() => {
   document.body.innerHTML = "";
-  newTaskOpen.value = false;
-  resetOverrides();
   vi.unstubAllGlobals();
 });
 
@@ -53,7 +49,6 @@ async function mountActions(
     attachTo: document.body,
     global: {
       stubs: {
-        NewChangeDialog: { props: ["open"], template: '<div data-testid="new-change-dialog" :data-open="open" />' },
         // The header's TooltipProvider supplies tooltips in the app.
         UTooltip: { props: ["text", "kbds"], template: `<div :data-tooltip="text" :data-kbds="(kbds ?? []).join(' ')"><slot /></div>` },
         ProtectionHint: { template: '<div data-testid="protection-hint">Protect main so merges need review</div>' },
@@ -71,16 +66,83 @@ async function mountActions(
 
 const task = { branch: "content/pricing", title: "Pricing refresh" };
 
+/** Open the task's menu; its items are teleported to the body. */
+async function openMenu(wrapper: Awaited<ReturnType<typeof mountActions>>["wrapper"]) {
+  await wrapper.get('[data-testid="task-status"]').trigger("keydown", { key: "Enter" });
+  await flushPromises();
+  return new DOMWrapper(document.body);
+}
+
 describe("TaskActions", () => {
-  it("shows the task's line counts beside its status, opening the Changes page", async () => {
+  it("shows the task's line counts beside Changes, which opens the Changes page", async () => {
     const { wrapper } = await mountActions(task, pr("open"));
-    const group = wrapper.get('[data-testid="task-status-group"]');
-    expect(group.find('[data-testid="task-changes"]').exists()).toBe(true);
-    expect(group.find('[data-testid="task-status"]').exists()).toBe(true);
-    expect(wrapper.get('[data-testid="task-changes-added"]').text()).toBe("+2");
-    expect(wrapper.get('[data-testid="task-changes-removed"]').text()).toBe("−1");
-    await wrapper.get('[data-testid="task-changes"]').trigger("click");
+    const body = await openMenu(wrapper);
+    expect(body.get('[data-testid="task-changes-added"]').text()).toBe("+2");
+    expect(body.get('[data-testid="task-changes-removed"]').text()).toBe("−1");
+    await body.get('[data-testid="task-changes"]').trigger("click");
     expect(routerPush).toHaveBeenCalledWith({ name: "project-changes", params: { id: "site" } });
+  });
+
+  it("names the task on the button, and asks for the task list from Switch task", async () => {
+    const { wrapper } = await mountActions(task, pr("open"));
+    expect(wrapper.get('[data-testid="active-change"]').text()).toBe("Pricing refresh");
+    expect(wrapper.get('[data-testid="working-on"]').text()).toBe("DRAFT");
+    await (await openMenu(wrapper)).get('[data-testid="changes-menu"]').trigger("click");
+    expect(wrapper.emitted("switchTask")).toHaveLength(1);
+  });
+
+  it("shows on the button whether the task could go live", async () => {
+    const { wrapper, store } = await mountActions(task, pr("open", { mergeable: true, mergeableState: "clean" }));
+    expect(wrapper.get('[data-testid="task-status-label"]').text()).toBe("Ready");
+    expect(wrapper.get('[data-testid="task-status"]').attributes("aria-label")).toBe("Task: Pricing refresh, Waiting for review, Ready to publish");
+    store.status = null;
+    await flushPromises();
+    expect(wrapper.get('[data-testid="task-status-label"]').text()).toBe("Draft");
+  });
+
+  it("syncs with the live site from the menu, unless it is up to date or orso never syncs the task", async () => {
+    const { wrapper, store } = await mountActions(task);
+    const sync = () => new DOMWrapper(document.body).find('[data-testid="get-latest"]');
+    const run = vi.spyOn(store, "getLatest").mockResolvedValue({ mainUpdated: false, updated: [], conflicts: [] } as never);
+    store.syncNeeded = false;
+    await openMenu(wrapper);
+    expect(sync().text()).toBe("Up to date with live site");
+    expect(sync().attributes("data-disabled")).toBeDefined();
+    store.syncNeeded = true;
+    await flushPromises();
+    await sync().trigger("click");
+    expect(run).toHaveBeenCalledWith("site");
+    store.active = { branch: "feature/x", title: "Feature X" };
+    await flushPromises();
+    await openMenu(wrapper);
+    expect(sync().exists()).toBe(false);
+  });
+
+  it("turns Share off once the task is up to date, or when there is nothing to share, and says why", async () => {
+    const shared = await mountActions(task, pr("draft", { upToDate: true }));
+    const share = async (w: typeof shared.wrapper) => (await openMenu(w)).get('[data-testid="share-preview"]');
+    const done = await share(shared.wrapper);
+    expect(done.text()).toBe("Preview is up to date");
+    expect(done.attributes("data-disabled")).toBeDefined();
+    shared.wrapper.unmount();
+    const { wrapper, store } = await mountActions(task);
+    store.hasEdits = false;
+    const blocked = await share(wrapper);
+    expect(blocked.text()).toContain("make an edit first");
+    expect(blocked.attributes("data-disabled")).toBeDefined();
+  });
+
+  it("keeps its items in place when the status arrives while it is open", async () => {
+    const { wrapper, store } = await mountActions(task);
+    await openMenu(wrapper);
+    const ids = () => [...document.body.querySelectorAll('[role="menuitem"]')].map((e) => e.getAttribute("data-testid"));
+    const fixed = ["changes-menu", "share-preview", "task-changes", "get-latest", "publish-change"];
+    expect(ids().slice(0, 5)).toEqual(fixed);
+    store.status = pr("open", { checks: "failing", upToDate: true });
+    store.syncNeeded = false;
+    await flushPromises();
+    expect(ids().slice(0, 5)).toEqual(fixed);
+    expect(ids()).toContain("convert-to-draft");
   });
 
   it("opens its status menu without locking the page underneath", async () => {
@@ -93,48 +155,14 @@ describe("TaskActions", () => {
     expect(document.body.style.overflow).not.toBe("hidden");
   });
 
-  it("has no Changes button on the live site", async () => {
+  it("shows nothing on the live site", async () => {
     const { wrapper } = await mountActions(null);
-    expect(wrapper.find('[data-testid="task-changes"]').exists()).toBe(false);
+    expect(wrapper.find("button").exists()).toBe(false);
   });
 
-  it("on the live site offers only New task, which opens the shared new task dialog", async () => {
-    const { wrapper } = await mountActions(null);
-    expect(wrapper.find('[data-testid="task-actions"]').exists()).toBe(false);
-    expect(newTaskOpen.value).toBe(false);
-    await wrapper.get('[data-testid="header-new-task"]').trigger("click");
-    expect(newTaskOpen.value).toBe(true);
-    // The one dialog lives on the project page (so Mod+N reaches it from Reviews too); the header only opens it.
-    expect(wrapper.find('[data-testid="new-change-dialog"]').exists()).toBe(false);
-  });
-
-  it("shows the New task key when hovering the New task button, and follows a changed key (F3.1, F3.3)", async () => {
-    vi.stubGlobal("navigator", { platform: "MacIntel", userAgent: "" });
-    const { wrapper } = await mountActions(null);
-    const tip = () => wrapper.get('[data-testid="header-new-task"]').element.closest("[data-tooltip]") as HTMLElement;
-    expect(tip().dataset.tooltip).toBe("New task");
-    expect(tip().dataset.kbds).toBe("⌘N");
-    setBinding("newTask", "Mod+Shift+K");
-    await flushPromises();
-    expect(tip().dataset.kbds).toBe("⇧⌘K");
-    clearBinding("newTask");
-    await flushPromises();
-    expect(tip().dataset.kbds).toBe("");
-  });
-
-  it("writes the New task key the Ctrl way outside macOS (F3.1)", async () => {
-    vi.stubGlobal("navigator", { platform: "Win32", userAgent: "" });
-    const { wrapper } = await mountActions(null);
-    expect((wrapper.get('[data-testid="header-new-task"]').element.closest("[data-tooltip]") as HTMLElement).dataset.kbds).toBe("Ctrl+N");
-  });
-
-  it("puts the actions in the header, and the links in the status menu", async () => {
+  it("puts every action and link in the task's menu", async () => {
     const { wrapper } = await mountActions(task, pr("draft", { previewUrl: "https://preview.example.com" }));
     expect(wrapper.get('[data-testid="task-status"]').text()).toContain("Draft");
-    // Update preview comes first, then the status menu; Publish is not in the header itself.
-    const share = wrapper.get('[data-testid="share-preview"]').element;
-    const statusButton = wrapper.get('[data-testid="task-status"]').element;
-    expect(share.compareDocumentPosition(statusButton) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(wrapper.find('[data-testid="publish-change"]').exists()).toBe(false);
 
     // The status is a button whose menu opens the deployed preview and the PR on GitHub.
@@ -142,6 +170,7 @@ describe("TaskActions", () => {
     await wrapper.get('[data-testid="task-status"]').trigger("keydown", { key: "Enter" });
     await flushPromises();
     const body = new DOMWrapper(document.body);
+    expect(body.get('[data-testid="share-preview"]').text()).toContain("Update preview");
     expect(body.get('[data-testid="preview-deploy-link"]').text()).toContain("Open deployed preview");
     expect(body.get('[data-testid="ready-for-review"]').text()).toContain("Ask for review");
     expect(body.get('[data-testid="publish-change"]').text()).toContain("Publish");
@@ -154,8 +183,8 @@ describe("TaskActions", () => {
   it("shows Draft and Share preview before the task is shared", async () => {
     const { wrapper } = await mountActions(task);
     expect(wrapper.get('[data-testid="task-status"]').text()).toContain("Draft");
-    expect(wrapper.get('[data-testid="share-preview"]').text()).toContain("Share preview");
     expect(wrapper.get('[data-testid="task-status"]').attributes("data-state")).toBe("unshared");
+    expect((await openMenu(wrapper)).get('[data-testid="share-preview"]').text()).toContain("Share preview");
   });
 
   it("suggests protecting main from the status menu, with a dot on the button", async () => {
@@ -188,20 +217,6 @@ describe("TaskActions", () => {
     const pending = new DOMWrapper(document.body).get('[data-testid="preview-deploy-pending"]');
     expect(pending.text()).toContain("Deployed preview not ready");
     expect(pending.text()).toContain("The latest deploy failed");
-  });
-
-  it("disables New task with Downloading Git… while git downloads, and turns it on when git is ready (F3.2)", async () => {
-    const { wrapper } = await mountActions(null);
-    gitDownloading();
-    await flushPromises();
-    const button = () => wrapper.get('[data-testid="header-new-task"]');
-    expect(button().attributes("disabled")).toBeDefined();
-    expect(button().text()).toBe("Downloading Git…");
-
-    emitGitReady(d.daemon);
-    await flushPromises();
-    expect(button().attributes("disabled")).toBeUndefined();
-    expect(button().text()).toBe("New task");
   });
 
   it("disables Publish in the status menu with Downloading Git… while git downloads, until git is ready (F3.2)", async () => {
@@ -252,7 +267,7 @@ describe("TaskActions before the site is on GitHub", () => {
     const { wrapper } = await mountActions(task, null, { repo: null, api: { shareChange } });
     vi.mocked(toast.error).mockClear();
     expect(dialog(wrapper).exists()).toBe(false);
-    await wrapper.get('[data-testid="share-preview"]').trigger("click");
+    await (await openMenu(wrapper)).get('[data-testid="share-preview"]').trigger("click");
     await flushPromises();
     expect(dialog(wrapper).exists(), "the Connect to GitHub dialog").toBe(true);
     expect(dialog(wrapper).attributes("data-open")).toBe("true");
@@ -275,7 +290,7 @@ describe("TaskActions before the site is on GitHub", () => {
     });
     const { wrapper } = await mountActions(task, null, { api: { shareChange } });
     vi.mocked(toast.error).mockClear();
-    await wrapper.get('[data-testid="share-preview"]').trigger("click");
+    await (await openMenu(wrapper)).get('[data-testid="share-preview"]').trigger("click");
     await flushPromises();
     expect(shareChange).toHaveBeenCalledTimes(1);
     expect(dialog(wrapper).exists(), "the Connect to GitHub dialog").toBe(true);
@@ -307,7 +322,7 @@ describe("TaskActions before the site is on GitHub", () => {
     });
     const { wrapper } = await mountActions(task, null, { api: { shareChange } });
     vi.mocked(toast.error).mockClear();
-    await wrapper.get('[data-testid="share-preview"]').trigger("click");
+    await (await openMenu(wrapper)).get('[data-testid="share-preview"]').trigger("click");
     await flushPromises();
     expect(toast.error).toHaveBeenCalledWith("GitHub is down");
     expect(dialog(wrapper).exists()).toBe(false);

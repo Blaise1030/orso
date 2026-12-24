@@ -9,7 +9,7 @@ When other people publish to the same site, your task can fall behind the live s
 
 ## Sync your task
 
-Choose **Sync with live site**, the sync icon button in the header. orso brings in everything published to the live site since you started your task. Most of the time this happens without any questions. The button isn't shown on a task you picked up from a pull request on a branch orso didn't start; see [Pick up a teammate's task](/help/edit-your-first-page/#pick-up-a-teammates-task).
+Move the pointer to the bottom edge of the window and choose the task's name to open its menu, then **Sync with live site**. On the live site it's the sync icon button in the same place. orso brings in everything published to the live site since you started your task. Most of the time this happens without any questions. The button isn't shown on a task you picked up from a pull request on a branch orso didn't start; see [Pick up a teammate's task](/help/edit-your-first-page/#pick-up-a-teammates-task).
 
 If the button is greyed out and says **Already up to date**, there is nothing new to bring in.
 
