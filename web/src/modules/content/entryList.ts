@@ -1,35 +1,5 @@
-import type { Component } from "vue";
-import { hugeicon } from "@/lib/hugeicon";
 import type { ContentEntrySummary, ContentView, FieldDescriptor } from "@/core/types";
 import { humanize } from "./labels";
-
-const Copy = hugeicon("i-hugeicons-copy-01");
-const FileText = hugeicon("i-hugeicons-file-01");
-const Link = hugeicon("i-hugeicons-link-01");
-const Trash2 = hugeicon("i-hugeicons-delete-02");
-
-/** One row of an entry's menu; `"separator"` draws a divider. */
-export type EntryAction = "separator" | {
-  id: string;
-  label: string;
-  icon?: Component;
-  destructive?: boolean;
-  disabled?: boolean;
-  /** Why the action is disabled, shown under it. */
-  hint?: string | null;
-  run: () => void;
-};
-
-/** What each menu item does; the panel owns the copy and the lifecycle calls. */
-export interface EntryActionHandlers {
-  open: () => void;
-  copyLink: () => void;
-  copyPath: () => void;
-  remove: () => void;
-}
-
-/** Why a delete is refused while the open entry has unsaved edits. */
-const PENDING = "Save or discard your changes first";
 
 /** Main label field for a view-driven list. */
 export function primaryField(view: ContentView): string {
@@ -113,30 +83,6 @@ export function fillDefaults(
   });
 }
 
-/**
- * A cell shown as tags: choices, references and lists of short values. `null` keeps the cell as
- * text (titles, dates, numbers, long or nested values).
- */
-export function cellTags(value: unknown, field?: FieldDescriptor): string[] | null {
-  if (value === null || value === undefined || value === "") return null;
-  const item = field?.type === "array" ? field.items : field;
-  const tagType = ["enum", "reference"].includes(item?.type ?? "") || (field?.type === "array" && item?.type === "string");
-  const list = Array.isArray(value) ? value : [value];
-  if (!tagType && !(field === undefined && Array.isArray(value))) return null;
-  if (!list.every(v => ["string", "number", "boolean"].includes(typeof v))) return null;
-  return list.map(v => (item?.type === "reference" ? humanize(String(v)) : String(v))).filter(Boolean);
-}
-
-/** Status-like words get a colour; every other tag is neutral. */
-export function tagColor(tag: string): "success" | "warning" | "error" | "info" | "neutral" {
-  const t = tag.toLowerCase();
-  if (["published", "live", "active", "done", "public", "approved"].includes(t)) return "success";
-  if (["draft", "pending", "scheduled", "in review", "review", "wip"].includes(t)) return "warning";
-  if (["archived", "deprecated", "hidden", "private", "unpublished"].includes(t)) return "neutral";
-  if (["error", "failed", "blocked"].includes(t)) return "error";
-  return "neutral";
-}
-
 function searchHaystack(entry: ContentEntrySummary, view?: ContentView): string {
   if (!view?.fields?.length) return entry.id;
   const keys = view.search?.length ? view.search : [...view.fields, "id"];
@@ -177,7 +123,7 @@ export function sortEntries(
   if (!view?.fields?.length) {
     return entries
       .slice()
-      .sort((a, b) => humanize(a.id).localeCompare(humanize(b.id), undefined, { sensitivity: "base" }));
+      .sort((a, b) => humanize(a.id).localeCompare(humanize(b.id), undefined, { sensitivity: "base" }) * (order === "desc" ? -1 : 1));
   }
   const key = sortKey ?? view.default?.sort ?? primaryField(view);
   const dir = (order ?? (view.default?.order === "desc" ? "desc" : "asc")) === "desc" ? -1 : 1;
@@ -194,46 +140,15 @@ export function sortEntries(
   });
 }
 
-/** The menu for one entry row: open and share always, path when known, delete unless the collection is a singleton. */
-export function entryActions(ctx: {
-  singleton: boolean;
-  path?: string;
-  dirty: boolean;
-  /** Omitted means delete is offered. */
-  allowDelete?: boolean;
-  handlers: EntryActionHandlers;
-}): EntryAction[] {
-  const { singleton, path, dirty, handlers } = ctx;
-  const allowDelete = ctx.allowDelete !== false;
-  const blocked = dirty ? PENDING : null;
-  const actions: EntryAction[] = [
-    { id: "open", label: "Open", icon: FileText, run: handlers.open },
-    "separator",
-    { id: "copy-link", label: "Copy link", icon: Link, run: handlers.copyLink },
-  ];
-  if (path) actions.push({ id: "copy-path", label: "Copy file path", icon: Copy, run: handlers.copyPath });
-  if (!singleton && allowDelete) actions.push(
-    "separator",
-    { id: "delete", label: "Delete", icon: Trash2, destructive: true, disabled: dirty, hint: blocked, run: handlers.remove },
-  );
-  return actions;
-}
-
 /** One value a column can be filtered by, with how many entries have it. */
 export interface FilterOption { value: string; label: string; count: number }
-/** A table column that can be filtered, with the values found in the entries. */
+/** A field that can be filtered, with the values found in the entries. */
 export interface FilterGroup { path: string; label: string; kind: "date" | "values"; options: FilterOption[] }
 /** `is`: the entry has any chosen value. `not`: it has none of them. */
 export type FilterOp = "is" | "not";
 /** One column's filter: AND across columns, any of the chosen values within one. */
 export interface EntryFilter { op: FilterOp; values: string[] }
 export type EntryFilters = Record<string, EntryFilter>;
-
-/** How a filter reads in its chip, Linear style: "is", "is any of", "is not", "is none of". */
-export function opLabel(op: FilterOp, count: number): string {
-  if (op === "not") return count > 1 ? "is none of" : "is not";
-  return count > 1 ? "is any of" : "is";
-}
 
 const DAY = 24 * 60 * 60 * 1000;
 /** Date columns filter by range rather than by each date. */
@@ -271,7 +186,7 @@ const isDateColumn = (field: FieldDescriptor | undefined, values: unknown[]) =>
   field?.type === "date" || (!field && values.length > 0 && values.every(v => typeof v === "string" && /^\d{4}-\d{2}-\d{2}/.test(v) && Number.isFinite(Date.parse(v))));
 
 /**
- * The filters a table offers, built from the entries on hand: every non-primary column with
+ * The filters a collection offers, built from the entries on hand: every non-primary column with
  * values to choose from. Dates offer ranges; yes/no, choices, references and lists offer each
  * value found; plain text only while it has few distinct values.
  */

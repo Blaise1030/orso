@@ -31,6 +31,19 @@ func TestAssistantOrderRoundTrips(t *testing.T) {
 	}
 }
 
+func TestUpdateAttemptIsForgottenOnceCleared(t *testing.T) {
+	dir := t.TempDir()
+	if err := ClearUpdateAttempt(dir); err != nil {
+		t.Fatalf("nothing to clear: %v", err)
+	}
+	if err := SaveUpdateAttempt(dir, "0.2.0"); err != nil || UpdateAttempt(dir) != "0.2.0" {
+		t.Fatalf("attempt = %q (%v), want 0.2.0", UpdateAttempt(dir), err)
+	}
+	if err := ClearUpdateAttempt(dir); err != nil || UpdateAttempt(dir) != "" {
+		t.Fatalf("attempt after clearing = %q (%v), want none", UpdateAttempt(dir), err)
+	}
+}
+
 func TestToursSeenRoundTripAndStartEmpty(t *testing.T) {
 	dir := t.TempDir()
 	if len(ToursSeen(dir)) != 0 {
@@ -96,5 +109,18 @@ func TestUnreadableAssistantOrderReadsAsNone(t *testing.T) {
 	os.WriteFile(filepath.Join(dir, assistantOrderFile), []byte("{not json"), 0o644)
 	if _, ok := AssistantOrder(dir); ok {
 		t.Fatal("read garbage")
+	}
+}
+
+func TestDismissedUpdateRoundTripsAndStartsEmpty(t *testing.T) {
+	dir := t.TempDir()
+	if got := DismissedUpdate(dir); got != "" {
+		t.Fatal(got)
+	}
+	if err := SaveDismissedUpdate(dir, "0.1.42"); err != nil {
+		t.Fatal(err)
+	}
+	if got := DismissedUpdate(dir); got != "0.1.42" {
+		t.Fatalf("got %q, want 0.1.42", got)
 	}
 }

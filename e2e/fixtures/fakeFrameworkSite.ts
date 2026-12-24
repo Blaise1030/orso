@@ -6,6 +6,7 @@ import type { Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 
 import { startChange } from "./daemon";
+import { openTab } from "./orso";
 
 /**
  * Fake framework sites: a `package.json` that lists the framework, a `dev` script, and a
@@ -91,23 +92,20 @@ export async function openCanvas(
   await page.goto(`${orso.origin}/?t=${orso.token}`);
   await startChange({ ...orso, projectId }, "Framework preview");
   await page.goto(`${orso.origin}/p/${projectId}`);
-  await page.getByTestId("workspace-tab-preview").click();
+  await openTab(page, "preview");
   await expect(page.getByTestId("preview-board")).toBeVisible({ timeout: 60_000 });
 }
 
-/** Pick the page's heading with the comment tool and say how many bridges the page carries. */
+/** Pick the page's heading with the element picker and say how many bridges the page carries. */
 export async function pickHeading(page: Page): Promise<number> {
   await expect(frame(page).locator("h1").first()).toBeVisible({ timeout: 120_000 });
   // A dev server may reload the page once while it warms up (Nuxt does); retry the whole pick.
   await expect(async () => {
-    const tool = page.getByTestId("board-comment");
-    if ((await tool.getAttribute("aria-pressed")) !== "true") {
-      await page.getByTestId("preview-board").focus();
-      await page.keyboard.press("c");
-    }
+    const tool = page.getByTestId("element-picker");
+    if ((await tool.getAttribute("aria-pressed")) !== "true") await tool.click({ timeout: 5_000 });
     await expect(tool).toHaveAttribute("aria-pressed", "true", { timeout: 5_000 });
     await frame(page).locator("h1").first().click({ timeout: 10_000 });
-    await expect(page.getByTestId("comment-element")).toContainText("h1", { timeout: 10_000 });
+    await expect(page.getByTestId("chat-input")).toContainText("h1", { timeout: 10_000 });
   }).toPass({ timeout: 60_000 });
   const scripts = await frame(page).locator("script").allTextContents();
   return scripts.filter((s) => s.includes("orso:preview")).length;

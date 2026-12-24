@@ -659,6 +659,32 @@ describe("Appearance settings", () => {
 });
 
 describe("About settings", () => {
+  it("turns the tour back on for the next project opened, and off again", async () => {
+    localStorage.setItem("orso.tour.modes", "done");
+    const markTourSeen = vi.fn(async () => ({ seen: [] }));
+    const { w } = await mountPage("/settings", { toursSeen: vi.fn(async () => ["modes"]), markTourSeen });
+    const flag = () => w.get("[data-testid='about-tour']");
+    expect(flag().attributes("aria-checked")).toBe("false");
+
+    await flag().trigger("click");
+    await flushPromises();
+    expect(markTourSeen).toHaveBeenLastCalledWith("modes", false);
+    expect(localStorage.getItem("orso.tour.modes")).toBeNull();
+    expect(flag().attributes("aria-checked")).toBe("true");
+
+    await flag().trigger("click");
+    await flushPromises();
+    expect(markTourSeen).toHaveBeenLastCalledWith("modes", true);
+    expect(localStorage.getItem("orso.tour.modes")).toBe("done");
+  });
+
+  it("switches back and says so when the tour setting can't be saved", async () => {
+    const { w } = await mountPage("/settings", { toursSeen: vi.fn(async () => ["modes"]), markTourSeen: vi.fn(async () => { throw new Error("disk full"); }) });
+    await w.get("[data-testid='about-tour']").trigger("click");
+    await flushPromises();
+    expect(w.get("[data-testid='about-tour']").attributes("aria-checked")).toBe("false");
+  });
+
   it("shows the running version and the local-first note", async () => {
     const { w } = await mountPage();
     await openTab(w, "about");

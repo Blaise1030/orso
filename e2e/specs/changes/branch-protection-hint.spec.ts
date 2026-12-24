@@ -1,5 +1,5 @@
 import { startChange, chatCheckpoint } from "../../fixtures/daemon";
-import { expect, expectShared, openChangePanel, test } from "../../fixtures/orso";
+import { expect, expectNothingToShare, expectShared, openChangePanel, openTaskMenu, sharePreview, test } from "../../fixtures/orso";
 
 async function startChangeAndCheckpoint(
   page: import("@playwright/test").Page,
@@ -26,12 +26,12 @@ test("unprotected main: hint after share, dismissal survives reload", async ({
   await startChangeAndCheckpoint(page, orso);
 
   await openChangePanel(page);
-  await page.getByTestId("share-preview").click();
+  await sharePreview(page);
   await expectShared(page);
 
   // The suggestion waits in the task status menu; a dot on the button points to it.
   await expect(page.getByTestId("task-status-hint")).toBeVisible();
-  await page.getByTestId("task-status").click();
+  await openTaskMenu(page);
   const hint = page.getByTestId("protection-hint");
   await expect(hint).toBeVisible();
   await expect(hint).toContainText("Protect main so merges need review");
@@ -57,10 +57,10 @@ test("unprotected main: hint after share, dismissal survives reload", async ({
   // Sharing again on the same project does not bring the hint back.
   await chatCheckpoint(orso, "edit again");
   await openChangePanel(page);
-  await page.getByTestId("share-preview").click();
+  await sharePreview(page);
   await expectShared(page);
   // Shared and up to date: there is nothing left to push, so Share steps aside.
-  await expect(page.getByTestId("share-preview")).toBeHidden();
+  await expectNothingToShare(page);
   await expect(page.getByTestId("task-status-hint")).toBeHidden();
   // Dismissed: the daemon no longer checks protection.
   expect(github.protectionGets()).toBe(1);
@@ -73,10 +73,10 @@ test("protected main: no hint after share", async ({ page, orso }) => {
   await startChangeAndCheckpoint(page, orso);
 
   await openChangePanel(page);
-  await page.getByTestId("share-preview").click();
+  await sharePreview(page);
   await expectShared(page);
   // Shared and up to date: there is nothing left to push, so Share steps aside.
-  await expect(page.getByTestId("share-preview")).toBeHidden();
+  await expectNothingToShare(page);
   await expect(page.getByTestId("task-status-hint")).toBeHidden();
   expect(orso.github.protectionGets()).toBeGreaterThan(0);
   expect(orso.github.adminProtectionGets()).toBe(0);
@@ -91,10 +91,10 @@ test("main protected by a ruleset requiring PRs: no hint after share", async ({
   await startChangeAndCheckpoint(page, orso);
 
   await openChangePanel(page);
-  await page.getByTestId("share-preview").click();
+  await sharePreview(page);
   await expectShared(page);
   // Shared and up to date: there is nothing left to push, so Share steps aside.
-  await expect(page.getByTestId("share-preview")).toBeHidden();
+  await expectNothingToShare(page);
   await expect(page.getByTestId("task-status-hint")).toBeHidden();
   expect(orso.github.protectionGets()).toBeGreaterThan(0);
   expect(orso.github.adminProtectionGets()).toBe(0);

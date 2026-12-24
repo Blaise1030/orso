@@ -5,7 +5,7 @@ import path from "node:path";
 import type { Page } from "@playwright/test";
 
 import { startChange, type orsoEnv } from "../../fixtures/daemon";
-import { expect, openChangePanel, test } from "../../fixtures/orso";
+import { expect, openChangePanel, syncWithLive, test } from "../../fixtures/orso";
 
 function git(cwd: string, args: string[]): string {
   return execFileSync("git", ["-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", ...args], { cwd, encoding: "utf8", stdio: "pipe" }).trim();
@@ -68,7 +68,7 @@ test("writer resolves a conflicting page with a visible file choice", async ({ p
   const latest = pushConflictingMain(tmp, bareRemote, hero);
 
   await openChangePanel(page);
-  await page.getByTestId("get-latest").click();
+  await syncWithLive(page);
   await endAndPick(page);
   await expect(page.getByTestId("conflict-file")).toContainText("hero.mdx");
   await expect(page.frameLocator('iframe[title="yours preview"]').locator("h1")).toHaveText("Your headline");
@@ -99,7 +99,7 @@ test("writer can abandon a conflict without moving the branch", async ({ page, o
   const before = git(projectDir, ["rev-parse", "HEAD"]);
   pushConflictingMain(tmp, bareRemote);
   await openChangePanel(page);
-  await page.getByTestId("get-latest").click();
+  await syncWithLive(page);
   await endAndPick(page);
   await page.getByTestId("abandon-conflict").click();
   await page.getByTestId("confirm-abandon").click();
@@ -122,7 +122,7 @@ test("writer resolves a deleted-versus-edited page by choosing a side", async ({
   git(projectDir, ["commit", "-m", "remove home"]);
   pushConflictingMain(tmp, bareRemote);
   await openChangePanel(page);
-  await page.getByTestId("get-latest").click();
+  await syncWithLive(page);
   await endAndPick(page);
   await expect(page.getByTestId("conflict-file")).toContainText("index.html");
   await expect(page.getByTestId("keep-yours")).toHaveText("Keep your deletion");
@@ -146,7 +146,7 @@ async function openConflictView(page: Page, orso: orsoEnv) {
   git(projectDir, ["commit", "-m", "your headline"]);
   pushConflictingMain(tmp, bareRemote);
   await openChangePanel(page);
-  await page.getByTestId("get-latest").click();
+  await syncWithLive(page);
   await endAndPick(page);
 }
 

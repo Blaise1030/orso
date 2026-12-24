@@ -5,7 +5,7 @@ import path from "node:path";
 import type { Page } from "@playwright/test";
 
 import { startChange, type orsoEnv } from "../../fixtures/daemon";
-import { expect, expectShared, notifications, openChangePanel, test } from "../../fixtures/orso";
+import { expect, expectShared, notifications, openChangePanel, openTaskMenu, sharePreview, test } from "../../fixtures/orso";
 
 function git(cwd: string, args: string[]): string {
   return execFileSync("git", ["-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", ...args], { cwd, encoding: "utf8", stdio: "pipe" }).trim();
@@ -32,7 +32,7 @@ async function shareThenCollide(page: Page, orso: orsoEnv): Promise<string> {
   commit(projectDir, "First", "first");
   await page.reload();
   await openChangePanel(page);
-  await page.getByTestId("share-preview").click();
+  await sharePreview(page);
   await expectShared(page);
   const branch = git(projectDir, ["branch", "--show-current"]);
 
@@ -66,7 +66,7 @@ async function finishAfterReload(page: Page) {
 // #497: finishing the combine pushes a change that was shared before, with no second click.
 test("a combine started by Share is pushed when it finishes, even after a reload", async ({ page, orso }) => {
   const branch = await shareThenCollide(page, orso);
-  await page.getByTestId("share-preview").click();
+  await sharePreview(page);
   await finishAfterReload(page);
 
   await expect(notifications(page)).toContainText("Combined and shared.");
@@ -78,7 +78,7 @@ test("a combine started by Share is pushed when it finishes, even after a reload
 // #497 F3.2: finishing a combine Publish started pushes the change but never publishes it.
 test("a combine started by Publish pushes but publishes nothing, and Publish is offered again", async ({ page, orso }) => {
   const branch = await shareThenCollide(page, orso);
-  await page.getByTestId("task-status").click();
+  await openTaskMenu(page);
   await page.getByTestId("publish-change").click();
   const prsOpened = orso.github.pullsPosts().length;
   await finishAfterReload(page);
@@ -90,6 +90,6 @@ test("a combine started by Publish pushes but publishes nothing, and Publish is 
   expect(orso.github.readyForReviewCalls()).toEqual([]);
   expect(orso.github.pullsPosts()).toHaveLength(prsOpened);
   await expect(page.getByTestId("active-change")).toHaveText("Home");
-  await page.getByTestId("task-status").click();
+  await openTaskMenu(page);
   await expect(page.getByTestId("publish-change")).toBeEnabled();
 });

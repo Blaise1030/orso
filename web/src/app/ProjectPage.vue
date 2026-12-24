@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import CoachMarks, { type CoachStep } from "./CoachMarks.vue";
+import CoachMarks from "./CoachMarks.vue";
+import { PROJECT_TOUR, PROJECT_TOUR_ID, tourRequests } from "./tour";
 import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { toast } from "@/lib/toast";
@@ -36,6 +37,10 @@ const panelLayout = useChatPanelLayout();
 const shell = ref<InstanceType<typeof Shell> | null>(null);
 /** Mirrors the docked chat column, so the rail can hide and show it. */
 const dockedChatOpen = ref(true);
+/** The list of tasks, opened from the live site's button or the task's menu. */
+const tasksOpen = ref(false);
+/** The first-run tour is on screen: it points at the task, so the task stays up. */
+const touring = ref(false);
 const floatingHost = ref<InstanceType<typeof AgentFloatingHost> | null>(null);
 
 const project = computed(() => projects.projects.find((p) => p.id === props.id) ?? null);
@@ -43,6 +48,7 @@ const project = computed(() => projects.projects.find((p) => p.id === props.id) 
 const needsSetup = computed(() => project.value?.devserver === "needsSetup");
 /** Reviews has its own page with no task controls or chat, as in the rail. */
 const reviewing = computed(() => projectTabFromRoute(route.name) === "review");
+const onPreview = computed(() => projectTabFromRoute(route.name) === "preview");
 /** Something was sent to the agent from a tab that normally hides it. */
 const chatRequested = ref(false);
 const showChat = computed(() => {
@@ -57,7 +63,7 @@ const sidebarChat = computed(() => showChat.value && !panelLayout.floating.value
 useActionHandler("newTask", () => {
   if (project.value) newTaskOpen.value = true;
 });
-// The chat key does what the chat toggle or the floating button does, and only where one is on screen.
+// The chat key does what the chat toggle or the floating chat does, and only where one is on screen.
 useActionHandler("chat", () => {
   if (!project.value || !showChat.value || reviewing.value) return;
   if (panelLayout.floating.value) floatingHost.value?.toggle();
@@ -145,23 +151,9 @@ watch(
   { immediate: true },
 );
 
-const TOUR: CoachStep[] = [
-  {
-    anchors: ['[data-testid="task-picker-group"]'],
-    title: "Edits happen on a task",
-    body: "The live site can't be edited directly. Start a task, or pick one here, and every save goes on it.",
-  },
-  {
-    anchors: ['[data-testid="task-status-group"]', '[data-testid="task-actions"]', '[data-testid="header-new-task"]'],
-    title: "Send it for review",
-    body: "When the task looks right, send it from here. A teammate checks the preview and greenlights it, or sends it back with notes.",
-  },
-  {
-    anchors: ['[data-testid="mode-switch"]'],
-    title: "Review, then publish",
-    body: "Tasks sent to you land in Review. Once a task is greenlit, publish it and it goes live. Your own tasks stay in My work.",
-  },
-];
+/** "Show me around" in the command palette. */
+const coach = ref<InstanceType<typeof CoachMarks> | null>(null);
+watch(tourRequests, () => coach.value?.start());
 </script>
 
 <template>
@@ -174,25 +166,15 @@ const TOUR: CoachStep[] = [
   >
     <template #rail>
       <ProjectRail v-if="project" :project-id="project.id">
-        <template #start>
-          <!-- One segmented control: the task picker, then pull the latest live site in. -->
-          <div class="flex min-w-0 items-center" data-testid="task-picker-group">
-            <ChangesBranchPicker
-              :project-id="project.id"
-              badge
-              :button-class="changes.syncsWithLive ? 'h-7 min-w-0 max-w-56 @max-xl/rail:max-w-32 rounded-e-none' : 'h-7 min-w-0 max-w-56 @max-xl/rail:max-w-32'"
-            />
-            <!-- On the live site too: it pulls GitHub's main into your copy. -->
-            <GetLatestButton
-              :project-id="project.id"
-              button-class="size-7 shrink-0 justify-center rounded-s-none -ms-px"
-            />
-          </div>
+        <template #tools>
+          <!-- The preview's toolbar lands here (PreviewPanel, which stays mounted on every tab). -->
+          <div v-show="onPreview" id="rail-tools" class="max-w-[29rem] min-w-96 flex-[1000]" />
         </template>
-        <template #footer="{ reviewing, fold }">
-          <!-- Task controls and the chat belong to your own work, so they step aside while reviewing. App settings live in the app menu (⌘,). -->
-          <TaskActions v-if="!reviewing" :project-id="project.id" :repo="project.repo ?? null" :fold="fold" />
-          <FeedbackButton />
+        <template #footer="{ reviewing }">
+          <!-- The preview's New page button lands here. -->
+          <div v-show="onPreview" id="rail-end" class="flex" />
+          <FeedbackButton icon-only />
+          <!-- The chat belongs to your own work, so it steps aside while reviewing. App settings live in the app menu (⌘,). -->
           <UTooltip v-if="sidebarChat && !reviewing" :text="dockedChatOpen ? 'Hide chat' : 'Show chat'" :kbds="bindingKbds('chat')" :content="{ side: 'bottom' }">
             <UButton
               type="button"
@@ -203,7 +185,7 @@ const TOUR: CoachStep[] = [
               :aria-label="dockedChatOpen ? 'Hide chat' : 'Show chat'"
               :aria-pressed="dockedChatOpen"
               data-testid="chat-toggle"
-              :ui="{ base: 'size-7 justify-center rounded-full', leadingIcon: 'size-4.5' }"
+              :ui="{ base: 'size-7 justify-center rounded-md', leadingIcon: 'size-4.5' }"
               @click="shell?.toggleChat()"
             />
           </UTooltip>
@@ -211,8 +193,8 @@ const TOUR: CoachStep[] = [
       </ProjectRail>
     </template>
     <template #workspace>
-      <!-- First visit: three steps through the model (task → review → publish). -->
-      <CoachMarks v-if="project && !needsSetup" :steps="TOUR" tour-id="modes" />
+      <!-- First visit: the workflow step by step (look → task → ask → review → publish). -->
+      <CoachMarks v-if="project && !needsSetup" ref="coach" :steps="PROJECT_TOUR" :tour-id="PROJECT_TOUR_ID" @open="touring = $event" />
       <ProjectSetupPrompt v-if="project && needsSetup" class="pt-(--shell-top) pe-(--shell-chat)" :project-id="project.id" />
       <!-- orso's own git is still downloading: wait here, and open the project when it's in. -->
       <template v-else-if="project && gitUnknown" />
@@ -228,6 +210,39 @@ const TOUR: CoachStep[] = [
       />
     </template>
     <template #floating-agent>
+      <!-- The task: half under the bottom edge until the pointer comes near it (or it's focused, open or being pointed out). -->
+      <div
+        v-if="project && !reviewing"
+        class="group/dock pointer-events-none absolute right-(--shell-chat) bottom-0 left-0 z-50 flex h-16 items-end justify-center overflow-clip pb-3"
+        :data-shown="touring || undefined"
+        data-testid="task-dock"
+      >
+        <!-- Its own strip, as the preview's frame keeps pointer moves over the site to itself. -->
+        <div class="pointer-events-auto absolute bottom-0 h-3 w-full max-w-2xl" data-testid="task-dock-edge" />
+        <div
+          class="border-default bg-default pointer-events-auto relative flex min-w-0 translate-y-[calc(50%+0.75rem)] items-center rounded-lg border p-0.5 shadow-md transition-[translate] delay-300 duration-200 ease-out group-hover/dock:translate-y-0 group-hover/dock:delay-0 group-has-focus-visible/dock:translate-y-0 group-has-focus-visible/dock:delay-0 group-has-aria-expanded/dock:translate-y-0 group-data-shown/dock:translate-y-0 group-data-shown/dock:delay-0 motion-reduce:transition-none"
+          data-testid="task-picker-group"
+        >
+          <!-- A task's button holds everything, sync included; the live site's picker has sync beside it. -->
+          <ChangesBranchPicker
+            v-model:open="tasksOpen"
+            :project-id="project.id"
+            badge
+            button-class="h-7 min-w-0 max-w-56 rounded-e-none"
+          >
+            <!-- On a task the button is the task's own menu; switching is its last item. -->
+            <template v-if="changes.active" #trigger>
+              <TaskActions :project-id="project.id" :repo="project.repo ?? null" @switch-task="tasksOpen = true" />
+            </template>
+          </ChangesBranchPicker>
+          <!-- On the live site it pulls GitHub's main into your copy. -->
+          <GetLatestButton
+            v-if="!changes.active"
+            :project-id="project.id"
+            button-class="size-7 shrink-0 justify-center rounded-s-none -ms-px"
+          />
+        </div>
+      </div>
       <AgentFloatingHost
         v-if="project && !needsSetup && panelLayout.floating.value"
         ref="floatingHost"

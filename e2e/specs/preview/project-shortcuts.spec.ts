@@ -17,12 +17,6 @@ test("a project's tabs, New task, chat and Reviews switch from the keyboard", as
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog", { name: "New task" })).toHaveCount(0);
 
-  // The header's New task button opens the same dialog.
-  await page.getByTestId("header-new-task").click();
-  await expect(page.getByRole("dialog", { name: "New task" })).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("dialog", { name: "New task" })).toHaveCount(0);
-
   // F2.3: Mod+J hides the chat, then shows it again.
   await expect(page.getByTestId("agent-panel")).toBeVisible();
   await page.keyboard.press("ControlOrMeta+j");
@@ -39,7 +33,7 @@ test("a project's tabs, New task, chat and Reviews switch from the keyboard", as
   // F2.6: in Reviews a "Go to" key changes nothing.
   await page.keyboard.press("ControlOrMeta+1");
   await expect(page).toHaveURL(/\/p\/[^/]+\/review/);
-  await expect(page.getByTestId("workspace-tab-preview")).toHaveCount(0);
+  await expect(page.getByTestId("rail-tabs")).toHaveCount(0);
 
   // F2.2 in Reviews: the same dialog opens there too, though Reviews has no New task button.
   await page.keyboard.press("ControlOrMeta+n");

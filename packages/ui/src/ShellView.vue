@@ -151,14 +151,14 @@ watch(
 </script>
 
 <template>
-  <!-- One surface: the outlet fills the window, and the top bar and docked chat float over it.
+  <!-- One surface: the outlet fills the window, and the top bar floats over it, with the chat docked down its side.
        The splitter above it only sizes the chat; it lets clicks through everywhere but its bar, chat and handle. -->
   <div
     ref="root"
     class="app-shell bg-shell relative flex h-full overflow-hidden"
     data-shell
     :data-sliding="slideWidth !== null || undefined"
-    :style="{ '--shell-top': `${topBarHeight}px`, '--shell-chat': `${chatWidth ? chatWidth + 6 : 0}px` }"
+    :style="{ '--shell-top': `${topBarHeight}px`, '--shell-chat': `${chatWidth}px` }"
   >
     <div class="absolute inset-0 flex min-h-0 flex-col overflow-hidden" data-testid="workspace-stack">
       <div class="min-h-0 flex-1 overflow-hidden" data-testid="workspace-frame">
@@ -183,10 +183,11 @@ watch(
       >
         <template #workspace-panel>
           <div class="relative h-full min-h-0 w-full">
+            <!-- 44px, whatever the text size: the Mac window buttons are centred on that (wails/trafficlights_darwin.go). -->
             <header
               v-if="!hideTopBar || hasRail"
               ref="topBar"
-              :class="['pointer-events-auto absolute inset-x-0 top-0 z-30 flex min-h-11 items-center gap-3 py-1.5', topBarClass]"
+              :class="['pointer-events-auto absolute inset-x-0 top-0 z-30 flex min-h-[44px] items-center gap-3 border-b border-default bg-bar py-1.5', topBarClass]"
               :data-tauri-drag-region="dragRegion"
               data-shell-bar
               data-testid="top-bar"
@@ -223,11 +224,11 @@ watch(
         <template #chat-panel>
           <div
             ref="chatContent"
-            class="h-full min-h-0 w-full overflow-hidden pt-1.5 pb-3 ps-[6px] pe-1.5"
+            class="h-full min-h-0 w-full overflow-hidden"
             :style="slideWidth !== null ? { width: `${slideWidth}px`, minWidth: `${slideWidth}px` } : undefined"
             data-shell-chat
           >
-            <div class="pointer-events-auto bg-island/90 h-full min-h-0 overflow-hidden rounded-xl shadow-pill border border-default backdrop-blur-xl">
+            <div class="pointer-events-auto bg-island h-full min-h-0 overflow-hidden border-s border-default">
               <slot name="chat" />
             </div>
           </div>

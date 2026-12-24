@@ -9,6 +9,7 @@ import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 
 import { api } from "../fixtures/daemon";
+import { openTab } from "../fixtures/orso";
 import { openContext, project, ROOT, settle, startDemo } from "../landing/demo";
 import { interactionLatencies, renderReport, type EventEntry, type FlowRun } from "./inp";
 
@@ -45,10 +46,12 @@ const navigation = TABS.map((tab, i) => ({
     const from = TABS[(i + 1) % TABS.length].id;
     const out: number[] = [];
     for (let n = 0; n < REPEAT; n++) {
-      await page.getByTestId(`rail-tab-item-${from}`).click();
+      await openTab(page, from);
       await expect(page).toHaveURL(new RegExp(`/${from}`));
       await page.waitForTimeout(300);
-      out.push(await timed(page, () => page.getByTestId(`rail-tab-item-${tab.id}`).click()));
+      // Only the choice is timed, not opening the menu, so results stay about navigation.
+      await page.getByTestId("rail-tabs").click();
+      out.push(await timed(page, () => page.getByTestId(`workspace-tab-${tab.id}`).click()));
       await expect(page).toHaveURL(new RegExp(`/${tab.id}`));
     }
     return out;
@@ -60,10 +63,10 @@ const FLOWS: { name: string; run: (page: Page) => Promise<number[]> }[] = [
   {
     name: "Opening a dialog",
     run: async (page) => {
-      await page.getByTestId("rail-tab-item-content").click();
+      await openTab(page, "content");
       const out: number[] = [];
       for (let n = 0; n < REPEAT; n++) {
-        out.push(await timed(page, () => page.getByTestId("header-new-task").click()));
+        out.push(await timed(page, () => page.keyboard.press("ControlOrMeta+n")));
         await page.getByRole("button", { name: "Cancel", exact: true }).click();
         await page.getByTestId("new-change-title").waitFor({ state: "hidden" });
       }
@@ -73,7 +76,7 @@ const FLOWS: { name: string; run: (page: Page) => Promise<number[]> }[] = [
   {
     name: "Typing in a form",
     run: async (page) => {
-      await page.getByTestId("header-new-task").click();
+      await page.keyboard.press("ControlOrMeta+n");
       const title = page.getByTestId("new-change-title");
       const text = "New post: Launch week";
       const out: number[] = [];
@@ -104,7 +107,7 @@ test("INP of the key flows", async ({ browser }) => {
         }),
       );
       await page.goto(project(env, "content"));
-      await page.getByTestId("rail-tab-item-content").waitFor();
+      await page.getByTestId("rail-tabs").waitFor();
       await settle(page, 1500);
       const cdp = await context.newCDPSession(page);
       await cdp.send("Emulation.setCPUThrottlingRate", { rate });

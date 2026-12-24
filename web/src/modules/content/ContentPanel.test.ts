@@ -41,19 +41,11 @@ async function setup(api: Record<string, unknown> = {}, start = "/p/p/content") 
 it("lists collections, then entries, then opens the editor", async () => {
  const w = await setup(); await flushPromises();
  expect(w.vm.$route.path).toBe("/p/p/content/blog");
- expect(w.get('[data-testid="content-entry-list"]').text()).toContain("Blog");
- expect(w.get('[data-collection-name="blog"]').attributes("aria-current")).toBe("page");
+ expect(w.get('[data-collection-name="blog"]').attributes("aria-expanded")).toBe("true");
  await w.get('[data-entry-id="welcome"]').trigger("click"); await flushPromises();
  expect(w.vm.$route.path).toBe("/p/p/content/blog/welcome");
  expect(w.get('[data-testid="content-entry-title"]').text()).toBe("Welcome");
- expect(w.find('[data-testid="content-collections"]').exists()).toBe(false);
- w.unmount();
-});
-it("puts the collection title at the top when the sidebar is open", async () => {
- const w = await setup(); await flushPromises();
- const list = w.get('[data-testid="content-entry-list"]').element as HTMLElement;
- const prev = list.previousElementSibling as HTMLElement | null;
- expect(prev?.classList.contains("h-11")).not.toBe(true);
+ expect(w.find('[data-testid="content-entry-list"]').exists()).toBe(true);
  w.unmount();
 });
 it("sidebar is one flat list in the order the catalog gives", async () => {
@@ -122,7 +114,7 @@ it("a collapsed group opens when one of its collections is selected", async () =
  expect(names(w)).toEqual(["posts"]);
  await (w.vm.$router as { push(p: string): Promise<unknown> }).push("/p/p/content/endpoints"); await flushPromises();
  expect(w.get('[data-group-name="docs"]').attributes("aria-expanded")).toBe("true");
- expect(w.get('[data-collection-name="endpoints"]').attributes("aria-current")).toBe("page");
+ expect(w.get('[data-collection-name="endpoints"]').attributes("aria-expanded")).toBe("true");
  w.unmount();
 });
 it("the writer can still fold the group holding the open collection", async () => {
@@ -208,14 +200,7 @@ it("selects the first collection when entering content with none chosen", async 
  const help = { ...blog, name: "helpDocs" };
  const w = await setup({ listContentCollections: async () => [help, blog] }); await flushPromises();
  expect(w.vm.$route.path).toBe("/p/p/content/helpDocs");
- expect(w.get('[data-collection-name="helpDocs"]').attributes("aria-current")).toBe("page");
- w.unmount();
-});
-it("returns to the list from the editor", async () => {
- const w = await setup({}, "/p/p/content/blog/welcome"); await flushPromises();
- await w.get('[data-testid="content-back"]').trigger("click"); await flushPromises();
- expect(w.vm.$route.path).toBe("/p/p/content/blog");
- expect(w.get('[data-testid="content-entry-list"]').text()).toContain("Welcome");
+ expect(w.get('[data-collection-name="helpDocs"]').attributes("aria-expanded")).toBe("true");
  w.unmount();
 });
 it("opens the collection and entry named in the URL", async () => {
@@ -226,7 +211,7 @@ it("opens the collection and entry named in the URL", async () => {
  expect(w.get('[data-testid="content-entry-title"]').text()).toBe("Welcome");
  w.unmount();
 });
-it("opens a singleton's entry and returns to the collection index", async () => {
+it("opens a singleton's entry, with no list under it", async () => {
  const site = { collection: "site", id: "site", path: "src/content/site.json", kind: "json", source: "{}", fields: { title: "Site" }, branch: "main", hash: "h1" };
  const w = await setup({
   listContentCollections: async () => [{ name: "site", kind: "json", singleton: "site", editable: true, reason: null }],
@@ -235,8 +220,7 @@ it("opens a singleton's entry and returns to the collection index", async () => 
  }, "/p/p/content/site"); await flushPromises();
  expect(w.vm.$route.path).toBe("/p/p/content/site/site");
  expect(w.get('[data-testid="content-entry-title"]').text()).toBe("Site");
- await w.get('[data-testid="content-back"]').trigger("click"); await flushPromises();
- expect(w.vm.$route.path).toBe("/p/p/content");
+ expect(w.find('[data-testid="content-entry-list"]').exists()).toBe(false);
  w.unmount();
 });
 it("offers Remove on a list collection's items only after the last one holding a read-only value", async () => {
@@ -267,12 +251,12 @@ it("shows the list for a deep link once the catalog arrives", async () => {
  expect(w.findAll('[data-testid="content-entry"]')).toHaveLength(2);
  w.unmount();
 });
-it("refuses the back link while the draft is dirty", async () => {
+it("keeps a dirty draft open when leaving for another entry is refused", async () => {
  const w = await setup({}, "/p/p/content/blog/welcome"); await flushPromises();
  const store = useContentStore();
  store.draftSource = "Draft";
  vi.stubGlobal("confirm", vi.fn(() => false));
- await w.get('[data-testid="content-back"]').trigger("click"); await flushPromises();
+ await w.get('[data-entry-id="spring-launch"]').trigger("click"); await flushPromises();
  expect(w.vm.$route.path).toBe("/p/p/content/blog/welcome");
  expect(store.draftSource).toBe("Draft");
  w.unmount();
@@ -287,12 +271,10 @@ it("shows the neutral pane for a collection the sidebar hides", async () => {
 it("offers create in an empty list and opens a read-only collection", async () => {
  const fields = { type: "object", required: true, properties: {} };
  const empty = await setup({ listContentCollections: async () => [{ ...blog, fields }], listContentEntries: async () => [] }); await flushPromises();
- await empty.get('[data-collection-name="blog"]').trigger("click"); await flushPromises();
  expect(empty.text()).toContain("No entries yet");
  expect(empty.get('[data-testid="content-new-entry"]').attributes("disabled")).toBeUndefined();
  empty.unmount();
  const readOnly = await setup({ listContentCollections: async () => [{ ...blog, fields, editable: false, supportedForEditing: true, reason: "This collection is read-only" }] }); await flushPromises();
- await readOnly.get('[data-collection-name="blog"]').trigger("click"); await flushPromises();
  await readOnly.get('[data-entry-id="welcome"]').trigger("click"); await flushPromises();
  expect(readOnly.vm.$route.path).toBe("/p/p/content/blog/welcome");
  expect(readOnly.get('[data-testid="content-read-only"]').text()).toBe("This collection is read-only");
@@ -595,7 +577,6 @@ it("opens Media from the sidebar in place of a collection, and leaves it for a c
  await w.get('[data-testid="content-media"]').trigger("click"); await flushPromises();
  expect(listMedia).toHaveBeenCalledWith("p", "default", expect.objectContaining({ path: "" }));
  expect(w.get('[data-testid="media-library"] [data-media-name="b.png"] img').attributes("src")).toBe("http://daemon/raw/p/public/uploads/b.png");
- expect(w.find('[data-testid="content-new-entry"]').exists()).toBe(false);
  await w.get('[data-collection-name="blog"]').trigger("click"); await flushPromises();
  expect(w.find('[data-testid="media-library"]').exists()).toBe(false);
  w.unmount();
@@ -665,5 +646,51 @@ it("toasts when Reload entry or Compare fails from the conflict notice", async (
  await w.get('[data-testid="content-compare"]').trigger("click"); await flushPromises();
  expect(h.toastError).toHaveBeenLastCalledWith("Couldn't compare with the saved page", { id: "content-compare", description: "The daemon is not reachable" });
  expect(w.find('[data-testid="content-save-error"]').exists()).toBe(false);
+ w.unmount();
+});
+
+it("lists the open collection's entries in the sidebar, which stays beside the editor", async () => {
+ const w = await setup({
+  listContentCollections: async () => [blog, { ...blog, name: "guides" }],
+  listContentEntries: async (_p: string, c: string) => (c === "blog" ? [welcome, { ...welcome, id: "second-post" }] : []),
+  contentEntry: async (_p: string, _c: string, id: string) => ({ ...welcome, id }),
+ }, "/p/p/content/blog"); await flushPromises();
+ const items = () => w.findAll("[data-testid=\"content-entry\"]").map(e => e.text());
+ expect(items()).toEqual(["Second post", "Welcome"]);
+ await w.get('[data-entry-id="welcome"]').trigger("click"); await flushPromises();
+ expect(w.vm.$route.path).toBe("/p/p/content/blog/welcome");
+ expect(w.get('[data-testid="content-entry-title"]').text()).toBe("Welcome");
+ // The sidebar is still there: the entry is current in it, and another opens in its place.
+ expect(w.get('[data-entry-id="welcome"]').attributes("aria-current")).toBe("page");
+ await w.get('[data-entry-id="second-post"]').trigger("click"); await flushPromises();
+ expect(w.get('[data-testid="content-entry-title"]').text()).toBe("Second post");
+ // The filter finds entries too.
+ await w.get('[data-testid="content-collection-filter"]').setValue("welc");
+ expect(items()).toEqual(["Welcome"]);
+ await w.get('[data-testid="content-collection-filter"]').setValue("");
+ // Folding and unfolding the collection leaves the open entry alone.
+ await w.get('[data-collection-name="blog"]').trigger("click");
+ expect(items()).toEqual([]);
+ await w.get('[data-collection-name="blog"]').trigger("click"); await flushPromises();
+ expect(items()).toEqual(["Second post", "Welcome"]);
+ expect(w.vm.$route.path).toBe("/p/p/content/blog/second-post");
+ w.unmount();
+});
+
+it("starts a new entry from the sidebar while another is open, and Media asks before dropping it", async () => {
+ const fields = { type: "object", required: true, properties: { title: { type: "string", required: true } } };
+ const w = await setup({
+  listContentCatalog: async () => ({ collections: [{ ...blog, fields }], nav: [], media: [{ name: "media", input: "public", output: "/" }] }),
+  listContentCollections: async () => [{ ...blog, fields }],
+ }, "/p/p/content/blog/welcome"); await flushPromises();
+ const store = useContentStore();
+ await w.get('[data-testid="content-new-entry"]').trigger("click"); await flushPromises();
+ expect(store.creating).toBe(true);
+ expect(w.vm.$route.path).toBe("/p/p/content/blog");
+ // The names already in the list were still known when the new one was picked.
+ expect(w.findAll('[data-testid="content-entry"]')).toHaveLength(2);
+ vi.stubGlobal("confirm", vi.fn(() => false));
+ await w.get('[data-testid="content-media"]').trigger("click"); await flushPromises();
+ expect(store.creating).toBe(true);
  w.unmount();
 });

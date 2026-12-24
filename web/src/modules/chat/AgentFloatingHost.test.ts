@@ -10,11 +10,13 @@ vi.mock("@/core/daemon", () => ({ useDaemon: () => h.daemon }));
 vi.mock("./AgentPanel.vue", () => ({
   default: {
     name: "AgentPanel",
-    emits: ["minimize", "close"],
+    props: ["collapsed"],
+    emits: ["expand"],
     template: `
       <div>
-        <button type="button" data-testid="agent-minimize" @click="$emit('minimize')">Min</button>
-        <div data-testid="agent-panel-stub">chat</div>
+        <textarea data-testid="chat-input" />
+        <button type="button" data-testid="stub-send" @click="$emit('expand')">Send</button>
+        <div v-if="!collapsed" data-testid="agent-panel-stub">chat</div>
       </div>
     `,
   },
@@ -22,6 +24,7 @@ vi.mock("./AgentPanel.vue", () => ({
 
 import AgentFloatingHost from "./AgentFloatingHost.vue";
 import { FAB_KEY } from "./fabPosition";
+import { PANEL_LAYOUT_KEY, useChatPanelLayout } from "@/lib/chatPanelLayout";
 
 enableAutoUnmount(afterEach);
 
@@ -39,63 +42,85 @@ async function mountHost() {
   return w;
 }
 
-/** A click is a press and release without moving. */
-async function click(w: Awaited<ReturnType<typeof mountHost>>) {
-  const fab = w.get('[data-testid="agent-fab"]');
-  await fab.trigger("pointerdown", { button: 0, pointerId: 1, clientX: 10, clientY: 10 });
-  await fab.trigger("pointerup", { button: 0, pointerId: 1, clientX: 10, clientY: 10 });
+const button = (w: Awaited<ReturnType<typeof mountHost>>) => w.get('[data-testid="agent-expand"]');
+const isExpanded = (w: Awaited<ReturnType<typeof mountHost>>) => w.find('[data-testid="agent-panel-stub"]').exists();
+
+async function press(w: Awaited<ReturnType<typeof mountHost>>) {
+  await button(w).trigger("click");
+  await flushPromises();
+}
+const handle = (w: Awaited<ReturnType<typeof mountHost>>) => w.get('[data-testid="agent-drag"]');
+async function dragBy(w: Awaited<ReturnType<typeof mountHost>>, by: { x: number; y: number }) {
+  await handle(w).trigger("pointerdown", { button: 0, pointerId: 1, clientX: 10, clientY: 10 });
+  await handle(w).trigger("pointermove", { pointerId: 1, clientX: 10 + by.x, clientY: 10 + by.y });
+  await handle(w).trigger("pointerup", { button: 0, pointerId: 1, clientX: 10 + by.x, clientY: 10 + by.y });
   await flushPromises();
 }
 
 describe("AgentFloatingHost", () => {
-  it("opens the chat from the button, and the button or minimize hides it again", async () => {
+  it("shows the message box from the start; the arrow opens the whole chat and closes it again", async () => {
     const w = await mountHost();
-    expect(w.find('[data-testid="agent-floating-panel"]').exists()).toBe(false);
-    await click(w);
-    expect(w.get('[data-testid="agent-floating-panel"]').isVisible()).toBe(true);
-    expect(w.get('[data-testid="agent-fab"]').attributes("aria-expanded")).toBe("true");
+    const input = w.get('[data-testid="chat-input"]').element;
+    expect(isExpanded(w)).toBe(false);
 
-    await w.get('[data-testid="agent-minimize"]').trigger("click");
-    // Minimized, the chat stays mounted so a turn in flight keeps going.
-    expect(w.find('[data-testid="agent-panel-stub"]').exists()).toBe(true);
-    expect(w.get('[data-testid="agent-fab"]').attributes("aria-expanded")).toBe("false");
-    await click(w);
-    expect(w.get('[data-testid="agent-fab"]').attributes("aria-expanded")).toBe("true");
-    await click(w);
-    expect(w.get('[data-testid="agent-fab"]').attributes("aria-expanded")).toBe("false");
+    await press(w);
+    expect(isExpanded(w)).toBe(true);
+    expect(button(w).attributes("aria-expanded")).toBe("true");
+    expect(document.activeElement).toBe(input);
+
+    await press(w);
+    expect(isExpanded(w)).toBe(false);
+    // The same chat stays mounted, so the draft and a turn in flight carry on.
+    expect(w.get('[data-testid="chat-input"]').element).toBe(input);
+    expect(document.activeElement).toBe(input);
   });
 
-  it("shows on the button when a session is working", async () => {
+  it("opens the whole chat when the chat asks for it (a message was sent)", async () => {
+    const w = await mountHost();
+    await w.get('[data-testid="stub-send"]').trigger("click");
+    expect(isExpanded(w)).toBe(true);
+  });
+
+  it("remembers where the handle dropped it", async () => {
+    const w = await mountHost();
+    await dragBy(w, { x: -200, y: 0 });
+    expect(isExpanded(w)).toBe(false);
+    expect(localStorage.getItem(FAB_KEY)).not.toBeNull();
+  });
+
+  it("shows on the arrow when a session is working", async () => {
     h.daemon = createFakeDaemon({ listChats: async () => ({ chats: [chat("c1"), chat("c2", true)], running: "c2" }) });
     setActivePinia(createPinia());
     const w = await mountHost();
-    expect(w.get('[data-testid="agent-fab"]').attributes("data-status")).toBe("running");
-    expect(w.get('[data-testid="agent-fab"]').attributes("aria-label")).toContain("working");
+    expect(button(w).attributes("data-status")).toBe("running");
+    expect(button(w).attributes("aria-label")).toContain("working");
   });
 
-  it("moves to another edge with Alt+Arrow and remembers it", async () => {
+  it("moves with the handle's arrow keys and remembers it", async () => {
     const w = await mountHost();
-    expect(w.get('[data-testid="agent-fab"]').attributes("data-edge")).toBe("right");
-    await w.get('[data-testid="agent-fab"]').trigger("keydown", { key: "ArrowLeft", altKey: true });
-    expect(w.get('[data-testid="agent-fab"]').attributes("data-edge")).toBe("left");
-    expect(JSON.parse(localStorage.getItem(FAB_KEY)!).edge).toBe("left");
+    await handle(w).trigger("keydown", { key: "ArrowLeft" });
+    await handle(w).trigger("keydown", { key: "ArrowUp" });
+    expect(JSON.parse(localStorage.getItem(FAB_KEY)!)).toEqual({ x: 0.9, y: 0.9 });
   });
 
-  it("exposes expand for outbox-driven opens", async () => {
+  it("moves the chat to the sidebar", async () => {
     const w = await mountHost();
-    (w.vm as unknown as { expand: () => void }).expand();
-    await flushPromises();
-    expect(w.get('[data-testid="agent-floating-panel"]').isVisible()).toBe(true);
+    await w.get('[data-testid="agent-dock-sidebar"]').trigger("click");
+    expect(localStorage.getItem(PANEL_LAYOUT_KEY)).toBe("sidebar");
+    useChatPanelLayout().set("floating");
   });
 
-  it("exposes toggle, which shows the panel when hidden and hides it when shown", async () => {
+  it("exposes expand for outbox-driven opens, and toggle for the chat key", async () => {
     const w = await mountHost();
-    const toggle = () => (w.vm as unknown as { toggle: () => void }).toggle();
-    toggle();
+    const vm = w.vm as unknown as { expand: () => void; toggle: () => void };
+    vm.expand();
     await flushPromises();
-    expect(w.get('[data-testid="agent-floating-panel"]').isVisible()).toBe(true);
-    toggle();
+    expect(isExpanded(w)).toBe(true);
+    vm.toggle();
     await flushPromises();
-    expect(w.get('[data-testid="agent-floating-panel"]').isVisible()).toBe(false);
+    expect(isExpanded(w)).toBe(false);
+    vm.toggle();
+    await flushPromises();
+    expect(isExpanded(w)).toBe(true);
   });
 });

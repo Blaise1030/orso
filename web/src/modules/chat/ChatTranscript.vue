@@ -65,7 +65,7 @@ function onScroll(event: Event) {
 <template>
   <ScrollFadeArea
     ref="area"
-    fade-class="from-background"
+    fade-class="from-island"
     class="relative min-h-0 flex-1 overflow-y-auto"
     data-testid="chat-viewport"
     @scroll="onScroll"

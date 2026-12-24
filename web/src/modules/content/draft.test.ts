@@ -30,7 +30,6 @@ async function setup(api: Record<string, unknown> = {}, loaded = entry()) {
   const router = await contentRouter();
   w = mount(RouterView, { global: { plugins: [router] }, attachTo: document.body }); mounted.push(w);
   await flushPromises();
-  await w.get('[data-testid="content-collection"]').trigger("click"); await flushPromises();
   await w.get('[data-testid="content-entry"]').trigger("click"); await flushPromises();
   // The body editor is an async chunk.
   if (loaded.kind !== "json") await vi.waitFor(() => w.get('[data-testid="body-editor"]'));

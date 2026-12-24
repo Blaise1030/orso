@@ -12,7 +12,7 @@ import type { Page } from "@playwright/test";
 
 import { Demo, loadTheme } from "../../landing/demokit/demokit";
 import { startChange } from "../../fixtures/daemon";
-import { expect, test } from "../../fixtures/orso";
+import { expect, openTab, test, unfold } from "../../fixtures/orso";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const OUT = path.join(ROOT, "docs/demos/141-media-libraries.mp4");
@@ -92,11 +92,11 @@ test("demo: named media libraries for a file field", async ({ page, orso, templa
   await demoPage.goto(`${orso.origin}/?t=${orso.token}`);
   await demoPage.goto(`${orso.origin}/p/${projectId}`);
   await expect(demoPage.getByTestId("preview-panel")).toBeVisible({ timeout: 60_000 });
-  await demoPage.getByTestId("workspace-tab-content").click();
+  await openTab(demoPage, "content");
   await expect(demoPage.locator('[data-collection-name="posts"]')).toBeVisible({ timeout: 60_000 });
-  await demoPage.locator('[data-collection-name="posts"]').click();
+  await unfold(demoPage.locator('[data-collection-name="posts"]'));
   await demoPage.locator('[data-entry-id="hello-orso"]').click();
-  await expect(demoPage.getByTestId("body-rich")).toBeVisible();
+  await expect(demoPage.getByTestId("field-title")).toBeVisible();
   await demoPage.getByTestId("field-title").fill("Brochure post");
   await demoPage.getByTestId("content-save").click();
   await demoPage.getByTestId("content-discard").click();

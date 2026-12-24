@@ -1,10 +1,12 @@
 name: Desktop release
 
-# Builds the macOS desktop app (wails/) as a DMG per architecture and attaches them to an existing
-# GitHub release as orso-v<version>-<target>.dmg plus the orso-<target>.dmg alias that the site's
-# download links and the in-app update check use. release.yml calls this after publishing a version; run it by hand
-# (Actions → Desktop release → Run workflow) to add DMGs to a release that lacks them.
-# The app is ad-hoc signed, not notarized: there are no Apple signing secrets yet.
+# Builds the macOS desktop app (wails/) as a DMG per architecture: orso-v<version>-<target>.dmg, plus
+# the orso-<target>.dmg alias that the site's download links and the in-app update check use, and
+# orso-<target>.app.zip for the self-updater.
+# release.yml calls this with attach off and publishes the files itself; run it by hand
+# (Actions → Desktop release → Run workflow) to add them to a release that lacks them.
+# The app is signed with the Developer ID certificate and notarized, using the MACOS_CERT_* and NOTARY_*
+# secrets; without them the build fails rather than shipping an unsigned app (docs/desktop-release.md).
 on:
   workflow_call:
     inputs:
@@ -12,12 +14,20 @@ on:
         description: Version without the leading v, e.g. 0.1.10
         required: true
         type: string
+      attach:
+        description: Attach the DMGs and update zips to the release (off = only build, sign and notarize them)
+        default: true
+        type: boolean
   workflow_dispatch:
     inputs:
       version:
         description: Version without the leading v, e.g. 0.1.10
         required: true
         type: string
+      attach:
+        description: Attach the DMGs and update zips to the release (off = only build, sign and notarize them)
+        default: true
+        type: boolean
 
 permissions:
   contents: read
@@ -38,6 +48,12 @@ jobs:
       # scripts are current; its package.json must carry the version being attached to
       # (release-dmg.sh checks).
       - uses: actions/checkout@v7
+      # A nightly's version isn't in package.json, where the build scripts read it.
+      - name: Stamp the nightly version
+        if: contains(inputs.version, '-nightly.')
+        env:
+          VERSION: ${{ inputs.version }}
+        run: npm version "$VERSION" --no-git-tag-version
       - uses: actions/setup-go@v6
         with:
           go-version-file: wails/go.mod
@@ -50,13 +66,52 @@ jobs:
           node-version: 24
           cache: pnpm
           cache-dependency-path: web/pnpm-lock.yaml
+      # A keychain of its own: codesign finds the certificate there without a password prompt.
+      - name: Install the signing certificate
+        env:
+          MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
+          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+          NOTARY_KEY_P8: ${{ secrets.NOTARY_KEY_P8 }}
+        run: |
+          : "${MACOS_CERT_P12:?secret is not set}" "${MACOS_CERT_PASSWORD:?secret is not set}" "${NOTARY_KEY_P8:?secret is not set}"
+          umask 077
+          keychain=$RUNNER_TEMP/signing.keychain-db
+          password=$(uuidgen)
+          printf %s "$MACOS_CERT_P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          printf %s "$NOTARY_KEY_P8" > "$RUNNER_TEMP/notary.p8"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security import "$RUNNER_TEMP/cert.p12" -k "$keychain" -P "$MACOS_CERT_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" login.keychain-db
+          rm "$RUNNER_TEMP/cert.p12"
       # bundle.sh builds the web app, embeds it, then builds orso.app (cross-compiled for Intel
-      # on the Apple Silicon runner) and its DMG; release-dmg.sh names it into desktop/.
-      - name: Build orso.app and the DMG
+      # on the Apple Silicon runner) and its DMG, signs
+      # and notarizes both, and zips the app; release-dmg.sh names them into desktop/.
+      - name: Build orso.app, the DMG and the update zip
         env:
           VERSION: ${{ inputs.version }}
           TARGET: ${{ matrix.target }}
+          SIGN_IDENTITY: Developer ID Application
+          NOTARY_KEY: ${{ runner.temp }}/notary.p8
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER: ${{ secrets.NOTARY_ISSUER }}
         run: .github/scripts/release-dmg.sh "$VERSION" "$TARGET" desktop
+      - name: Check that Gatekeeper accepts the DMG
+        run: |
+          for dmg in desktop/*.dmg; do
+            xcrun stapler validate "$dmg"
+            spctl -a -vv -t open --context context:primary-signature "$dmg"
+          done
+      # Installed apps download this zip and refuse a bad one, so a bad one must fail the build here.
+      # A nightly has none.
+      - name: Check the update zip
+        if: ${{ !contains(inputs.version, '-nightly.') }}
+        env:
+          VERSION: ${{ inputs.version }}
+          TARGET: ${{ matrix.target }}
+        run: .github/scripts/check-update-zip.sh "$VERSION" "$TARGET" desktop
       # Only on the runner's own architecture: the Intel binary can't run here.
       - name: Test the Go daemon
         if: matrix.target == 'aarch64-apple-darwin'
@@ -68,9 +123,8 @@ jobs:
           path: desktop/*
 
   upload:
-    name: Attach DMGs to v${{ inputs.version }}
-    # Only when both DMGs built: attach both or neither. The release is already published (and
-    # latest) by now, so a failed build leaves the site's DMG links 404 until this is re-run by hand.
+    name: Attach DMGs and update zips to v${{ inputs.version }}
+    # Only when both DMGs built: attach both or neither.
     needs: build-go
     runs-on: ubuntu-latest
     permissions:
@@ -81,7 +135,8 @@ jobs:
           path: desktop
           pattern: desktop-*
           merge-multiple: true
-      - env:
+      - if: inputs.attach
+        env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
         run: gh release upload "v$VERSION" desktop/* --clobber --repo "$GITHUB_REPOSITORY"

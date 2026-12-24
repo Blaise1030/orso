@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { startChange } from "../../fixtures/daemon";
-import { expect, openChangePanel, test } from "../../fixtures/orso";
+import { expect, openChangePanel, syncWithLive, test } from "../../fixtures/orso";
 
 function git(cwd: string, args: string[]): string {
   return execFileSync("git", ["-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", ...args], { cwd, encoding: "utf8", stdio: "pipe" });
@@ -58,7 +58,7 @@ test("a colliding draft is combined by the sync chat and keeps both sides", asyn
   pushConflictingMain(tmp, bareRemote, file);
 
   await openChangePanel(page);
-  await page.getByTestId("get-latest").click();
+  await syncWithLive(page);
   const panel = page.getByTestId("chat-panel");
   await expect(panel).toBeVisible({ timeout: 60_000 });
   await expect(panel.getByTestId("sync-status").last()).toHaveText(DONE, { timeout: 60_000 });

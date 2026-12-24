@@ -5,7 +5,7 @@ import path from "node:path";
 import type { Locator, Page } from "@playwright/test";
 
 import { startChange } from "../../fixtures/daemon";
-import { expect, notifications, test } from "../../fixtures/orso";
+import { expect, notifications, openEntryTab, openTab, test, unfold } from "../../fixtures/orso";
 
 /** A real 8x8 RGB PNG (decodable, so the daemon's byte inspection accepts it). */
 const TINY_PNG = Buffer.from(
@@ -76,11 +76,11 @@ async function openSampleOnChange(page: Page, origin: string, token: string, pro
   await page.goto(`${origin}/p/${projectId}`);
   await expect(page.getByTestId("preview-panel")).toBeVisible({ timeout: 60_000 });
   await expect(page.getByTestId("active-change")).toHaveText("Add pictures");
-  await page.getByTestId("workspace-tab-content").click();
+  await openTab(page, "content");
   await expect(collectionRow(page, "posts")).toBeVisible({ timeout: 60_000 });
-  await collectionRow(page, "posts").click();
+  await unfold(collectionRow(page, "posts"));
   await entryRow(page, SAMPLE).click();
-  await expect(page.getByTestId("body-rich")).toBeVisible();
+  await expect(page.getByTestId("field-title")).toBeVisible();
   await page.getByTestId("field-title").fill("Hello with pictures");
   // Where the post needs its image first, the title edit stays a draft and is saved with the images below.
   await page.getByTestId("content-save").click();
@@ -98,6 +98,7 @@ async function addImagesAndSave(page: Page) {
   await page.getByTestId("image-alt").fill(COVER_ALT);
   await page.getByTestId("image-insert").click();
 
+  await openEntryTab(page, "Content");
   await page.getByTestId("body-rich").locator(".ProseMirror").click();
   await page.keyboard.press("ControlOrMeta+End");
   await page.keyboard.press("Enter");
@@ -140,11 +141,13 @@ test("uploads go to the configured media folder and the entry stores its public 
   expect(source).toContain(`![${BODY_ALT}](/uploads/team-2.png)`);
 
   // The editor shows both saved images from their public URLs.
+  await openEntryTab(page, "Form");
   await expectLoaded(page.getByTestId("field-image-uploader").locator("img"));
+  await openEntryTab(page, "Content");
   await expectLoaded(page.getByTestId("body-rich").getByAltText(BODY_ALT));
 
   // The site serves the media folder, so Preview shows the body image.
-  await page.getByTestId("workspace-tab-preview").click();
+  await openTab(page, "preview");
   const address = page.getByTestId("preview-address");
   await expect(async () => {
     await address.fill(`/posts/${SAMPLE}/`);
@@ -175,7 +178,9 @@ test("without media, uploads keep going to the entry's asset folder with relativ
   const source = git(projectDir, ["show", `${branch}:${SAMPLE_PATH}`]);
   expect(source).toMatch(new RegExp(`^image: "?\\.\\./\\.\\./assets/posts/${SAMPLE}/cover-photo\\.png"?$`, "m"));
   expect(source).toContain(`![${BODY_ALT}](../../assets/posts/${SAMPLE}/team.png)`);
+  await openEntryTab(page, "Form");
   await expectLoaded(page.getByTestId("field-image-uploader").locator("img"));
+  await openEntryTab(page, "Content");
   await expectLoaded(page.getByTestId("body-rich").getByAltText(BODY_ALT));
 });
 
@@ -194,7 +199,6 @@ test("browse: the media library lists, deletes and reuses files", async ({ page,
   await expect(page.getByTestId("content-unsaved")).toHaveCount(0);
 
   // Media in the sidebar lists both files with thumbnails from the project's files.
-  await page.getByTestId("content-back").click();
   await page.getByTestId("content-media").click();
   const library = page.getByTestId("media-library");
   const tile = (name: string) => library.locator(`[data-testid="media-file"][data-media-name="${name}"]`);
@@ -218,7 +222,7 @@ test("browse: the media library lists, deletes and reuses files", async ({ page,
   expect(git(projectDir, ["status", "--porcelain"])).toBe("");
 
   // An entry's image field reuses an existing file instead of uploading one.
-  await collectionRow(page, "posts").click();
+  await unfold(collectionRow(page, "posts"));
   await entryRow(page, SAMPLE).click();
   await page.getByTestId("field-image-choose").click();
   const picker = page.getByTestId("image-dialog").getByTestId("media-library");

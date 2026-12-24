@@ -32,7 +32,7 @@ Rules:
 4. **`wails/server/server.go` only wires routes.** Handlers live in `wails/<module>/http.go`, mounted by the module's `Register`.
 5. **A new module** gets all its folders, an `AGENTS.md`, and a CODEOWNERS line for each folder, in the same PR. The test selector finds its tests by folder name ([testing.md](testing.md#which-tests-are-picked)), so keep them in `wails/<module>/` and `e2e/specs/<module>/`.
 
-Every product module has its folders: `assistant`, `changes`, `chat`, `checkpoints`, `content`, `design`, `files`, `github`, `plugins`, `preview`, `projects`, `review`, `settings`, `terminal`, plus `content-schema` (web only) and the Go-only helpers `ctl` and `gitshim`. Rule 3 is enforced on the web: `web/src/architecture.test.ts` fails when a file outside a module imports one of its files (`vi.mock(...)` in tests is exempt). Shared tests (`wails/architecture_test.go`, `wails/server/`) and `e2e/specs/smoke.spec.ts` are owned by Platform.
+Every product module has its folders: `assistant`, `changes`, `chat`, `checkpoints`, `content`, `design`, `files`, `github`, `plugins`, `preview`, `projects`, `review`, `settings`, `terminal`, plus `content-schema` (web only) and the Go-only `ctl`, `gitshim` and `updates`. Rule 3 is enforced on the web: `web/src/architecture.test.ts` fails when a file outside a module imports one of its files (`vi.mock(...)` in tests is exempt). Shared tests (`wails/architecture_test.go`, `wails/server/`) and `e2e/specs/smoke.spec.ts` are owned by Platform.
 
 ## How modules work together (Go)
 

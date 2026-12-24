@@ -11,7 +11,7 @@ One reviewer per lens. Correctness and Tests are in every repo; the rest are thi
 - Tests: they assert real behaviour and would fail if the code were wrong.
 - Clean architecture layers: dependencies point inward only (Go: `platform <- modules <- composers`, wiring only in `wails/server/` and `wails/cmd/orso/`; web: `domain -> application -> {infrastructure, interfaces}`, wiring only in `web/src/main.ts`); see [docs/conventions/architecture.md](docs/conventions/architecture.md).
 - Contracts: routes, wire types and the `{error:{code,message}}` envelope stay unchanged unless the PR says why; see [docs/conventions/testing.md](docs/conventions/testing.md).
-- Verification: the PR ran `just test-affected` (not necessarily the full suite); see [docs/conventions/verification.md](docs/conventions/verification.md).
+- Verification: the PR's `CI passed` check is green; see [docs/conventions/verification.md](docs/conventions/verification.md).
 - CI test selection: a new dependency that isn't an import (a test reading a file outside its module, a new event subscriber, a new Platform package in `wails/`, a new web test config file) is registered in `.github/scripts/ci-select.mjs`, so `just test-affected` still runs the tests it can break; see [docs/conventions/testing.md](docs/conventions/testing.md#which-tests-are-picked).
 - Agent sandbox and security: token auth, the Host allowlist and the agent `git` allowlist still hold; see [SECURITY.md](SECURITY.md).
 

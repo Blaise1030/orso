@@ -1,10 +1,10 @@
-import { expect, test } from "../../fixtures/orso";
+import { expect, openTab, test } from "../../fixtures/orso";
 
 test("preview back and forward move through the frame's history", async ({ page, orso }) => {
   const { origin, token, projectId } = orso;
   await page.goto(`${origin}/?t=${token}`);
   await page.goto(`${origin}/p/${projectId}`);
-  await page.getByTestId("workspace-tab-preview").click();
+  await openTab(page, "preview");
   const address = page.getByTestId("preview-address");
   await expect(address).toHaveValue("/", { timeout: 120_000 });
   // Two navigations after the preview is up: the stack only holds pages from this document's life.
