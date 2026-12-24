@@ -10,6 +10,7 @@ import {
   focusWhereAsked,
   restartAnyway,
   restartWarning,
+  updateTitle,
 } from "@/app/desktopUpdateStore";
 
 /** The last warning: its text stays while the dialog fades out. */
@@ -23,7 +24,7 @@ watch(restartWarning, (next) => next && (warning.value = next), { flush: "sync" 
     color="neutral"
     variant="outline"
     icon="i-hugeicons-download-01"
-    :title="desktopUpdate.state === 'ready' ? `Orso v${desktopUpdate.version} is ready` : 'Update available'"
+    :title="updateTitle"
     close
     class="bg-default fixed right-4 bottom-4 z-50 w-88 shadow-md"
     role="status"
