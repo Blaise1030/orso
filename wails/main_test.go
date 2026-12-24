@@ -56,8 +56,8 @@ func TestRestartingToUpdateNeverTakesLongerThan20Seconds(t *testing.T) {
 				began, exited := time.Now(), make(chan time.Duration, 1)
 				never := make(chan struct{})
 				defer close(never)
-				var asked atomic.Int32
-				go quitToUpdate(func() {
+				var asked, stopped atomic.Int32
+				go quitToUpdate(func() { stopped.Add(1) }, func() {
 					asked.Add(1)
 					if !windowCloses {
 						<-never
@@ -67,6 +67,9 @@ func TestRestartingToUpdateNeverTakesLongerThan20Seconds(t *testing.T) {
 				case after := <-exited:
 					if asked.Load() != 1 {
 						t.Errorf("asked the window to close %d times, want 1", asked.Load())
+					}
+					if stopped.Load() != 1 { // its preview servers and agents outlive Orso otherwise
+						t.Errorf("told the daemon to stop %d times, want 1", stopped.Load())
 					}
 					if after != 20*time.Second {
 						t.Errorf("exited after %v, want 20s", after)

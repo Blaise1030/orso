@@ -385,6 +385,11 @@ func (s *Service) saveAttempt(version string) error {
 	if s.closed {
 		return errors.New("Orso is closing")
 	}
+	// Dated now, so that an Orso started meanwhile doesn't take it for a leftover (deleteLeftovers).
+	now := time.Now()
+	if err := os.Chtimes(filepath.Dir(s.updater.DownloadedPath()), now, now); err != nil {
+		return err
+	}
 	s.installing = true
 	if s.dismissed == version {
 		if err := platform.SaveDismissedUpdate(s.deps.PrefsDir, ""); err != nil {

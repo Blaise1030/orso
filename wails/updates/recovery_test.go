@@ -223,6 +223,24 @@ func TestClosingWhileTheInstallerStartsKeepsTheCopy(t *testing.T) {
 	}
 }
 
+// F2.6: a copy can be ready for days. Opening the old Orso while the installer works must not delete it.
+func TestStartingOrsoMidInstallKeepsTheCopy(t *testing.T) {
+	s, url := readyService(t)
+	s.deps.Quit = func() {}
+	copies := staged(t)
+	age(t, copies[0], 48*time.Hour)
+	s.swap = func() error {
+		deleteLeftovers(filepath.Join(filepath.Dir(copies[0]), "orso.app")) // as another start does
+		return nil
+	}
+	if code, body := restart(t, url); code != http.StatusAccepted {
+		t.Fatalf("restart = %d %s, want 202", code, body)
+	}
+	if left := staged(t); len(left) != 1 {
+		t.Errorf("copies while the installer works: %v, want 1", left)
+	}
+}
+
 // F2.5: a copy deleted on closing is downloaded again at the next start.
 func TestDeletedCopyIsDownloadedAgain(t *testing.T) {
 	onMac(t)

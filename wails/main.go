@@ -89,11 +89,13 @@ func main() {
 		Version: platform.Version, WrapStatic: desktopShellHandler(static.WebApp, fullscreen),
 	}
 	cfg.Updates = &updates.Deps{Version: platform.Version, Arch: machineArch(), APIBase: os.Getenv("ORSO_UPDATE_API")}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
 	// Headless has no window to pick a folder in, or to close for an update.
 	window := make(chan context.Context, 1)
 	if !*headless {
 		cfg.PickFolder = pickFolder
-		cfg.Updates.Quit = func() { quitToUpdate(func() { runtime.Quit(<-window) }, os.Exit) }
+		cfg.Updates.Quit = func() { quitToUpdate(stop, func() { runtime.Quit(<-window) }, os.Exit) }
 	}
 	if v, ok := os.LookupEnv("ORSO_RUNTIME_BASE"); ok {
 		cfg.RuntimeBaseURL = &v
@@ -106,8 +108,6 @@ func main() {
 	daemonOrigin, daemonToken = origin, token
 	fmt.Printf("orso ready: %s/?t=%s\n", origin, token)
 
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
 	served := make(chan error, 1)
 	go func() { served <- d.Serve(ctx, ln) }()
 	if *headless {
@@ -149,14 +149,15 @@ func main() {
 	}
 }
 
-// quitToUpdate closes the window, and ends Orso after 20 seconds if it is still closing then: at 30 the
+// quitToUpdate stops the daemon and closes the window, and ends Orso after 20 seconds if it is still closing then: at 30 the
 // helper that waits for it (wails/updates) gives up and opens a second Orso.
-func quitToUpdate(quit func(), exit func(code int)) {
+func quitToUpdate(stopDaemon, closeWindow func(), exit func(code int)) {
 	time.AfterFunc(20*time.Second, func() {
 		log.Print("update: Orso took over 20 seconds to close; ending it")
 		exit(1)
 	})
-	quit()
+	stopDaemon() // now, not once the window has closed: it may never
+	closeWindow()
 }
 
 // Daemon is bound to the splash page so it can find the daemon.
