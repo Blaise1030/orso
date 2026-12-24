@@ -8,12 +8,14 @@ on:
     branches: [main]
     paths:
       - "wails/**"
+      - ".github/scripts/check-update-zip*"
       - ".github/workflows/ci-macos.yml"
   pull_request:
     paths:
       - "wails/*.go"
       - "wails/**/*_darwin.go"
       - "wails/go.*"
+      - ".github/scripts/check-update-zip*"
       - ".github/workflows/ci-macos.yml"
   workflow_dispatch:
 
@@ -58,3 +60,6 @@ jobs:
         run: npm --prefix ../templates/astro-starter ci
       - name: Test
         run: go test ./...
+      # Here because the other script tests run on Linux, which has no codesign.
+      - name: Test the release's update zip check
+        run: ../.github/scripts/check-update-zip.test.sh
