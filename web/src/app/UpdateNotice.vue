@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import UAlert from "@nuxt/ui/components/Alert.vue";
 import UButton from "@nuxt/ui/components/Button.vue";
+import UModal from "@nuxt/ui/components/Modal.vue";
 import UpdateActions from "@/app/UpdateActions.vue";
-import { desktopUpdate, dismissDesktopUpdate } from "@/app/desktopUpdateStore";
+import { desktopUpdate, dismissDesktopUpdate, restartAnyway, restartWarning } from "@/app/desktopUpdateStore";
 </script>
 
 <template>
@@ -33,4 +34,21 @@ import { desktopUpdate, dismissDesktopUpdate } from "@/app/desktopUpdateStore";
       />
     </template>
   </UAlert>
+  <!-- Asked for by the button above and by the one in Settings → About. -->
+  <UModal
+    :open="restartWarning !== null"
+    title="Restart to update?"
+    :close="false"
+    :ui="{ content: 'max-w-md', footer: 'justify-end' }"
+    @update:open="(open) => !open && (restartWarning = null)"
+  >
+    <template #description>
+      <span v-if="restartWarning?.agent" class="block">An agent is still working. Restarting stops it.</span>
+      <span v-if="restartWarning?.unsaved" class="block">You have unsaved changes. Restarting discards them.</span>
+    </template>
+    <template #footer>
+      <UButton color="neutral" variant="outline" label="Not now" @click="restartWarning = null" />
+      <UButton label="Restart anyway" @click="restartAnyway()" />
+    </template>
+  </UModal>
 </template>

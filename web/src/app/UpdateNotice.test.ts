@@ -10,6 +10,7 @@ import { toast } from "@/lib/toast";
 const h = vi.hoisted(() => ({ daemon: null as unknown as FakeDaemon }));
 vi.mock("@/core/daemon", () => ({ useDaemon: () => h.daemon }));
 
+import UpdateActions from "./UpdateActions.vue";
 import UpdateNotice from "./UpdateNotice.vue";
 import { resetDesktopUpdateStore, startDesktopUpdates } from "./desktopUpdateStore";
 
@@ -194,5 +195,129 @@ describe("UpdateNotice", () => {
     expect(button("Restart to update")!.attributes("disabled")).toBeUndefined();
     await button("Restart to update")!.trigger("click");
     expect(restartToUpdate).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("Restart to update asks before losing work", () => {
+  const AGENT = "An agent is still working. Restarting stops it.";
+  const UNSAVED = "You have unsaved changes. Restarting discards them.";
+  const agentRunning = () => new ApiError("CONFLICT", "an agent is still working", 409, { reason: "agent_running" });
+  // What the content, design and project settings editors do while they hold an unsaved draft.
+  const editorGuard = (event: Event) => {
+    event.preventDefault();
+    (event as BeforeUnloadEvent).returnValue = "";
+  };
+
+  // The dialog is outside the notice, on the page's body.
+  const dialogs = () => [...document.querySelectorAll<HTMLElement>("[role='dialog']")];
+  const text = () => dialogs().map((d) => d.textContent).join("|");
+  async function pick(name: string) {
+    const found = dialogs().flatMap((d) => [...d.querySelectorAll("button")]).filter((b) => b.textContent?.trim() === name);
+    expect(found, `"${name}" buttons in ${dialogs().length} dialogs`).toHaveLength(1);
+    found[0].click();
+    await flushPromises();
+  }
+
+  afterEach(() => window.removeEventListener("beforeunload", editorGuard));
+
+  async function clickRestart(status: UpdateStatus = ready) {
+    const page = await open(status);
+    const restart = async () => {
+      await page.button("Restart to update")!.trigger("click");
+      await flushPromises();
+    };
+    await restart();
+    return { ...page, restart };
+  }
+
+  it("F3.1, F3.2: asks when an agent works; Not now changes nothing, Restart anyway forces it", async () => {
+    const error = vi.spyOn(toast, "error");
+    restartToUpdate.mockRejectedValueOnce(agentRunning()).mockRejectedValueOnce(agentRunning());
+    const { button, notice, restart } = await clickRestart();
+    expect(dialogs()).toHaveLength(1);
+    expect(text()).toContain(AGENT);
+    expect(text()).not.toContain(UNSAVED);
+
+    await pick("Not now");
+    expect(dialogs()).toHaveLength(0);
+    expect(restartToUpdate.mock.calls).toEqual([[false]]);
+    expect(notice().text()).toContain("Orso v1.2.3 is ready");
+    expect(button("Restart to update")!.attributes("disabled")).toBeUndefined();
+
+    await restart();
+    await pick("Restart anyway");
+    expect(dialogs()).toHaveLength(0);
+    expect(restartToUpdate.mock.calls).toEqual([[false], [false], [true]]);
+    expect(button("Restart to update")!.attributes("disabled")).toBeDefined();
+    expect(error).not.toHaveBeenCalled();
+  });
+
+  it("F3.1: a double click on Restart anyway sends one restart", async () => {
+    restartToUpdate.mockRejectedValueOnce(agentRunning());
+    await clickRestart();
+    const anyway = [...document.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Restart anyway")!;
+    anyway.click();
+    anyway.click();
+    await flushPromises();
+    expect(restartToUpdate.mock.calls).toEqual([[false], [true]]);
+  });
+
+  it("F3.3: asks about unsaved changes before it sends a restart", async () => {
+    window.addEventListener("beforeunload", editorGuard);
+    const { button, restart } = await clickRestart();
+    expect(dialogs()).toHaveLength(1);
+    expect(text()).toContain(UNSAVED);
+    expect(text()).not.toContain(AGENT);
+    await pick("Not now");
+    expect(dialogs()).toHaveLength(0);
+    expect(restartToUpdate).not.toHaveBeenCalled();
+    expect(button("Restart to update")!.attributes("disabled")).toBeUndefined();
+
+    // They agreed to lose the edits only, so an agent that started meanwhile is still asked about.
+    restartToUpdate.mockRejectedValueOnce(agentRunning());
+    await restart();
+    await pick("Restart anyway");
+    expect(restartToUpdate.mock.calls).toEqual([[false]]);
+    expect(text()).toContain(AGENT);
+    await pick("Restart anyway");
+    expect(restartToUpdate.mock.calls).toEqual([[false], [true]]);
+  });
+
+  it("F3.4: one dialog says both, before it sends a restart", async () => {
+    window.addEventListener("beforeunload", editorGuard);
+    // The agent started after the page last heard from the daemon.
+    const { restart } = await clickRestart();
+    await pick("Not now");
+    updates.mockResolvedValue({ ...ready, agentRunning: true });
+    await restart();
+    expect(dialogs()).toHaveLength(1);
+    expect(text()).toContain(AGENT);
+    expect(text()).toContain(UNSAVED);
+    expect(restartToUpdate).not.toHaveBeenCalled();
+    await pick("Restart anyway");
+    expect(restartToUpdate.mock.calls).toEqual([[true]]);
+  });
+
+  it("F3.3: sends nothing when it can't ask the daemon about agents", async () => {
+    const error = vi.spyOn(toast, "error");
+    window.addEventListener("beforeunload", editorGuard);
+    const page = await open();
+    updates.mockRejectedValueOnce(new ApiError("IO", "no answer", 500));
+    await page.button("Restart to update")!.trigger("click");
+    await flushPromises();
+    expect(error).toHaveBeenCalledWith("Couldn't restart to update", { description: "no answer" });
+    expect(restartToUpdate).not.toHaveBeenCalled();
+    expect(page.button("Restart to update")!.attributes("disabled")).toBeUndefined();
+  });
+
+  it("F3.1: About's button opens the same single dialog, also when the notice is closed", async () => {
+    restartToUpdate.mockRejectedValue(agentRunning());
+    const { notice } = await open({ ...ready, dismissed: true });
+    expect(notice().exists()).toBe(false);
+    const about = mount(UpdateActions, { global: { plugins: [router] } });
+    await about.get("[data-testid='update-restart']").trigger("click");
+    await flushPromises();
+    expect(dialogs()).toHaveLength(1);
+    expect(text()).toContain(AGENT);
   });
 });
