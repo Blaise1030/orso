@@ -224,6 +224,35 @@ func TestClosingDuringTheLastCheckInstallsNothing(t *testing.T) {
 	}
 }
 
+// F2.5: the same when Orso closes between that check and the installer's start.
+func TestNoInstallerStartsOnceOrsoIsClosing(t *testing.T) {
+	s, _ := readyService(t) // its swap fails the test when called
+	running(t, s)()
+	if err := s.install("0.2.0"); err == nil {
+		t.Error("the install went ahead")
+	}
+	if got := platform.UpdateAttempt(s.deps.PrefsDir); got != "" {
+		t.Errorf("attempt = %q, want none", got)
+	}
+}
+
+// F2.5: after an installer that couldn't start, a newer copy is deleted on closing like any other.
+func TestClosingDeletesTheCopyAfterAnInstallerFailed(t *testing.T) {
+	s, url := readyService(t)
+	s.swap = func() error { return errors.New("no helper") }
+	if code, _ := restart(t, url); code != http.StatusInternalServerError {
+		t.Fatalf("restart = %d, want 500", code)
+	}
+	r := newRelease(t, "0.3.0", "0.3.0")
+	s.http.Transport = toServer(r.URL)
+	runFor(t, s, nil)
+	wantStatus(t, s, offer(Ready, "0.3.0"))
+	running(t, s)()
+	if dirs := staged(t); len(dirs) != 0 {
+		t.Errorf("the copy is still there: %v", dirs)
+	}
+}
+
 // F2.5: a download that ends as Orso closes is deleted too, without checking it first.
 func TestClosingAsTheDownloadEndsDeletesIt(t *testing.T) {
 	r := newRelease(t, "0.2.0", "0.2.0")

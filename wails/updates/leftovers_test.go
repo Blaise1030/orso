@@ -2,6 +2,7 @@ package updates
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -33,8 +34,11 @@ func age(t *testing.T, dir string, by time.Duration) {
 	t.Helper()
 	then := time.Now().Add(-by)
 	err := filepath.WalkDir(dir, func(path string, d os.DirEntry, err error) error {
-		if err != nil || d.Type()&os.ModeSymlink != 0 {
+		if err != nil {
 			return err
+		}
+		if d.Type()&os.ModeSymlink != 0 { // Chtimes would change what it points at
+			return exec.Command("touch", "-h", "-t", then.Format("200601021504"), path).Run()
 		}
 		return os.Chtimes(path, then, then)
 	})
@@ -102,7 +106,8 @@ func TestAnythingElseIsLeftAlone(t *testing.T) {
 		"the download is a link":         {dir, []string{".artifact -> ../mine"}, 48 * time.Hour},
 		"another download":               {dir, []string{"other-aarch64-apple-darwin.app.zip"}, 48 * time.Hour},
 		"unpacking another app":          {dir, []string{".payload-123/other.app/Contents/Info.plist"}, 48 * time.Hour},
-		"the unpacking is a link":        {dir, []string{".payload-123 -> ../mine"}, 48 * time.Hour},
+		"unpacking a file":               {dir, []string{".payload-123/orso.app"}, 48 * time.Hour},
+		"the unpacking is a link":        {dir, []string{".payload-123 -> ../copy"}, 48 * time.Hour},
 		"a name around it":               {"my-wails-update-1", []string{"orso.app/Contents/MacOS/orso"}, 48 * time.Hour},
 		"a name the package never makes": {"wails-update-notes", []string{"orso.app/Contents/MacOS/orso"}, 48 * time.Hour},
 		"another case":                   {"Wails-Update-1", []string{"orso.app/Contents/MacOS/orso"}, 48 * time.Hour},
@@ -110,7 +115,7 @@ func TestAnythingElseIsLeftAlone(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			apps := t.TempDir()
-			plant(t, apps, "mine/notes.txt", c.folder+"/")
+			plant(t, apps, "mine/notes.txt", "copy/orso.app/notes.txt", c.folder+"/")
 			plant(t, filepath.Join(apps, c.folder), c.contents...)
 			age(t, apps, c.age)
 			start(t, apps)
