@@ -476,7 +476,7 @@ const unsavedCentre = computed(() => {
   const centre = screenWidth.value / 2 - editorLeft.value;
   return Math.max(half + 16, Math.min(centre, editorWidth.value - half - 16));
 });
-function beforeUnload(event: BeforeUnloadEvent) { if(store.dirty) { event.preventDefault(); event.returnValue = ""; } }
+function beforeUnload(event: BeforeUnloadEvent) { if (store.dirty || store.creating) { event.preventDefault(); event.returnValue = ""; } }
 onMounted(() => window.addEventListener("beforeunload", beforeUnload));
 // File events stop refreshing Content while the tab is closed; reopening it refreshes once.
 onBeforeUnmount(() => { window.removeEventListener("beforeunload", beforeUnload); store.suspend(); });

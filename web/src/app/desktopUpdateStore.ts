@@ -9,7 +9,10 @@ import { toast } from "@/lib/toast";
 export const desktopUpdate = ref<UpdateStatus>({ state: "none" });
 /** A restart was asked for. Stays on once the daemon accepts it: the app is about to quit. */
 export const restarting = ref(false);
+/** What a restart would lose, while the dialog asks about it. */
+export const restartWarning = ref<{ agent: boolean; unsaved: boolean } | null>(null);
 
+let askedFrom: HTMLElement | null = null;
 let started = false;
 /** Counts changes, so a slow `GET` never overwrites an event that arrived after it was sent. */
 let changes = 0;
@@ -49,13 +52,49 @@ export function dismissDesktopUpdate() {
   });
 }
 
+/** Asks the open editors' own `beforeunload` guards, which cancel the event while they hold a draft. */
+function hasUnsavedChanges() {
+  return !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+}
+
+/** Restart into the update, or ask first when that loses work. */
 export async function restartToUpdate() {
   if (restarting.value) return;
+  askedFrom = document.activeElement as HTMLElement | null;
   restarting.value = true;
+  if (!hasUnsavedChanges()) return send(false);
+  // `force: false` restarts at once when no agent works, so with unsaved changes only read the status, then ask.
   try {
-    await useDaemon().api.restartToUpdate(false);
+    const { agentRunning = false } = await useDaemon().api.updates();
+    restartWarning.value = { agent: agentRunning, unsaved: true };
   } catch (e) {
-    if (e instanceof ApiError && e.reason === "not_ready") await load();
+    toast.error("Couldn't restart to update", { description: errorMessage(e) });
+  }
+  restarting.value = false;
+}
+
+/** Gives focus back after the dialog: the button lost it when it was disabled, before the dialog opened. */
+export function focusWhereAsked(event: Event) {
+  event.preventDefault();
+  askedFrom?.focus();
+}
+
+/** "Restart anyway". Forces only past an agent the dialog named: one may have started since. */
+export async function restartAnyway() {
+  if (!restartWarning.value) return; // a second click while the dialog closes
+  const { agent } = restartWarning.value;
+  restartWarning.value = null;
+  restarting.value = true;
+  await send(agent);
+}
+
+async function send(force: boolean) {
+  try {
+    await useDaemon().api.restartToUpdate(force);
+  } catch (e) {
+    const reason = e instanceof ApiError ? e.reason : undefined;
+    if (reason === "agent_running") restartWarning.value = { agent: true, unsaved: hasUnsavedChanges() };
+    else if (reason === "not_ready") await load();
     else toast.error("Couldn't restart to update", { description: errorMessage(e) });
     restarting.value = false;
   }
@@ -65,5 +104,6 @@ export async function restartToUpdate() {
 export function resetDesktopUpdateStore() {
   desktopUpdate.value = { state: "none" };
   restarting.value = false;
+  restartWarning.value = null;
   started = false;
 }

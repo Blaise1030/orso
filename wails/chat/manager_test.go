@@ -259,6 +259,25 @@ func waitFile(t *testing.T, path string) {
 	}
 }
 
+// The first message waits for its agent to start, so a starting agent has work to lose; an idle one hasn't.
+func TestAStartingAgentIsWorking(t *testing.T) {
+	m := newManager(t)
+	gate := filepath.Join(t.TempDir(), "hold")
+	started := make(chan error, 1)
+	go func() { started <- m.Start("proj", "chat-1", os.TempDir(), fakeArgv("hold:"+gate), nil) }()
+	waitFile(t, gate+".ready")
+	if !m.AnyWorking("proj") || m.AnyWorking("other") {
+		t.Errorf("while starting: AnyWorking = %v here and %v in another project, want true and false", m.AnyWorking("proj"), m.AnyWorking("other"))
+	}
+	must(0, os.WriteFile(gate+".go", nil, 0o644))
+	if err := <-started; err != nil {
+		t.Fatal(err)
+	}
+	if m.AnyWorking("proj") {
+		t.Error("an idle agent counts as working")
+	}
+}
+
 // Forget while session/new is in flight drops the reservation, and the handshake never publishes.
 func TestForgetDuringHandshakeDoesNotPublish(t *testing.T) {
 	m := newManager(t)

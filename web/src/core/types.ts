@@ -613,6 +613,8 @@ export interface UpdateStatus {
   notesUrl?: string;
   /** The person closed the notice for this version. */
   dismissed?: boolean;
+  /** An agent was working when `GET /api/updates` answered; never in the event. */
+  agentRunning?: boolean;
 }
 
 export interface UpdateChangedEvent extends UpdateStatus {

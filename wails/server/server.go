@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -67,7 +68,7 @@ type Config struct {
 	WrapStatic func(http.Handler) http.Handler
 	// PickFolder shows the desktop app's native folder picker ("" when cancelled); nil outside it.
 	PickFolder func() (string, error)
-	// Updates lets the Mac app find updates and replace itself; nil outside it. New sets Emit and PrefsDir.
+	// Updates lets the Mac app find updates and replace itself; nil outside it. New sets Busy, Emit and PrefsDir.
 	Updates *updates.Deps
 }
 
@@ -166,6 +167,9 @@ func New(cfg Config) (*Daemon, error) {
 	gh := github.Open(cfg.Github, stateDir)
 	chats := chat.NewManager(events, stateDir)
 	chats.Guide = assistant.AgentGuide()
+	if cfg.Updates != nil {
+		cfg.Updates.Busy = func() bool { return slices.ContainsFunc(projectsView.IDs(), chats.AnyWorking) }
+	}
 
 	// Preview: origins, dev servers, screenshots and the fs.change watcher.
 	pcfg := preview.Config{Token: cfg.Token, NoAuth: cfg.NoAuth, Origin: cfg.Origin, Port: cfg.Port,

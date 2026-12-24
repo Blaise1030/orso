@@ -122,7 +122,7 @@ type Deps struct {
 ```
 
 ```
-GET  /api/updates          -> Status                                  (NEW)
+GET  /api/updates          -> Status + "agentRunning": true while an agent works   (NEW)
 POST /api/updates/dismiss  {"version": "0.1.42"} -> 204               (NEW)
 POST /api/updates/restart  {"force": false} -> 202                    (NEW)
      409 reason "agent_running" without force · 409 reason "not_ready"
@@ -133,7 +133,7 @@ event "update.changed"     Status, on every change of state           (NEW)
 - The package's defaults don't fit and are replaced: it would pick the DMG, which it can't install; and its HTTP client stops any download at 30 seconds.
 - The daemon does all the checking. The web app's own GitHub check and its cache are deleted, so there is one schedule and one answer. The closed notice is remembered in the daemon's preferences (`wails/platform/prefs.go`), because the web app's own storage is lost when the port changes.
 - Only the Mac app passes `Deps`; without them the state is `none`. Run without a window (`--headless`), it checks but never updates itself: at most `manual`. The notice stays limited to the Mac app's window.
-- The web app finds unsaved changes by asking the editors' existing `beforeunload` guards. It asks the daemon about agents by sending `force: false`; a 409 means warn. After the dialog it sends `force: true`.
+- The web app finds unsaved changes by asking the editors' existing `beforeunload` guards. It asks the daemon about agents by sending `force: false`; a 409 means warn. With unsaved changes it reads `agentRunning` from `GET /api/updates` instead, because `force: false` would restart at once when no agent works. After a dialog that named an agent it sends `force: true`; otherwise `force: false`, so an agent that started meanwhile gets its own warning.
 - The attempted version is saved before the swap. If the old version starts with it still there, the swap failed (F2.3).
 - `ORSO_UPDATE_API` changes where to look. The signature is checked either way.
 - **Temporary switch, removed by the last slice:** until every slice is merged, an app without `ORSO_UPDATE_API` never downloads or installs an update. At most it says `manual`, so a release made partway shows **Download update**, as today. With the variable set, it checks when it starts and can update itself.

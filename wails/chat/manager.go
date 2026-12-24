@@ -943,6 +943,19 @@ func (m *Manager) AnyRunning(project string) bool {
 	return false
 }
 
+// AnyWorking: closing Orso now would lose an agent's work in project. That is a prompt in flight, or an
+// agent still starting: the message that started it is recorded only afterwards.
+func (m *Manager) AnyWorking(project string) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for k, e := range m.chats {
+		if k.project == project && (e.starting != nil || e.live != nil && e.live.running.Load()) {
+			return true
+		}
+	}
+	return false
+}
+
 // TokenMatches: token is a live chat agent's hook token in project.
 func (m *Manager) TokenMatches(project, token string) bool {
 	m.mu.Lock()
