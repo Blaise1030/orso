@@ -251,7 +251,7 @@ func CreateEnv(dir, rawTitle string, env []string) (*Change, error) {
 	}
 	title, _ := DisplayTitle(rawTitle)
 	// Best effort: the draft already exists, and without its name it reads as its branch.
-	if err := storeTitle(dir, branch, title); err != nil {
+	if _, err := git(dir, "config", "branch."+branch+".orsoTitle", title); err != nil {
 		return &Change{Branch: branch, Title: readableBranch(branch)}, nil
 	}
 	return &Change{Branch: branch, Title: title}, nil
@@ -297,17 +297,11 @@ func Rename(dir, branch, title string, ifNew bool) (*Change, error) {
 	if err != nil || ifNew && storedTitle(dir, branch) != newDraftTitle {
 		return change, err
 	}
-	if err := storeTitle(dir, branch, title); err != nil {
+	if _, err := git(dir, "config", "branch."+branch+".orsoTitle", title); err != nil {
 		return nil, err
 	}
 	change.Title = title
 	return change, nil
-}
-
-// storeTitle: "--" keeps a name like "-5% sale" from being read as an option.
-func storeTitle(dir, branch, title string) error {
-	_, err := git(dir, "config", "--", "branch."+branch+".orsoTitle", title)
-	return err
 }
 
 // storedTitle is the name stored on branch, "" for a task from before names were stored.

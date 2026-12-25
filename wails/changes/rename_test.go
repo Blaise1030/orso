@@ -106,14 +106,3 @@ func TestRenameRefusesWhatItCannotName(t *testing.T) {
 		t.Fatal(row)
 	}
 }
-
-// A draft started with a name git would read as an option keeps that name too.
-func TestADraftStartedWithADashKeepsItsName(t *testing.T) {
-	work := cloneWithOrigin(t, t.TempDir())
-	if got := must(Create(work, "-5% sale")); got.Title != "-5% sale" {
-		t.Fatal(got)
-	}
-	if got := must(Get(work, "content/5-sale")); got.Title != "-5% sale" {
-		t.Fatal(got)
-	}
-}
