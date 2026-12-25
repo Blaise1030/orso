@@ -253,17 +253,25 @@ func (s *Service) saveEdits(project string, p platform.Project, carryMain bool) 
 	return nil
 }
 
-// POST /api/changes {project, title, description?} → 201 {branch, title}.
+// newDraftTitle names a draft started without a name.
+const newDraftTitle = "New draft"
+
+// POST /api/changes {project, title?, description?} → 201 {branch, title}. No title, or a blank
+// one, starts a "New draft".
 func (s *Service) create(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Project     *string `json:"project"`
 		Title       *string `json:"title"`
 		Description *string `json:"description"`
 	}
-	shape := `{"project": string, "title": string}`
+	shape := `{"project": string, "title"?: string}`
 	err := platform.DecodeBody(r, &req, shape)
-	if err == nil && (req.Project == nil || req.Title == nil) {
+	if err == nil && req.Project == nil {
 		err = platform.BadReq("expected JSON body " + shape)
+	}
+	title := newDraftTitle
+	if req.Title != nil && strings.TrimSpace(*req.Title) != "" {
+		title = *req.Title
 	}
 	var change *Change
 	if err == nil {
@@ -277,7 +285,7 @@ func (s *Service) create(w http.ResponseWriter, r *http.Request) {
 			}
 			// Not signed in: nil env, so git uses the user's own credentials (or a local project).
 			env, _ := s.GitHub.GitEnv()
-			change, err := CreateEnv(p.Dir, *req.Title, env)
+			change, err := CreateEnv(p.Dir, title, env)
 			if err == nil && req.Description != nil {
 				err = SetDescription(p.Dir, change.Branch, *req.Description)
 			}
