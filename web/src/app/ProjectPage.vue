@@ -188,8 +188,8 @@ watch(tourRequests, () => coach.value?.start());
           <div v-show="onPreview" id="rail-tools" class="max-w-[29rem] min-w-96 flex-[1000]" />
         </template>
         <template #footer="{ reviewing }">
-          <!-- The preview's New page button lands here. -->
-          <div v-show="onPreview" id="rail-end" class="flex" />
+          <!-- The preview's New page button lands here. It is filled, so it needs the space the plain icons have inside their own boxes. -->
+          <div v-show="onPreview" id="rail-end" class="flex has-[button]:me-1.25" />
           <FeedbackButton icon-only />
           <!-- The chat belongs to your own work, so it steps aside while reviewing. App settings live in the app menu (⌘,). -->
           <UTooltip v-if="sidebarChat && !reviewing" :text="dockedChatOpen ? 'Hide chat' : 'Show chat'" :kbds="bindingKbds('chat')" :content="{ side: 'bottom' }">

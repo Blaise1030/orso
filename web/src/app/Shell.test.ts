@@ -29,13 +29,28 @@ describe("Shell", () => {
     w.unmount();
   });
 
-  it("docks the chat flush to the window, with a line on its page side", async () => {
+  it("docks the chat flush to the window and the top bar, with no line between", async () => {
     const w = mountShell(false);
     await flushPromises();
     const column = chatPanel(w).get("[data-shell-chat]");
     expect(column.classes().join(" ")).not.toMatch(/\bbg-/);
     const card = column.get("div");
-    expect(card.classes()).toEqual(expect.arrayContaining(["bg-island", "border-s"]));
+    expect(card.classes()).toContain("bg-bar");
+    expect(card.classes()).not.toContain("border-s");
+    w.unmount();
+  });
+
+  it("carries the page's border round the corner only while the chat is docked beside it", async () => {
+    const w = mountShell(false);
+    await flushPromises();
+    expect(w.get("[data-shell-outline]").classes()).toContain("border-r");
+    await w.get("[data-testid='chat-toggle']").trigger("click");
+    await flushPromises();
+    expect(w.get("[data-shell-outline]").classes()).not.toContain("border-r");
+    // Reopened, so the splitter's delayed save doesn't hand the next test a closed chat.
+    await w.get("[data-testid='chat-toggle']").trigger("click");
+    await flushPromises();
+    expect(w.get("[data-shell-outline]").classes()).toContain("border-r");
     w.unmount();
   });
 

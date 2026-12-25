@@ -268,14 +268,19 @@ file-tree-container {
 .dark {
   --shell-base: var(--background);
 }
-/* The top bar: a little greyer than the white page in light mode, a lifted grey in dark. */
+/* The top bar and the docked chat: a little greyer than the white page in light mode, a lifted grey in dark. */
 :root {
   --bar: oklch(0.97 0 0);
 }
 .dark {
   --bar: var(--island);
 }
-/* Panels and toolbars over the page (chat, details, preview toolbar): white in light mode, a lifted grey over the near-black page in dark. */
+/* --muted all but matches the light --bar, so grey fills on the docked chat (chips, hovers, code) go a step darker. */
+:root:not(.dark) [data-shell-chat] {
+  --ui-bg-muted: var(--border);
+  --ui-bg-elevated: var(--border);
+}
+/* Panels and toolbars over the page (floating chat, details, preview toolbar): white in light mode, a lifted grey over the near-black page in dark. */
 :root {
   --island: var(--card);
 }
