@@ -1,5 +1,7 @@
+import { execFileSync } from "node:child_process";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
+import path from "node:path";
 
 export const STUB_TOKEN = "tok";
 /** The user token the stub's device flow hands out with `{ app: true }`: a GitHub App's (`ghu_`). */
@@ -130,6 +132,8 @@ export type GithubStub = {
   /** Replace what `GET /user/repos` lists (default: `acme/site`), as access changing on GitHub;
    *  repos in `noPush` are listed without push access. */
   setRepos: (fullNames: string[], noPush?: string[]) => void;
+  /** Refuse `POST /user/repos` as GitHub does until the writer approves (or installs) orso's app. */
+  setCreateRepoRefused: (refused: boolean) => void;
   /** Number of `refresh_token` grants received at `/login/oauth/access_token`. */
   refreshes: () => number;
   close: () => Promise<void>;
@@ -151,6 +155,8 @@ const nodeId = (number: number) => `PR_kwStub${number}`;
 export type GithubStubOptions = {
   /** Real head commit of a PR's branch (e.g. read from the bare remote); null = unknown. */
   headSha?: (ref: string) => string | null;
+  /** The daemon's git URL root: `POST /user/repos` makes an empty bare `{gitRoot}/{login}/{name}.git`. */
+  gitRoot?: string;
   /** Sign in as orso's GitHub App: an expiring `ghu_` token with a refresh token. */
   app?: boolean;
   /** With `app`: the signed-in token's `expires_in` (default 8 hours). */
@@ -181,6 +187,7 @@ export function startGithubStub(
   let graphqlStatus: number | null = null;
   let userRepos = ["acme/site"];
   let noPushRepos = new Set<string>();
+  let createRepoRefused = false;
   const readyCalls: string[] = [];
   const mergeCalls: string[] = [];
   const draftCalls: string[] = [];
@@ -350,6 +357,35 @@ export function startGithubStub(
       }
       res.writeHead(200, { "Content-Type": "application/json" });
       res.end(JSON.stringify(STUB_USER));
+      return;
+    }
+
+    if (req.method === "POST" && url.pathname === "/user/repos" && opts.gitRoot) {
+      if (auth !== `Bearer ${STUB_TOKEN}`) {
+        sendJson(res, 401, { message: "Bad credentials" });
+        return;
+      }
+      let raw = "";
+      req.on("data", (c) => {
+        raw += c;
+      });
+      req.on("end", () => {
+        if (createRepoRefused) {
+          // GitHub's answer on 2026-12-25, both unapproved and not installed.
+          sendJson(res, 403, { message: "Resource not accessible by integration" });
+          return;
+        }
+        let body: { name?: string; private?: boolean } = {};
+        try {
+          body = JSON.parse(raw || "{}") as typeof body;
+        } catch {
+          res.writeHead(400).end();
+          return;
+        }
+        const full_name = `${STUB_USER.login}/${body.name}`;
+        execFileSync("git", ["init", "-q", "--bare", "--initial-branch=main", path.join(opts.gitRoot!, `${full_name}.git`)]);
+        sendJson(res, 201, { full_name, private: body.private === true, default_branch: "main", permissions: { push: true } });
+      });
       return;
     }
 
@@ -824,6 +860,9 @@ export function startGithubStub(
         setRepos: (fullNames, noPush = []) => {
           userRepos = fullNames;
           noPushRepos = new Set(noPush);
+        },
+        setCreateRepoRefused: (refused) => {
+          createRepoRefused = refused;
         },
         addSitePage: (path, html) => {
           sitePages.set(path, html);

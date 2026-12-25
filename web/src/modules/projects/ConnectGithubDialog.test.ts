@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
+import { DOMWrapper, flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { createFakeDaemon, type FakeDaemon } from "@/test/fakeDaemon";
 import type { GithubRepo, GithubUser, Project } from "@/core/types";
@@ -80,8 +80,8 @@ describe("ConnectGithubDialog", () => {
     expect(testid("repo-list")).toBeNull();
   });
 
-  // F1.2, F1.3
-  it("links to GitHub's new-repository form, filled in with the project id and private, and says what to do there", async () => {
+  // F1.6: always there, for organisation repositories.
+  it("links to GitHub's new-repository form under the list, filled in, and says what to do there", async () => {
     mountDialog(ADA, {
       githubStatus: vi.fn(async () => ({
         configured: true,
@@ -95,10 +95,11 @@ describe("ConnectGithubDialog", () => {
     const link = createLink();
     expect(link?.getAttribute("href")).toBe("https://github.com/new?name=my-site&owner=%40me&visibility=private");
     expect(link?.getAttribute("target")).toBe("_blank");
-    const steps = testid("connect-github-create")?.textContent ?? "";
-    expect(steps).toContain("don't add a README");
-    expect(steps).toContain("give orso access");
-    expect(steps).toContain("pick it below");
+    const steps = testid("connect-github-create")!;
+    expect(testid("repo-list")!.compareDocumentPosition(steps)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(steps.textContent).toContain("without a README");
+    expect(steps.textContent).toContain("give orso access");
+    expect(steps.textContent).toContain("pick it above");
   });
 
   // F1.3: without orso's app (a custom OAuth app or gh), the new repo is listed with no access step.
@@ -106,7 +107,7 @@ describe("ConnectGithubDialog", () => {
     mountDialog(ADA);
     await flushPromises();
     const steps = testid("connect-github-create")?.textContent ?? "";
-    expect(steps).toContain("pick it below");
+    expect(steps).toContain("pick it above");
     expect(steps).not.toContain("give orso access");
   });
 
@@ -295,5 +296,211 @@ describe("ConnectGithubDialog", () => {
     finish({ project: { ...SITE, repo: "ada/blog" }, uploaded: true });
     await flushPromises();
     expect(connectProject).toHaveBeenCalledTimes(1);
+  });
+});
+
+const nameField = () => document.body.querySelector<HTMLInputElement>("input[name='repo-name']");
+const privateBox = () => document.body.querySelector<HTMLButtonElement>("[role='checkbox']");
+async function typeName(value: string) {
+  expect(nameField(), "a repository name field").not.toBeNull();
+  await new DOMWrapper(nameField()!).setValue(value);
+}
+/** Clicks the button, which has to be there. */
+async function press(label: string) {
+  expect(button(label), `a ${label} button`).toBeDefined();
+  button(label)!.click();
+  await flushPromises();
+}
+/** GitHub's own spelling of what was asked, as the daemon answers. */
+const created = () => vi.fn(async (name: string, isPrivate: boolean) => ({ ...repo(`ada/${name}`), private: isPrivate }));
+const refusal = (code: "CONFLICT" | "SANDBOX" | "GITHUB_ERR", status: number, message: string, reason?: string) =>
+  vi.fn(async () => {
+    throw new ApiError(code, message, status, { reason });
+  });
+
+/** Clicks Create repository, then Confirm. */
+async function createAndConfirm() {
+  await flushPromises();
+  await press("Create repository");
+  await press("Confirm");
+}
+
+// docs/specs/2026-12-25-create-github-repo.md, F1
+describe("ConnectGithubDialog, Create repository", () => {
+  it("F1.1: offers a repository named after the project id, private, above the list of existing ones", async () => {
+    mountDialog(ADA);
+    await flushPromises();
+    expect(nameField()?.value).toBe("my-site");
+    expect(privateBox()?.getAttribute("aria-checked")).toBe("true");
+    expect(button("Create repository")?.disabled).toBe(false);
+    expect(nameField()!.compareDocumentPosition(testid("repo-list")!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  it.each(["my site", "café", "", "..", "-site", "site.git", "a".repeat(101)])(
+    "F1.2: refuses the name %j and says which characters are allowed",
+    async (name) => {
+      mountDialog(ADA);
+      await flushPromises();
+      const field = () => testid("connect-github-new")?.textContent ?? "";
+      expect(field()).not.toContain("letters, digits");
+      await typeName(name);
+      expect(button("Create repository")?.disabled).toBe(true);
+      expect(field()).toContain("letters, digits");
+    },
+  );
+
+  it("F1.2: takes every character GitHub does", async () => {
+    mountDialog(ADA);
+    await flushPromises();
+    await typeName("My_site.v2-final");
+    expect(button("Create repository")?.disabled).toBe(false);
+  });
+
+  it("F1.3: says where the site goes, not that it goes live or has history, and creates nothing until Confirm", async () => {
+    const createGithubRepo = created();
+    const connectProject = linked(true);
+    mountDialog(ADA, { createGithubRepo, connectProject });
+    await flushPromises();
+    await press("Create repository");
+    const confirm = testid("connect-github-confirm")?.textContent ?? "";
+    expect(confirm).toContain("uploaded to ada/my-site");
+    expect(confirm).toContain("private");
+    expect(confirm).not.toContain("live site");
+    expect(confirm).not.toContain("history");
+    expect(createGithubRepo).not.toHaveBeenCalled();
+    expect(connectProject).not.toHaveBeenCalled();
+  });
+
+  it("F1.4: creates the repository as asked, uploads the site to the one GitHub made, and links to it", async () => {
+    const createGithubRepo = vi.fn(async () => ({ ...repo("Ada/Shop"), private: false }));
+    const connectProject = linked(true);
+    mountDialog(ADA, { createGithubRepo, connectProject });
+    await flushPromises();
+    await typeName("shop");
+    privateBox()!.click();
+    await createAndConfirm();
+    expect(createGithubRepo).toHaveBeenCalledExactlyOnceWith("shop", false);
+    expect(connectProject).toHaveBeenCalledExactlyOnceWith("my-site", "Ada/Shop");
+    expect(testid("connect-github-done")?.textContent).toContain("Your site is on GitHub");
+    expect(document.body.querySelector("[data-testid='connect-github-done'] a")?.getAttribute("href")).toBe(
+      "https://github.com/Ada/Shop",
+    );
+  });
+
+  it("F1.5: a taken name returns to the name field, says so and points to the list; nothing is linked", async () => {
+    const connectProject = linked(true);
+    mountDialog(ADA, {
+      createGithubRepo: refusal("CONFLICT", 409, "taken", "name_taken"),
+      connectProject,
+    });
+    await createAndConfirm();
+    const field = testid("connect-github-new")?.textContent ?? "";
+    expect(field).toContain("You already have a repository named my-site");
+    expect(field).toContain("pick it in the list");
+    expect(nameField()?.value).toBe("my-site");
+    await vi.waitFor(() => expect(document.activeElement).toBe(nameField()));
+    expect(testid("repo-list")).not.toBeNull();
+    expect(connectProject).not.toHaveBeenCalled();
+
+    // Another name clears it.
+    await typeName("my-site-2");
+    expect(testid("connect-github-new")?.textContent).not.toContain("already have");
+    expect(button("Create repository")?.disabled).toBe(false);
+  });
+
+  const approve = () =>
+    [...document.body.querySelectorAll<HTMLAnchorElement>("a")].find((a) => a.textContent?.trim() === "Approve on GitHub");
+
+  it("F1.6: refused for lack of permission, asks for it with Approve on GitHub and Create on GitHub, and Retry creates again", async () => {
+    const createGithubRepo = vi
+      .fn()
+      .mockRejectedValueOnce(new ApiError("SANDBOX", "no", 403, { reason: "create_not_allowed" }))
+      .mockImplementationOnce(created());
+    const connectProject = linked(true);
+    mountDialog(ADA, {
+      createGithubRepo,
+      connectProject,
+      githubStatus: vi.fn(async () => ({
+        configured: true,
+        deviceFlow: true,
+        source: "oauth",
+        user: ADA,
+        manageAccessUrl: "https://github.com/apps/projectorso/installations/new",
+      })),
+    });
+    await createAndConfirm();
+    expect(alertText()).toContain("orso needs your permission to create repositories");
+    expect(approve()?.getAttribute("href")).toBe("https://github.com/apps/projectorso/installations/new");
+    expect(approve()?.getAttribute("target")).toBe("_blank");
+    expect(createLink()?.getAttribute("href")).toBe("https://github.com/new?name=my-site&owner=%40me&visibility=private");
+    expect(connectProject).not.toHaveBeenCalled();
+
+    await press("Retry");
+    expect(createGithubRepo).toHaveBeenCalledTimes(2);
+    expect(testid("connect-github-done")?.textContent).toContain("Your site is on GitHub");
+  });
+
+  it("F1.6: with no link to the app's settings, says who to ask and still offers Create on GitHub", async () => {
+    mountDialog(ADA, { createGithubRepo: refusal("SANDBOX", 403, "no", "create_not_allowed") });
+    await createAndConfirm();
+    expect(alertText()).toContain("orso needs your permission to create repositories");
+    expect(testid("connect-github-approve")?.textContent).toContain("Ask whoever set up orso's GitHub access");
+    expect(approve()).toBeUndefined();
+    expect(createLink()).toBeDefined();
+  });
+
+  it("F1.6: any other refusal is an ordinary error, with GitHub's words", async () => {
+    mountDialog(ADA, { createGithubRepo: refusal("GITHUB_ERR", 502, "API rate limit exceeded") });
+    await createAndConfirm();
+    expect(alertText()).toContain("Couldn't create ada/my-site");
+    expect(testid("connect-github-detail")?.textContent).toContain("API rate limit exceeded");
+    expect(alertText()).not.toContain("permission");
+    expect(createLink()).toBeUndefined();
+  });
+
+  it("F1.7: when linking or uploading failed, Retry connects the repository already made", async () => {
+    const createGithubRepo = created();
+    const connectProject = vi
+      .fn()
+      .mockRejectedValueOnce(new ApiError("GIT_ERR", "remote rejected", 500, { reason: "push_failed" }))
+      .mockImplementationOnce(linked(true));
+    mountDialog(ADA, { createGithubRepo, connectProject });
+    await createAndConfirm();
+    expect(alertText()).toContain("linked to ada/my-site, but it wasn't uploaded");
+    await press("Retry");
+    expect(createGithubRepo).toHaveBeenCalledTimes(1);
+    expect(connectProject).toHaveBeenCalledTimes(2);
+    expect(connectProject).toHaveBeenLastCalledWith("my-site", "ada/my-site");
+    expect(testid("connect-github-done")?.textContent).toContain("Your site is on GitHub");
+  });
+
+  it("F1.7: a refusal to link the repository just made still offers Retry, and says the repository exists", async () => {
+    const createGithubRepo = created();
+    const connectProject = vi
+      .fn()
+      .mockRejectedValueOnce(new ApiError("SANDBOX", "You can't upload to ada/my-site.", 403, { reason: "no_push_access" }))
+      .mockImplementationOnce(linked(true));
+    mountDialog(ADA, { createGithubRepo, connectProject });
+    await createAndConfirm();
+    expect(alertText()).toContain("ada/my-site was created");
+    await press("Retry");
+    expect(createGithubRepo).toHaveBeenCalledTimes(1);
+    expect(testid("connect-github-done")?.textContent).toContain("Your site is on GitHub");
+  });
+
+  it("Back from a refusal clears it, and another name creates that repository", async () => {
+    const createGithubRepo = vi
+      .fn()
+      .mockRejectedValueOnce(new ApiError("GITHUB_ERR", "name is reserved", 502))
+      .mockImplementationOnce(created());
+    const connectProject = linked(true);
+    mountDialog(ADA, { createGithubRepo, connectProject });
+    await createAndConfirm();
+    await press("Back");
+    expect(testid("connect-github-new")?.textContent).not.toContain("Couldn't create");
+    await typeName("bakery");
+    await createAndConfirm();
+    expect(createGithubRepo).toHaveBeenLastCalledWith("bakery", true);
+    expect(connectProject).toHaveBeenCalledExactlyOnceWith("my-site", "ada/bakery");
   });
 });
