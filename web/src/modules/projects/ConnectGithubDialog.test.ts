@@ -506,6 +506,7 @@ describe("ConnectGithubDialog, Create repository", () => {
     // The repository is there and linked: nothing to create or to choose again.
     expect(createLink()).toBeUndefined();
     expect(testid("connect-github-approve")!.textContent).not.toContain("create the repository");
+    expect(testid("connect-github-approve")!.textContent).toContain("Your site is linked to ada/blog");
     expect(button("Back")).toBeUndefined();
 
     button("Retry")!.click();

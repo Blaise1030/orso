@@ -89,6 +89,7 @@ test("when GitHub refuses the confirmed workflow, Share says orso needs permissi
     await sharePreview(page);
     await dialog.getByRole("button", { name: "Send to GitHub" }).click();
     await expectShared(page);
+    await expect(toast.filter({ hasText: "orso needs your permission" })).toHaveCount(0);
     expect(git(orso.bareRemote, "rev-parse", `refs/heads/${branch}`)).toBe(git(orso.projectDir, "rev-parse", branch));
   } finally {
     await orso.stop();

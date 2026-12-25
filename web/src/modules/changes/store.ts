@@ -52,6 +52,8 @@ const DEPLOY_UNVERIFIED = "Published. The site should update shortly.";
 const DEPLOY_TOAST_ID = "orso-deploy";
 /** One toast for a failed conflict or sync action: a repeat replaces it, a later success or a branch switch closes it. */
 const CONFLICT_TOAST_ID = "changes-conflict";
+/** GitHub refused the draft's workflow file (workflowRefused.ts); stays until the next Share or Publish. */
+export const WORKFLOW_REFUSED_TOAST_ID = "workflow-refused";
 
 export const SQUASH_UNAVAILABLE =
   "This repository doesn't allow squash merging, so orso merged normally. Change it in the repository's settings or set mergeMethod in orso.json.";
@@ -976,6 +978,7 @@ export const useChangesStore = defineStore("changes", () => {
    * there is nobody to ask, so the refusal is thrown.
    */
   async function askingAboutWorkflows<T>(draft: string, action: string, send: (...allow: [true?]) => Promise<T>): Promise<T | null> {
+    toast.dismiss(WORKFLOW_REFUSED_TOAST_ID);
     try {
       return await send();
     } catch (e) {

@@ -16,7 +16,7 @@ vi.mock("vue-router", async (orig) => ({ ...(await orig<typeof import("vue-route
 const DIFF = "diff --git a/a.md b/a.md\n--- a/a.md\n+++ b/a.md\n@@ -1 +1,2 @@\n-old\n+new\n+more\n";
 const d = vi.hoisted(() => ({ daemon: null as unknown as import("@/test/fakeDaemon").FakeDaemon }));
 vi.mock("@/core/daemon", () => ({ useDaemon: () => d.daemon }));
-vi.mock("@/lib/toast", () => ({ toast: { error: vi.fn(), success: vi.fn(), info: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { error: vi.fn(), success: vi.fn(), info: vi.fn(), dismiss: vi.fn() } }));
 
 afterEach(() => {
   document.body.innerHTML = "";
@@ -739,6 +739,23 @@ describe("TaskActions when GitHub refuses the draft's workflow file", () => {
     const [message, options] = await clickFor(item, { [call]: refuse(new ApiError("GIT_ERR", said, 500)), githubStatus: status(URL) });
     expect(message).toBe(said);
     expect(options?.actions).toBeUndefined();
+  });
+
+  it.each([
+    ["Share", "share-preview", "shareChange"],
+    ["Publish", "publish-change", "publishChange"],
+  ])("clicking %s again takes the explanation away, since it never closes itself", async (_, item, call) => {
+    const [, options] = await clickFor(item, { [call]: refuse(), githubStatus: status(URL) });
+    expect(options?.id).toEqual(expect.any(String));
+    vi.mocked(toast.dismiss).mockClear();
+    const body = new DOMWrapper(document.body);
+    if (!body.find(`[data-testid="${item}"]`).exists()) {
+      await body.get('[data-testid="task-status"]').trigger("keydown", { key: "Enter" });
+      await flushPromises();
+    }
+    await body.get(`[data-testid="${item}"]`).trigger("click");
+    await flushPromises();
+    expect(toast.dismiss).toHaveBeenCalledWith(options!.id);
   });
 
   it("Send for review explains it too, and asks nobody for a review", async () => {

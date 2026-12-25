@@ -9,7 +9,7 @@ import { useChangesStore } from "./store";
 import { emitGitReady, gitDownloading } from "@/test/managedGit";
 
 const h = vi.hoisted(() => ({ toastError: vi.fn(), toastSuccess: vi.fn() }));
-vi.mock("@/lib/toast", () => ({ toast: { error: h.toastError, success: h.toastSuccess } }));
+vi.mock("@/lib/toast", () => ({ toast: { error: h.toastError, success: h.toastSuccess, dismiss: vi.fn() } }));
 const d = vi.hoisted(() => ({ daemon: null as unknown as FakeDaemon }));
 vi.mock("@/core/daemon", () => ({ useDaemon: () => d.daemon }));
 

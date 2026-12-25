@@ -120,6 +120,7 @@ async function confirm() {
         </p>
         <div v-if="refused === 'create_not_allowed' || refused === 'workflow_not_allowed'" class="flex flex-col gap-3" data-testid="connect-github-approve">
           <p class="text-default text-sm">
+            <template v-if="refused === 'workflow_not_allowed'">Your site is linked to {{ repo }}. </template>
             <template v-if="gh.manageAccessUrl">
               <!-- GitHub answers the same when orso's app isn't installed and when it may not create repositories. -->
               Approve orso's new permissions on GitHub{{
