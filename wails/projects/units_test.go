@@ -391,6 +391,10 @@ func secretsCheck(t *testing.T, secrets ...string) (log, ready string) {
 	if len(check.Steps) != 1 || check.Outputs["ready"] != "${{ steps."+check.Steps[0].ID+".outputs.ready }}" {
 		t.Fatalf("the check's answer isn't its one step's: %+v", check)
 	}
+	// It runs on every push to main; a fork's pull request must not reach the secrets.
+	if check.If != "github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository" {
+		t.Fatalf("the secrets check runs if %q", check.If)
+	}
 	// orso reads a check named like these as a deploy (wails/github isDeployCheck), so this
 	// job passing would read as "live".
 	for _, word := range []string{"deploy", "pages", "publish", "release"} {
@@ -430,8 +434,8 @@ func TestDeployIsSkippedWithANoticeNamingTheMissingSecrets(t *testing.T) {
 		if ready == "true" {
 			t.Errorf("deploys with only %v set", c.set)
 		}
-		if !strings.HasPrefix(log, "::notice ") {
-			t.Errorf("no notice with %v set: %q", c.set, log)
+		if !strings.HasPrefix(log, "::notice ") || strings.Count(log, "\n") != 1 {
+			t.Errorf("want one notice line with %v set: %q", c.set, log)
 		}
 		for _, name := range []string{token, account} {
 			if got, want := strings.Contains(log, name), slices.Contains(c.missing, name); got != want {
@@ -446,5 +450,11 @@ func TestDeployRunsWhenBothCloudflareSecretsAreSet(t *testing.T) {
 	log, ready := secretsCheck(t, "CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID")
 	if ready != "true" || log != "" {
 		t.Fatalf("ready %q, log %q", ready, log)
+	}
+	// Production and preview both still get them.
+	for _, input := range []string{"apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}", "accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}"} {
+		if n := strings.Count(workflow(t), input); n != 2 {
+			t.Errorf("%d deploy steps have %q, want 2", n, input)
+		}
 	}
 }

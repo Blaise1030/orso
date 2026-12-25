@@ -1567,7 +1567,7 @@ describe("changes store deploy tracking", () => {
       await vi.advanceTimersByTimeAsync(DEPLOY_POLL_MS);
       expect(h.toastInfo).toHaveBeenCalledWith(
         "Published, but this site isn't connected to a host yet.",
-        expect.objectContaining({ id: "orso-deploy" }),
+        expect.objectContaining({ id: "orso-deploy", actions: [expect.objectContaining({ label: "How to connect it" })] }),
       );
       expect(h.toastSuccess).not.toHaveBeenCalled();
       expect(h.toastError).not.toHaveBeenCalled();

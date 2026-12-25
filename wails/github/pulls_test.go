@@ -395,6 +395,7 @@ func TestDeployIsUnknownWithoutADeployCheck(t *testing.T) {
 // is skipped) deployed nothing, so it isn't live.
 func TestDeployIsNotSetUpWhenEveryDeployCheckWasSkipped(t *testing.T) {
 	skipped, passed := named("deploy", "completed", "skipped"), named("deploy preview", "completed", "success")
+	failed := named("release", "completed", "failure")
 	for _, c := range []struct {
 		name string
 		runs []apiCheckRun
@@ -405,7 +406,10 @@ func TestDeployIsNotSetUpWhenEveryDeployCheckWasSkipped(t *testing.T) {
 		{"skipped then passed", []apiCheckRun{skipped, passed}, "live"},
 		{"passed then skipped", []apiCheckRun{passed, skipped}, "live"},
 		{"skipped and running", []apiCheckRun{skipped, named("release", "in_progress")}, "building"},
-		{"skipped and failed", []apiCheckRun{skipped, named("release", "completed", "failure")}, "failed"},
+		{"skipped then failed", []apiCheckRun{skipped, failed}, "failed"},
+		{"failed then skipped", []apiCheckRun{failed, skipped}, "failed"},
+		{"passed then failed", []apiCheckRun{passed, failed}, "failed"},
+		{"failed then passed", []apiCheckRun{failed, passed}, "failed"},
 	} {
 		if got := deployStateOf(c.runs); got != c.want {
 			t.Errorf("%s: %s, want %s", c.name, got, c.want)
