@@ -1,0 +1,439 @@
+package changes
+
+// Opening a project brings GitHub's main into its drafts (#605), and Undo takes it out.
+
+import (
+	"os"
+	"path/filepath"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/Blaise1030/orso/wails/platform"
+)
+
+// opened is a site cloned to dir from tmp/remote.git, with its daemon.
+type opened struct {
+	*app
+	t        *testing.T
+	svc      *Service
+	tmp, dir string
+}
+
+func openable(t *testing.T) *opened {
+	tmp := t.TempDir()
+	dir := latestClone(t, tmp)
+	a, svc := newServiceApp(t, Deps{Projects: platform.ProjectMap{"site": {Dir: dir}}, StateDir: filepath.Join(tmp, "state")})
+	return &opened{a, t, svc, tmp, dir}
+}
+
+// open opens the project: the updated drafts, branch → its new commit.
+func (o *opened) open() map[string]string { o.t.Helper(); return openProject(o.t, o.app) }
+
+func openProject(t *testing.T, a *app) map[string]string {
+	t.Helper()
+	s, v := a.call("POST", "/api/changes/pull-main", map[string]any{"project": "site"})
+	if s != 200 {
+		t.Fatal(s, v)
+	}
+	got := map[string]string{}
+	drafts, _ := v["drafts"].([]any)
+	for _, d := range drafts {
+		m := d.(map[string]any)
+		got[m["branch"].(string)] = m["commit"].(string)
+	}
+	return got
+}
+
+// undo picks Undo on the note about drafts: the branches put back, and those left alone.
+func (o *opened) undo(drafts map[string]string) (undone, kept []string) {
+	o.t.Helper()
+	s, v := o.call("POST", "/api/changes/undo-update", map[string]any{"project": "site", "drafts": drafts})
+	if s != 200 {
+		o.t.Fatal(s, v)
+	}
+	list := func(k string) []string {
+		out := []string{}
+		for _, b := range v[k].([]any) {
+			out = append(out, b.(string))
+		}
+		slices.Sort(out)
+		return out
+	}
+	return list("undone"), list("kept")
+}
+
+// holds: branch's tip merges main into its earlier tip.
+func holds(t *testing.T, dir, branch, before, main string) bool {
+	t.Helper()
+	return gitCLI(t, dir, "show", "-s", "--format=%P", branch) == before+" "+main
+}
+
+func branchNames(m map[string]string) []string {
+	out := []string{}
+	for b := range m {
+		out = append(out, b)
+	}
+	slices.Sort(out)
+	return out
+}
+
+func TestOpeningUpdatesTheOpenDraftAndTheOthers(t *testing.T) {
+	o := openable(t)
+	first := changeWithEdit(t, o.dir, "First", "first.md", "one\n")
+	second := changeWithEdit(t, o.dir, "Second", "second.md", "two\n")
+	was1, was2 := rev(t, o.dir, first), rev(t, o.dir, second)
+	main := pushToRemoteMain(t, o.tmp, "news.md", "fresh\n")
+	got := o.open()
+	if !holds(t, o.dir, first, was1, main) || !holds(t, o.dir, second, was2, main) {
+		t.Fatal("drafts not updated", got)
+	}
+	if got[first] != rev(t, o.dir, first) || got[second] != rev(t, o.dir, second) || len(got) != 2 {
+		t.Fatal(got)
+	}
+	if current(t, o.dir) != second || !exists(filepath.Join(o.dir, "news.md")) || gitCLI(t, o.dir, "status", "--porcelain") != "" {
+		t.Fatal("the open draft's files don't match it")
+	}
+}
+
+func TestOpeningLeavesAConflictingDraftAndSaysNothing(t *testing.T) {
+	o := openable(t)
+	clash := changeWithEdit(t, o.dir, "Clash", "news.md", "mine\n")
+	fine := changeWithEdit(t, o.dir, "Fine", "fine.md", "fine\n")
+	tip := rev(t, o.dir, clash)
+	pushToRemoteMain(t, o.tmp, "news.md", "fresh\n")
+	s, v := o.call("POST", "/api/changes/pull-main", map[string]any{"project": "site"})
+	drafts, _ := v["drafts"].([]any)
+	if s != 200 || len(drafts) != 1 || drafts[0].(map[string]any)["branch"] != fine || len(v) != 2 {
+		t.Fatal(s, v)
+	}
+	if rev(t, o.dir, clash) != tip || len(o.svc.Conflicts.List("site")) != 0 {
+		t.Fatal("the conflicting draft was touched")
+	}
+	// Get latest still handles it.
+	if s, v := o.call("POST", "/api/changes/update", map[string]any{"project": "site"}); s != 200 || len(v["conflictSessions"].(map[string]any)) != 1 {
+		t.Fatal(s, v)
+	}
+}
+
+func TestOpeningLeavesTheOpenDraftWithUnsavedEdits(t *testing.T) {
+	for name, file := range map[string]string{"an edited entry": "open.md", "a new entry": "new.md"} {
+		t.Run(name, func(t *testing.T) {
+			o := openable(t)
+			other := changeWithEdit(t, o.dir, "Other", "other.md", "other\n")
+			draft := changeWithEdit(t, o.dir, "Open", "open.md", "saved\n")
+			tip := rev(t, o.dir, draft)
+			write(t, filepath.Join(o.dir, file), "unsaved\n")
+			status := gitCLI(t, o.dir, "status", "--porcelain")
+			main := pushToRemoteMain(t, o.tmp, "news.md", "fresh\n")
+			got := o.open()
+			if !slices.Equal(branchNames(got), []string{other}) || !isAncestorCLI(o.dir, main, other) {
+				t.Fatal("the other draft wasn't updated", got)
+			}
+			if rev(t, o.dir, draft) != tip || read(t, filepath.Join(o.dir, file)) != "unsaved\n" ||
+				gitCLI(t, o.dir, "status", "--porcelain") != status || exists(filepath.Join(o.dir, "news.md")) {
+				t.Fatal("the open draft was touched")
+			}
+		})
+	}
+}
+
+func TestOpeningLeavesTheOpenDraftDuringAnAgentTurn(t *testing.T) {
+	o := openable(t)
+	chats := newFakeChats(nil)
+	chats.chats["site/c1"] = &fakeChat{live: true, running: true}
+	o.svc.Chats = chats
+	other := changeWithEdit(t, o.dir, "Other", "other.md", "other\n")
+	draft := changeWithEdit(t, o.dir, "Open", "open.md", "saved\n")
+	tip := rev(t, o.dir, draft)
+	main := pushToRemoteMain(t, o.tmp, "news.md", "fresh\n")
+	got := o.open()
+	if !slices.Equal(branchNames(got), []string{other}) || !isAncestorCLI(o.dir, main, other) {
+		t.Fatal("the other draft wasn't updated", got)
+	}
+	if rev(t, o.dir, draft) != tip || exists(filepath.Join(o.dir, "news.md")) {
+		t.Fatal("the open draft was touched")
+	}
+}
+
+func TestOpeningUpdatesNoDraftWhileACombineIsInProgress(t *testing.T) {
+	o := openable(t)
+	clash := changeWithEdit(t, o.dir, "Clash", "news.md", "mine\n")
+	pushToRemoteMain(t, o.tmp, "news.md", "fresh\n")
+	if s, v := o.call("POST", "/api/changes/update", map[string]any{"project": "site"}); s != 200 || len(o.svc.Conflicts.List("site")) != 1 {
+		t.Fatal(s, v)
+	}
+	fine := changeWithEdit(t, o.dir, "Fine", "fine.md", "fine\n")
+	tips := []string{rev(t, o.dir, clash), rev(t, o.dir, fine)}
+	main := pushToRemoteMain(t, o.tmp, "more.md", "more\n")
+	if got := o.open(); len(got) != 0 || !slices.Equal([]string{rev(t, o.dir, clash), rev(t, o.dir, fine)}, tips) {
+		t.Fatal("a draft moved during a combine", got)
+	}
+	// Once the combine is gone, opening updates them again.
+	for _, c := range o.svc.Conflicts.List("site") {
+		must(0, o.svc.Conflicts.Abandon("site", c.ID))
+	}
+	if got := o.open(); !slices.Equal(branchNames(got), []string{fine}) || !holds(t, o.dir, fine, tips[1], main) {
+		t.Fatal(got)
+	}
+}
+
+func TestOpeningChangesNoDraftWhenGitHubIsUnreachable(t *testing.T) {
+	o := openable(t)
+	draft := changeWithEdit(t, o.dir, "First", "first.md", "one\n")
+	tip := rev(t, o.dir, draft)
+	// The clone already knows a newer main than the draft has.
+	pushToRemoteMain(t, o.tmp, "news.md", "fresh\n")
+	gitCLI(t, o.dir, "fetch", "-q", "origin")
+	gitCLI(t, o.dir, "remote", "set-url", "origin", filepath.Join(o.tmp, "gone.git"))
+	s, v := o.call("POST", "/api/changes/pull-main", map[string]any{"project": "site"})
+	if s != 200 || v["reason"] != "unreachable" || v["drafts"] != nil || rev(t, o.dir, draft) != tip {
+		t.Fatal(s, v)
+	}
+}
+
+func TestOpeningUpdatesDraftsWhenLocalMainDiverged(t *testing.T) {
+	o := openable(t)
+	draft := changeWithEdit(t, o.dir, "First", "first.md", "one\n")
+	tip := rev(t, o.dir, draft)
+	gitCLI(t, o.dir, "checkout", "-q", "main")
+	commitFile(t, o.dir, "mine.md", "local\n", "local only")
+	local := rev(t, o.dir, "main")
+	main := pushToRemoteMain(t, o.tmp, "news.md", "fresh\n")
+	s, v := o.call("POST", "/api/changes/pull-main", map[string]any{"project": "site"})
+	if s != 200 || v["reason"] != "diverged" || !holds(t, o.dir, draft, tip, main) {
+		t.Fatal(s, v)
+	}
+	if rev(t, o.dir, "main") != local || current(t, o.dir) != "main" || exists(filepath.Join(o.dir, "news.md")) {
+		t.Fatal("local main moved")
+	}
+}
+
+func TestOpeningLeavesADraftOpenInAnotherWorktree(t *testing.T) {
+	o := openable(t)
+	elsewhere := changeWithEdit(t, o.dir, "Elsewhere", "first.md", "one\n")
+	other := changeWithEdit(t, o.dir, "Other", "other.md", "other\n")
+	wt := filepath.Join(o.tmp, "wt")
+	gitCLI(t, o.dir, "worktree", "add", "-q", wt, elsewhere)
+	tip := rev(t, o.dir, elsewhere)
+	pushToRemoteMain(t, o.tmp, "news.md", "fresh\n")
+	if got := o.open(); !slices.Equal(branchNames(got), []string{other}) {
+		t.Fatal(got)
+	}
+	if rev(t, o.dir, elsewhere) != tip || gitCLI(t, wt, "status", "--porcelain") != "" {
+		t.Fatal("moved a branch without its files")
+	}
+}
+
+func TestOpeningNeverOverwritesAnIgnoredFile(t *testing.T) {
+	o := openable(t)
+	other := changeWithEdit(t, o.dir, "Other", "other.md", "other\n")
+	draft := changeWithEdit(t, o.dir, "Open", ".gitignore", "secret.txt\n")
+	tip := rev(t, o.dir, draft)
+	write(t, filepath.Join(o.dir, "secret.txt"), "mine\n")
+	pushToRemoteMain(t, o.tmp, "secret.txt", "theirs\n")
+	if got := o.open(); !slices.Equal(branchNames(got), []string{other}) {
+		t.Fatal(got)
+	}
+	if read(t, filepath.Join(o.dir, "secret.txt")) != "mine\n" || rev(t, o.dir, draft) != tip {
+		t.Fatal("the ignored file was overwritten")
+	}
+	// It wasn't updated, so nothing remembers it as done: once the file is gone it updates.
+	os.Remove(filepath.Join(o.dir, "secret.txt"))
+	if got := o.open(); !slices.Equal(branchNames(got), []string{draft}) {
+		t.Fatal(got)
+	}
+}
+
+func TestUndoPutsEachUpdatedDraftBack(t *testing.T) {
+	o := openable(t)
+	first := changeWithEdit(t, o.dir, "First", "first.md", "one\n")
+	second := changeWithEdit(t, o.dir, "Second", "second.md", "two\n")
+	was1, was2 := rev(t, o.dir, first), rev(t, o.dir, second)
+	pushToRemoteMain(t, o.tmp, "news.md", "fresh\n")
+	undone, kept := o.undo(o.open())
+	if !slices.Equal(undone, []string{first, second}) || len(kept) != 0 {
+		t.Fatal(undone, kept)
+	}
+	if rev(t, o.dir, first) != was1 || rev(t, o.dir, second) != was2 || current(t, o.dir) != second ||
+		exists(filepath.Join(o.dir, "news.md")) || gitCLI(t, o.dir, "status", "--porcelain") != "" {
+		t.Fatal("drafts not back where they were")
+	}
+}
+
+func TestUndoLeavesADraftThatChangedSinceTheUpdate(t *testing.T) {
+	o := openable(t)
+	first := changeWithEdit(t, o.dir, "First", "first.md", "one\n")
+	second := changeWithEdit(t, o.dir, "Second", "second.md", "two\n")
+	was1 := rev(t, o.dir, first)
+	pushToRemoteMain(t, o.tmp, "news.md", "fresh\n")
+	drafts := o.open()
+	commitFile(t, o.dir, "second.md", "more\n", "more work")
+	tip := rev(t, o.dir, second)
+	undone, kept := o.undo(drafts)
+	if !slices.Equal(undone, []string{first}) || !slices.Equal(kept, []string{second}) || rev(t, o.dir, first) != was1 {
+		t.Fatal(undone, kept)
+	}
+	if rev(t, o.dir, second) != tip || read(t, filepath.Join(o.dir, "second.md")) != "more\n" || !exists(filepath.Join(o.dir, "news.md")) {
+		t.Fatal("the changed draft was touched")
+	}
+}
+
+func TestUndoLeavesTheOpenDraftWithUnsavedEditsOrDuringATurn(t *testing.T) {
+	for _, name := range []string{"edits", "new entry", "turn"} {
+		t.Run(name, func(t *testing.T) {
+			o := openable(t)
+			draft := changeWithEdit(t, o.dir, "First", "first.md", "one\n")
+			pushToRemoteMain(t, o.tmp, "news.md", "fresh\n")
+			drafts := o.open()
+			switch name {
+			case "edits":
+				write(t, filepath.Join(o.dir, "first.md"), "unsaved\n")
+			case "new entry":
+				write(t, filepath.Join(o.dir, "new.md"), "unsaved\n")
+			case "turn":
+				chats := newFakeChats(nil)
+				chats.chats["site/c1"] = &fakeChat{live: true, running: true}
+				o.svc.Chats = chats
+			}
+			status := gitCLI(t, o.dir, "status", "--porcelain")
+			undone, kept := o.undo(drafts)
+			if len(undone) != 0 || !slices.Equal(kept, []string{draft}) || rev(t, o.dir, draft) != drafts[draft] ||
+				gitCLI(t, o.dir, "status", "--porcelain") != status || !exists(filepath.Join(o.dir, "news.md")) {
+				t.Fatal(undone, kept)
+			}
+		})
+	}
+}
+
+func TestAnUndoneUpdateIsNotRedoneUntilMainMoves(t *testing.T) {
+	o := openable(t)
+	draft := changeWithEdit(t, o.dir, "First", "first.md", "one\n")
+	was := rev(t, o.dir, draft)
+	pushToRemoteMain(t, o.tmp, "news.md", "fresh\n")
+	o.undo(o.open())
+	// A daemon started again, with nothing kept but the project and the state folder.
+	again, _ := newServiceApp(t, Deps{Projects: platform.ProjectMap{"site": {Dir: o.dir}}, StateDir: o.svc.StateDir})
+	if got := openProject(t, again); len(got) != 0 || rev(t, o.dir, draft) != was {
+		t.Fatal("redid an undone update", got)
+	}
+	main := pushToRemoteMain(t, o.tmp, "more.md", "more\n")
+	if got := openProject(t, again); len(got) != 1 || !holds(t, o.dir, draft, was, main) {
+		t.Fatal(got)
+	}
+}
+
+func TestUndoOnlyMovesDraftsTheUpdateMoved(t *testing.T) {
+	o := openable(t)
+	draft := changeWithEdit(t, o.dir, "First", "first.md", "one\n")
+	tip, main := rev(t, o.dir, draft), rev(t, o.dir, "main")
+	undone, kept := o.undo(map[string]string{draft: tip, "main": main, "content/nope": tip, "--all": tip})
+	if len(undone) != 0 || !slices.Equal(kept, []string{"--all", draft, "content/nope", "main"}) || rev(t, o.dir, draft) != tip || rev(t, o.dir, "main") != main {
+		t.Fatal(undone, kept)
+	}
+	for _, c := range []struct {
+		body any
+		want int
+	}{
+		{map[string]any{"drafts": map[string]string{}}, 400},
+		{map[string]any{"project": "site"}, 400},
+		{map[string]any{"project": "nope", "drafts": map[string]string{}}, 404},
+	} {
+		if s, v := o.call("POST", "/api/changes/undo-update", c.body); s != c.want || v["error"] == nil {
+			t.Fatal(c.body, s, v)
+		}
+	}
+}
+
+// Owner's decision 1: a draft sent for review is left to Get latest.
+func TestOpeningSkipsOnlyDraftsSentForReview(t *testing.T) {
+	const branch = "content/launch"
+	for _, c := range []struct {
+		name   string
+		pull   *fakePR
+		mode   string
+		out    bool // signed out
+		update bool
+	}{
+		{name: "no pull request", update: true},
+		{name: "a GitHub draft", pull: &fakePR{Draft: true}, update: true},
+		{name: "closed", pull: &fakePR{State: "closed"}, update: true},
+		{name: "ready for review", pull: &fakePR{}},
+		{name: "published", pull: &fakePR{Merged: true}},
+		{name: "GitHub failing", mode: "fail"},
+		{name: "signed out", out: true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			p := newGHProject(t)
+			tip := rev(t, p.dir, branch)
+			unshared := changeWithEdit(t, p.dir, "Unshared", "unshared.md", "mine\n")
+			main := pushTeammateMain(t, p.tmp, p.remote)
+			pulls := []fakePR{}
+			if c.pull != nil {
+				c.pull.Number, c.pull.Branch, c.pull.SHA = 7, branch, tip
+				pulls = append(pulls, *c.pull)
+			}
+			p.gh.set(c.mode, pulls...)
+			if c.out {
+				p.gh.signOut()
+			}
+			got := openProject(t, p.app)
+			if _, ok := got[branch]; ok != c.update || isAncestorCLI(p.dir, main, branch) != c.update {
+				t.Fatal("updated:", ok, "want", c.update)
+			}
+			// One that never left this computer can't be in review.
+			if got[unshared] == "" || !isAncestorCLI(p.dir, main, unshared) {
+				t.Fatal("the unshared draft wasn't updated", got)
+			}
+		})
+	}
+}
+
+func TestOpeningUpdatesADraftNamedLikeAnOldPublishedOne(t *testing.T) {
+	p := newGHProject(t)
+	other := pushTeammateBranch(t, p.tmp, p.remote, "content/elsewhere", "elsewhere.md")
+	gitCLI(t, p.dir, "fetch", "-q", "origin")
+	main := pushTeammateMain(t, p.tmp, p.remote)
+	p.gh.set("", fakePR{Number: 3, Branch: "content/launch", SHA: other, Merged: true})
+	if got := openProject(t, p.app); len(got) != 1 || !isAncestorCLI(p.dir, main, "content/launch") {
+		t.Fatal(got)
+	}
+}
+
+func TestOpeningWaitsNoLongerThanTheLimitForASilentGitHub(t *testing.T) {
+	t.Parallel()
+	p := newGHProject(t)
+	tip := rev(t, p.dir, "content/launch")
+	pushTeammateMain(t, p.tmp, p.remote)
+	p.gh.set("hang")
+	start := time.Now()
+	if got := openProject(t, p.app); len(got) != 0 || rev(t, p.dir, "content/launch") != tip {
+		t.Fatal(got)
+	}
+	if d := time.Since(start); d > 6500*time.Millisecond {
+		t.Fatal("opening took", d)
+	}
+}
+
+// Another Get latest or push may hold the updates lock for as long as its fetch takes.
+func TestOpeningDoesNotWaitForAnotherUpdate(t *testing.T) {
+	o := openable(t)
+	draft := changeWithEdit(t, o.dir, "First", "first.md", "one\n")
+	tip := rev(t, o.dir, draft)
+	pushToRemoteMain(t, o.tmp, "news.md", "fresh\n")
+	o.svc.updates.Lock()
+	defer o.svc.updates.Unlock()
+	done := make(chan int, 1)
+	go func() {
+		s, _ := o.call("POST", "/api/changes/pull-main", map[string]any{"project": "site"})
+		done <- s
+	}()
+	select {
+	case s := <-done:
+		if s != 200 || rev(t, o.dir, draft) != tip {
+			t.Fatal(s)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("opening waits for another update")
+	}
+}
