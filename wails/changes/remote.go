@@ -5,6 +5,7 @@ package changes
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -98,6 +99,43 @@ func advanceChange(dir, branch, old, target string) error {
 		}
 	}
 	return AdvanceBranch(dir, branch, old, target)
+}
+
+// unsentWorkflows are the files under .github/workflows that branch changes and GitHub doesn't have
+// that way yet: origin/branch doesn't make the same change. A deleted file counts, and a rename is
+// both its names.
+func unsentWorkflows(dir, branch string) ([]string, error) {
+	tip, shared := "refs/heads/"+branch, "refs/remotes/origin/"+branch
+	paths, err := draftWorkflows(dir, tip)
+	if err != nil || len(paths) == 0 || !WasPushed(dir, branch) {
+		return paths, err
+	}
+	sent, err := draftWorkflows(dir, shared)
+	if err != nil {
+		return nil, err
+	}
+	differ, err := changedWorkflows(dir, shared, tip)
+	return slices.DeleteFunc(paths, func(p string) bool {
+		return slices.Contains(sent, p) && !slices.Contains(differ, p)
+	}), err
+}
+
+// draftWorkflows are the workflow files ref changed itself: since it last met the live branch, so
+// not what only came from there. With no live branch to compare with, every one it has.
+func draftWorkflows(dir, ref string) ([]string, error) {
+	base, err := git(dir, "merge-base", "refs/remotes/origin/"+DefaultBranch(dir), ref)
+	if err != nil {
+		if base, err = git(dir, "hash-object", "-t", "tree", "/dev/null"); err != nil { // the empty tree
+			return nil, err
+		}
+	}
+	return changedWorkflows(dir, strings.TrimSpace(base), ref)
+}
+
+// changedWorkflows are the files under .github/workflows that differ between commits a and b.
+func changedWorkflows(dir, a, b string) ([]string, error) {
+	out, err := git(dir, "diff-tree", "-r", "-z", "--name-only", "--no-renames", a, b, "--", ".github/workflows")
+	return strings.FieldsFunc(out, func(r rune) bool { return r == 0 }), err
 }
 
 // Push sends branch to origin (authenticated through env, the GitHub git env).

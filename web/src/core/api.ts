@@ -520,10 +520,13 @@ export function createApi(
       }),
     endSyncChat: (project: string, sessionId: string, chatId: string) =>
       empty("POST", `/api/changes/conflicts/${enc(sessionId)}/sync/${enc(chatId)}/end`, { body: { project } }),
-    /** `title` names the pull request it opens (none: named after the draft). */
-    shareChange: (project: string, branch: string, title?: string) =>
+    /**
+     * `title` names the pull request it opens (none: named after the draft). Without
+     * `allowWorkflows`, new workflow changes answer `workflow_changes` and nothing is pushed.
+     */
+    shareChange: (project: string, branch: string, title?: string, allowWorkflows?: boolean) =>
       json<SharedChange>("POST", `/api/changes/${enc(branch)}/share`, {
-        body: { project, title },
+        body: { project, title, allowWorkflows },
       }),
     /** Delete a merged change's local branch and return to an up-to-date `main`. */
     cleanupChange: (project: string, branch: string) =>
@@ -574,10 +577,10 @@ export function createApi(
       ).pr,
 
     /** Publish a change: push it, open + ready its PR if needed, then merge it on GitHub.
-     *  A colliding remote copy comes back as a combine to finish first. */
-    publishChange: async (project: string, branch: string, title?: string): Promise<PublishResult> => {
+     *  A colliding remote copy comes back as a combine to finish first. `allowWorkflows` as in shareChange. */
+    publishChange: async (project: string, branch: string, title?: string, allowWorkflows?: boolean): Promise<PublishResult> => {
       const { pr, conflict } = await json<{ pr: PublishedPr | null; conflict?: PendingCombine }>(
-        "POST", `/api/changes/${enc(branch)}/publish`, { body: { project, title } },
+        "POST", `/api/changes/${enc(branch)}/publish`, { body: { project, title, allowWorkflows } },
       );
       return conflict ? { conflict } : pr;
     },

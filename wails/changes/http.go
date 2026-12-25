@@ -168,6 +168,8 @@ type projectBody struct {
 	Remote  bool    `json:"remote"`
 	// Title names the pull request share or publish opens (F6.1); "" names it after the draft.
 	Title string `json:"title"`
+	// AllowWorkflows: the writer confirmed that this draft's workflow changes may reach GitHub.
+	AllowWorkflows bool `json:"allowWorkflows"`
 }
 
 func (s *Service) readBody(r *http.Request, shape string) (string, platform.Project, projectBody, error) {
@@ -623,7 +625,7 @@ func (s *Service) findOrOpenPR(p platform.Project, change *Change) (*PullRequest
 // answers {branch, title, prUrl: null, conflict: {branch, sessionId}} instead.
 func (s *Service) share(w http.ResponseWriter, r *http.Request) {
 	branch := r.PathValue("branch")
-	id, p, req, err := s.readBody(r, `{"project": string, "title"?: string}`)
+	id, p, req, err := s.readBody(r, `{"project": string, "title"?: string, "allowWorkflows"?: bool}`)
 	body, err := func() (any, error) {
 		if err != nil {
 			return nil, err
@@ -639,7 +641,7 @@ func (s *Service) share(w http.ResponseWriter, r *http.Request) {
 			return nil, err
 		}
 		titled(change, req.Title)
-		conflict, err := s.pushAfterCombining(id, p, branch)
+		conflict, err := s.pushAfterCombining(id, p, branch, req.AllowWorkflows)
 		if err != nil {
 			return nil, err
 		}
@@ -661,8 +663,9 @@ func (s *Service) share(w http.ResponseWriter, r *http.Request) {
 }
 
 // pushAfterCombining pushes a change after combining newer commits from its remote copy. A
-// collision opens a conflict session instead of failing the push.
-func (s *Service) pushAfterCombining(id string, p platform.Project, branch string) (*ConflictSession, error) {
+// collision opens a conflict session instead of failing the push. Workflow changes GitHub doesn't
+// have yet stop it, unless allowWorkflows: they can run with the repository's secrets.
+func (s *Service) pushAfterCombining(id string, p platform.Project, branch string, allowWorkflows bool) (*ConflictSession, error) {
 	env, err := s.GitHub.GitEnv()
 	if err != nil {
 		return nil, err
@@ -682,14 +685,33 @@ func (s *Service) pushAfterCombining(id string, p platform.Project, branch strin
 	if integration.Incoming != "" {
 		return s.Conflicts.Start(p.Dir, id, branch, integration.Incoming)
 	}
+	if !allowWorkflows {
+		paths, err := unsentWorkflows(p.Dir, branch)
+		if err != nil {
+			return nil, err
+		}
+		if len(paths) > 0 {
+			return nil, workflowChanges(paths)
+		}
+	}
 	return nil, Push(p.Dir, branch, env)
+}
+
+// workflowChanges asks the writer to allow paths, one detail per file.
+func workflowChanges(paths []string) error {
+	details := []any{}
+	for _, path := range paths {
+		details = append(details, map[string]any{"path": []string{"workflow"}, "message": path})
+	}
+	return platform.Conflict("This draft changes GitHub workflow files. Confirm them before they reach GitHub.").
+		WithReason("workflow_changes").WithDetails(details)
 }
 
 // publishStepError: writer-plain copy for a failed publish step; git/GitHub details never
 // reach the Publish button. Already-plain publish messages pass through.
 func publishStepError(err error, pushFailed bool) error {
 	var e *platform.Error
-	if errors.As(err, &e) && (strings.HasPrefix(e.Message, "Couldn't publish") ||
+	if errors.As(err, &e) && (e.Reason == "workflow_changes" || strings.HasPrefix(e.Message, "Couldn't publish") ||
 		strings.HasPrefix(e.Message, "Ask an owner") || e.Message == "A reviewer sent this change back.") {
 		return err
 	}
@@ -703,7 +725,7 @@ func publishStepError(err error, pushFailed bool) error {
 // (opening a PR if none), mark ready, merge on GitHub. A collision answers {pr: null, conflict}.
 func (s *Service) publish(w http.ResponseWriter, r *http.Request) {
 	branch := r.PathValue("branch")
-	id, p, req, err := s.readBody(r, `{"project": string, "title"?: string}`)
+	id, p, req, err := s.readBody(r, `{"project": string, "title"?: string, "allowWorkflows"?: bool}`)
 	body, err := func() (any, error) {
 		if err != nil {
 			return nil, err
@@ -719,7 +741,7 @@ func (s *Service) publish(w http.ResponseWriter, r *http.Request) {
 		if err := needsUpload(p.Dir); err != nil {
 			return nil, err
 		}
-		conflict, err := s.pushAfterCombining(id, p, branch)
+		conflict, err := s.pushAfterCombining(id, p, branch, req.AllowWorkflows)
 		if err != nil {
 			return nil, publishStepError(err, true)
 		}
@@ -1183,7 +1205,8 @@ func (s *Service) finishConflict(w http.ResponseWriter, r *http.Request) {
 
 // pushIfShared pushes branch as Share does when it was shared before (origin/branch exists)
 // and is ahead of it, whatever started the combine just finished. Best effort: the combine is
-// already done, so a failed push leaves Share to the writer. Whether it pushed.
+// already done, so a failed push leaves Share to the writer, and so do workflow changes, which
+// only the writer may allow. Whether it pushed.
 func (s *Service) pushIfShared(project, branch string) bool {
 	p, err := s.Projects.Get(project)
 	if err != nil || p.Repo == "" {
@@ -1197,7 +1220,7 @@ func (s *Service) pushIfShared(project, branch string) bool {
 	if err != nil || local == remote || !isAncestor(p.Dir, remote, local) {
 		return false
 	}
-	conflict, err := s.pushAfterCombining(project, p, branch)
+	conflict, err := s.pushAfterCombining(project, p, branch, false)
 	if err != nil {
 		log.Printf("orso: cannot push %s after its combine: %v", branch, err)
 	}

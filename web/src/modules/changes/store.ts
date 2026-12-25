@@ -109,6 +109,8 @@ export const useChangesStore = defineStore("changes", () => {
   const error = ref<string | null>(null);
   /** A switch paused for confirmation because a chat turn is running. */
   const pendingSwitch = ref<PendingSwitch | null>(null);
+  /** Share or Publish paused: the workflow files the writer must allow first, and their answer. */
+  const pendingWorkflows = ref<{ files: string[]; action: "Share" | "Publish"; answer: (allow: boolean) => void } | null>(null);
   /** Share failed with expired/missing auth — show a sign-in prompt. */
   const needsSignIn = ref(false);
   /** PR state / checks / preview URL of the active change; null without a PR. */
@@ -876,13 +878,31 @@ export const useChangesStore = defineStore("changes", () => {
     }
   }
 
+  /**
+   * Run `send`, and when the daemon says the draft changes workflow files, ask the writer and send
+   * it again if they allow it. Null when they cancel: nothing was pushed.
+   */
+  async function askingAboutWorkflows<T>(action: "Share" | "Publish", send: (...allow: [true?]) => Promise<T>): Promise<T | null> {
+    try {
+      return await send();
+    } catch (e) {
+      if (!(e instanceof ApiError) || e.reason !== "workflow_changes") throw e;
+      const files = (e.details ?? []).map((d) => d.message);
+      const allowed = await new Promise<boolean>((answer) => (pendingWorkflows.value = { files, action, answer }));
+      pendingWorkflows.value = null;
+      return allowed ? await send(true) : null;
+    }
+  }
+
+  /** The pull request's address; null when a combine comes first or the writer cancelled. */
   async function share(id: string, branch: string, title?: string): Promise<string | null> {
     sharing.value = true;
     error.value = null;
     needsSignIn.value = false;
     protectionHint.value = null;
     try {
-      const result = await daemon.api.shareChange(id, branch, title);
+      const result = await askingAboutWorkflows("Share", (...allow) => daemon.api.shareChange(id, branch, title, ...allow));
+      if (!result) return null;
       projectId.value = id;
       if (result.conflict) {
         await startSyncChat(id, result.conflict.sessionId);
@@ -1001,12 +1021,15 @@ export const useChangesStore = defineStore("changes", () => {
    *
    * Returns `combining` when someone else moved the change first: the combine dialog opens.
    * Finishing it pushes the change but never publishes it; Publish is offered again.
+   * `cancelled`: the writer didn't allow its workflow changes.
    */
-  async function publish(id: string, branch: string, title?: string): Promise<"published" | "combining"> {
+  async function publish(id: string, branch: string, title?: string): Promise<"published" | "combining" | "cancelled"> {
     publishing.value = true;
     needsSignIn.value = false;
     try {
-      const result = await daemon.api.publishChange(id, branch, title);
+      const sent = await askingAboutWorkflows("Publish", async (...allow) => ({ result: await daemon.api.publishChange(id, branch, title, ...allow) }));
+      if (!sent) return "cancelled";
+      const { result } = sent;
       projectId.value = id;
       if (result && "conflict" in result) {
         await startSyncChat(id, result.conflict.sessionId);
@@ -1059,6 +1082,7 @@ export const useChangesStore = defineStore("changes", () => {
     loading,
     error,
     pendingSwitch,
+    pendingWorkflows,
     needsSignIn,
     status,
     deploy,

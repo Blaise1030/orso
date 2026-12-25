@@ -31,6 +31,8 @@ If you quit orso, or your Mac restarts, while the assistant is combining, orso k
 
 If the task was already shared, orso pushes the combined task to its pull request as soon as the combine finishes. If you picked the changes yourself, it says **Combined and shared.** The preview updates as usual.
 
+The exception is a task that changes a GitHub workflow file. orso doesn't push it by itself: choose **Update preview**, which [asks you first](/help/share-a-preview/).
+
 orso never publishes after a combine, even when **Publish** started it. Check the preview, then choose **Publish** again.
 
 ## Pick the changes yourself
