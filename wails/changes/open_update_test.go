@@ -517,3 +517,139 @@ func TestOpeningDoesNotWaitForAnotherUpdate(t *testing.T) {
 		t.Fatal("opening waits for another update")
 	}
 }
+
+// Opening moves drafts according to which one is checked out, so a checkout must not slip in
+// between: the draft switched to would move without its files, and its next commit undo main.
+func TestEveryCheckoutWaitsForAnUpdateInProgress(t *testing.T) {
+	for name, act := range map[string]func(dir, other, draft string) error{
+		"switch":  func(dir, other, _ string) error { _, err := Switch(dir, other); return err },
+		"leave":   func(dir, _, _ string) error { return LeaveToMain(dir) },
+		"create":  func(dir, _, _ string) error { _, err := Create(dir, "Third"); return err },
+		"discard": func(dir, _, draft string) error { _, err := Discard(dir, draft); return err },
+		"cleanup": func(dir, _, draft string) error {
+			tip, _ := revParse(dir, draft)
+			_, err := Cleanup(dir, draft, PRMerge{Merged: true, HeadSHA: tip}, nil)
+			return err
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			o := openable(t)
+			other := changeWithEdit(t, o.dir, "Other", "other.md", "other\n")
+			draft := changeWithEdit(t, o.dir, "Open", "open.md", "open\n")
+			l := platform.Lock(o.dir)
+			l.Lock()
+			done := make(chan error, 1)
+			go func() { done <- act(o.dir, other, draft) }()
+			select {
+			case err := <-done:
+				t.Error("didn't wait:", err)
+			case <-time.After(1500 * time.Millisecond):
+			}
+			if current(t, o.dir) != draft {
+				t.Error("checked out", current(t, o.dir), "during an update")
+			}
+			l.Unlock()
+			if !t.Failed() {
+				if err := <-done; err != nil || current(t, o.dir) == draft {
+					t.Fatal(err, current(t, o.dir))
+				}
+			}
+		})
+	}
+}
+
+func TestUndoNeverOverwritesAnIgnoredFile(t *testing.T) {
+	o := openable(t)
+	pushToRemoteMain(t, o.tmp, "local.txt", "tracked\n")
+	draft := changeWithEdit(t, o.dir, "First", "first.md", "one\n")
+	push := pusher(t, o.tmp)
+	gitCLI(t, push, "rm", "-q", "--cached", "local.txt")
+	pushToRemoteMain(t, o.tmp, ".gitignore", "local.txt\n")
+	drafts := o.open()
+	write(t, filepath.Join(o.dir, "local.txt"), "mine\n")
+	_, kept := o.undo(drafts)
+	if !slices.Equal(kept, []string{draft}) || rev(t, o.dir, draft) != drafts[draft] || read(t, filepath.Join(o.dir, "local.txt")) != "mine\n" {
+		t.Fatal(kept)
+	}
+}
+
+func TestUndoLeavesADraftWhoseUpdateIsAlreadyOnGitHub(t *testing.T) {
+	o := openable(t)
+	draft := changeWithEdit(t, o.dir, "First", "first.md", "one\n")
+	pushToRemoteMain(t, o.tmp, "news.md", "fresh\n")
+	drafts := o.open()
+	must(0, Push(o.dir, draft, nil))
+	if undone, kept := o.undo(drafts); len(undone) != 0 || !slices.Equal(kept, []string{draft}) || rev(t, o.dir, draft) != drafts[draft] {
+		t.Fatal(undone, kept)
+	}
+}
+
+func TestOpeningSeesANewEntryWhateverGitStatusIsSetToShow(t *testing.T) {
+	o := openable(t)
+	draft := changeWithEdit(t, o.dir, "First", "first.md", "one\n")
+	tip := rev(t, o.dir, draft)
+	gitCLI(t, o.dir, "config", "status.showUntrackedFiles", "no")
+	write(t, filepath.Join(o.dir, "new.md"), "unsaved\n")
+	pushToRemoteMain(t, o.tmp, "news.md", "fresh\n")
+	if got := o.open(); len(got) != 0 || rev(t, o.dir, draft) != tip {
+		t.Fatal(got)
+	}
+}
+
+// A single-branch clone keeps no origin/<branch>, so only git's upstream shows a push.
+func TestOpeningSkipsADraftInReviewInASingleBranchClone(t *testing.T) {
+	p := newGHProject(t)
+	gitCLI(t, p.dir, "update-ref", "-d", "refs/remotes/origin/content/launch")
+	tip := rev(t, p.dir, "content/launch")
+	pushTeammateMain(t, p.tmp, p.remote)
+	p.gh.set("", fakePR{Number: 7, Branch: "content/launch", SHA: tip})
+	if got := openProject(t, p.app); len(got) != 0 || rev(t, p.dir, "content/launch") != tip {
+		t.Fatal(got)
+	}
+}
+
+// slowReview runs during while GitHub is being asked about pull requests.
+type slowReview struct {
+	*fakeGitHub
+	during func()
+}
+
+func (g slowReview) PRStates(repo string, branches []string, per time.Duration) ([]*PRRef, bool) {
+	g.during()
+	return g.fakeGitHub.PRStates(repo, branches, per)
+}
+
+func TestOpeningLeavesADraftItNeverAskedGitHubAbout(t *testing.T) {
+	p := newGHProject(t)
+	pushTeammateMain(t, p.tmp, p.remote)
+	p.svc.GitHub = slowReview{p.gh, func() {
+		gitCLI(t, p.dir, "branch", "content/late", "content/launch")
+		gitCLI(t, p.dir, "push", "-q", "-u", "origin", "content/late")
+	}}
+	got := openProject(t, p.app)
+	if !slices.Equal(branchNames(got), []string{"content/launch"}) {
+		t.Fatal(got)
+	}
+}
+
+func TestOpeningWaitsNoLongerThanTheLimitForASigner(t *testing.T) {
+	t.Parallel()
+	o := openable(t)
+	draft := changeWithEdit(t, o.dir, "First", "first.md", "one\n")
+	tip := rev(t, o.dir, draft)
+	pushToRemoteMain(t, o.tmp, "news.md", "fresh\n")
+	signer := filepath.Join(o.tmp, "signer")
+	if err := os.WriteFile(signer, []byte("#!/bin/sh\nsleep 12\nexit 1\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	gitCLI(t, o.dir, "config", "commit.gpgsign", "true")
+	gitCLI(t, o.dir, "config", "gpg.program", signer)
+	gitCLI(t, o.dir, "config", "user.signingkey", "ABC123")
+	start := time.Now()
+	if got := o.open(); len(got) != 0 || rev(t, o.dir, draft) != tip {
+		t.Fatal(got)
+	}
+	if d := time.Since(start); d > 6500*time.Millisecond {
+		t.Fatal("opening took", d)
+	}
+}
