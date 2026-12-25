@@ -50,6 +50,10 @@ export type orsoEnv = {
     addSitePage: (path: string, html: string) => void;
     /** Replace what `GET /user/repos` lists; repos in `noPush` are listed without push access. */
     setRepos: (fullNames: string[], noPush?: string[]) => void;
+    /** Refuse creating repositories, as GitHub does until the writer approves orso's app. */
+    setCreateRepoRefused: (refused: boolean) => void;
+    /** Bodies of every repository creation GitHub accepted. */
+    createRepoPosts: () => import("./githubStub").CreateRepoPost[];
   };
   /** Stop the daemon and start it again on the same folders and port. */
   restart: () => Promise<void>;
@@ -290,6 +294,7 @@ export async function startorso(opts: StartOptions = {}): Promise<orsoEnv> {
   createTemplateRemote(gitRoot);
   // PRs report the branch's real tip in the bare remote, as GitHub does.
   const stub = await startGithubStub("cid", {
+    gitRoot,
     headSha: (ref) => {
       try {
         return execFileSync("git", ["rev-parse", "--verify", "-q", `refs/heads/${ref}`], {
@@ -479,6 +484,8 @@ export async function startorso(opts: StartOptions = {}): Promise<orsoEnv> {
       reviewPosts: () => stub.reviewPosts(),
       addSitePage: (path, html) => stub.addSitePage(path, html),
       setRepos: (fullNames, noPush) => stub.setRepos(fullNames, noPush),
+      setCreateRepoRefused: (refused) => stub.setCreateRepoRefused(refused),
+      createRepoPosts: () => stub.createRepoPosts(),
       commentPosts: () => stub.commentPosts(),
       gitCommits: () => stub.gitCommits(),
       branchTip: (branch) => stub.branchTip(branch),

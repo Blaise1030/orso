@@ -23,7 +23,17 @@ New to orso? The last step of the setup, **Your first site**, offers the same te
 
 The new project lives on your Mac only, so you can't share a preview of it or publish it from orso yet.
 
-To put it on GitHub, open the project's **⋮** menu on the Projects screen and choose **Connect to GitHub**. Sign in to GitHub if orso asks. To use a new repository, choose **Create on GitHub**: GitHub's own form opens with the project's name filled in and set to private. Create it there without a README, so it starts empty, then give orso access to it (use the **Choose repositories on GitHub** or **Manage repository access** link in the dialog). Back in orso, the repository shows in the list: choose **Use** next to it, then **Confirm**. You can pick a repository you already have the same way. orso links the site to it and, when the repository is empty, uploads your site. If your site already deploys from GitHub, this also puts your live site online. The Astro template deploys only after you [connect Cloudflare](/help/publish-to-cloudflare/). A repository that already has other files can't be used; create a new one instead. If connecting or uploading fails, the dialog says why: choose **Retry** to try again. A site that was linked before the upload failed stays linked. Once it's done, the project shows its GitHub repository on the Projects screen.
+To put it on GitHub, open the project's **⋮** menu on the Projects screen and choose **Connect to GitHub**. Sign in to GitHub if orso asks. Then put the site in a new repository or in one you already have.
+
+**A new repository.** orso suggests a name based on the project's and makes the repository private. Change either if you like, then choose **Create repository** and **Confirm**. orso creates the repository in your GitHub account and uploads your site to it. If you already have a repository with that name, choose another name or pick the existing one in the list.
+
+If orso says it needs your permission to create repositories, choose **Approve on GitHub** and accept orso's new permissions there, or install orso if you haven't. Then come back and choose **Retry**. If there's no **Approve on GitHub** button, or nothing to approve, ask whoever set up orso's GitHub access.
+
+**A repository in an organisation.** Choose **Create on GitHub**, under the list: GitHub's own form opens with the name filled in. Choose the organisation as the owner and create it without a README, so it starts empty, then give orso access to it (use the **Choose repositories on GitHub** or **Manage repository access** link in the dialog). Back in orso, the repository shows in the list.
+
+**A repository you already have.** Choose **Use** next to it in the list, then **Confirm**. orso links the site to it and, when the repository is empty, uploads your site. If your site already deploys from GitHub, this also puts your live site online. The Astro template deploys only after you [connect Cloudflare](/help/publish-to-cloudflare/). A repository that already has other files can't be used; create a new one instead.
+
+If connecting or uploading fails, the dialog says why: choose **Retry** to try again. A site that was linked before the upload failed stays linked. Once it's done, the project shows its GitHub repository on the Projects screen.
 
 ## What you get
 
