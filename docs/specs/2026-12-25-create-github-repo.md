@@ -76,8 +76,9 @@ Two more problems, found while writing this spec, would break the new flow for t
 ### F3: A new Astro site doesn't report a failed deploy
 `writer uploads a new Astro starter site → GitHub shows a passing run that says Cloudflare isn't set up`
 
-- F3.1: Given a repository without `CLOUDFLARE_API_TOKEN` or `CLOUDFLARE_ACCOUNT_ID`, when the deploy workflow runs, then it builds the site, skips every deployment step, leaves a notice naming the missing secrets, and passes.
+- F3.1: Given a repository without `CLOUDFLARE_API_TOKEN` or `CLOUDFLARE_ACCOUNT_ID`, when the deploy workflow runs, then the deploy job is skipped, a notice names the missing secrets, and the run passes.
 - F3.2: Given both secrets are set, then it deploys as today.
+- F3.3: Given such a run, when a writer publishes a draft, then orso says it's published but the site isn't connected to a host yet, with a link to the help article. It never says "It's live."
 
 ### F4: Uploading a site that has a workflow file
 `writer signed in through orso's app uploads an Astro starter site → sees it on GitHub`
@@ -86,6 +87,7 @@ Two more problems, found while writing this spec, would break the new flow for t
 - F4.2: Given they haven't, when GitHub refuses the push, then the message says "orso needs your permission to upload this site's deploy workflow", with **Retry**, and **Approve on GitHub** when orso has that link. The link to the repository is kept.
 - F4.3: Given a draft with changes under `.github/workflows/` that aren't on GitHub yet, when the writer clicks Share or Publish, then nothing is pushed until they confirm a dialog that names the files and says they can use the repository's secrets.
 - F4.4: Given such a draft was shared before, when finishing a combine would push it automatically, then it isn't pushed, and the writer can still click Share, which asks as in F4.3.
+- F4.5: Given GitHub refuses a draft's push for the same reason, when the writer clicks Share or Publish, then they see F4.2's explanation instead of "Get latest, then try again".
 
 Without F4.3 and F4.4, a workflow edited by the assistant could run with those secrets as soon as the draft reaches GitHub.
 
@@ -93,7 +95,7 @@ F4.1 can only be proven against real GitHub, by hand, after the app has both per
 
 ## Approach
 
-Restore the create route that #530 added and #551 removed, add two refusal reasons to it, and call today's Connect after it. `NewProjectDialog` runs the steps in order (create the site, create the repository, connect) and stays open until they finish or the writer chooses **Open site**, so recovery needs no state shared between pages. No new combined route is needed: each step already leaves a state that the Connect dialog can continue from.
+Restore the create route that #530 added and #551 removed, add two refusal reasons to it, and call today's Connect after it. `NewProjectDialog` runs the steps in order (create the site, create the repository, connect) and stays open until they finish or the writer chooses **Open site**, so recovery needs no state shared between pages. No new combined route is needed: each step already leaves a state that the Connect dialog can continue from. Both dialogs use one shared `useGithubUpload` in the `projects` module for create, connect, Retry and the refusal messages.
 
 ```go
 // wails/github (NEW, restored from #530) — POST /api/github/repos {name, private} → 201 RepoInfo
@@ -109,6 +111,9 @@ func (a *Auth) CreateRepo(name string, private bool) (RepoInfo, error)
 // wails/changes (CHANGED) — POST /api/changes/{branch}/share and /publish {…, allowWorkflows?: bool}
 // Without allowWorkflows, a draft as in F4.3 answers 409 reason "workflow_changes" with the paths in
 // details, and nothing is pushed. The check sits in pushAfterCombining, which every draft push uses.
+
+// wails/github (CHANGED) — DeployState gains "not_set_up": every deploy check was skipped (F3.3).
+// Today a skipped check counts as passed, which would read as "live".
 ```
 
 ```ts
@@ -120,9 +125,13 @@ createGithubRepo(name: string, isPrivate: boolean): Promise<RepoInfo>
 
 `docs/github-setup.md` lists each new permission, and says that organisations with their own app must add it.
 
-F0 uses a throwaway GitHub App. orso's own app gets its permissions only when the release with F1–F4 is out: GitHub emails everyone who installed the app as soon as they are added, and the F4.3 check must already be in people's hands.
+F0 uses a throwaway GitHub App, so nobody is emailed about a permission that may not be enough.
 
-Order: F0, then F1, then F2. F2 waits for F3 and F4.2, so ticking the box by default never leads to a red deploy or an unexplained refusal.
+It ships in two releases, with orso's own app changed in between:
+
+1. **Release A:** F3, F4.3 and F4.4. They are useful on their own, and they put the workflow check in people's hands before the permission exists.
+2. **The owner adds both permissions** to `orso-integration`. GitHub emails everyone who installed it. Allow a few days first, because the Mac app looks for updates once a day and v0.1.40 and older never update themselves. Someone on an older version who approves early has no workflow check until they update.
+3. **Release B:** F1, F2, F4.2 and F4.5.
 
 **Cost to know about:** everyone already signed in through orso's app must approve the new permission. Until they do, their first new site with the ticked box ends in F2.5.
 
