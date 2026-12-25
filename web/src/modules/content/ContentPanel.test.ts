@@ -313,6 +313,26 @@ it("renames the document from its slug field", async () => {
  w.unmount();
 });
 
+it("a rename whose draft starts after another project was opened renames nothing there", async () => {
+ const fields = { type: "object", required: true, properties: { title: { type: "string", required: true } } };
+ const rename = vi.fn().mockRejectedValue(new ApiError("CHANGE_REQUIRED", "Start a task first", 409));
+ let started!: (c: { branch: string; title: string }) => void;
+ const createChange = vi.fn(() => new Promise<{ branch: string; title: string }>(r => { started = r; }));
+ const w = await setup({
+  listContentCollections: async () => [{ ...blog, fields }], renameContentEntry: rename, createChange,
+ }, "/p/p/content/blog/welcome"); await flushPromises();
+ useChangesStore().projectId = "p";
+ await w.get('[data-testid="content-slug"]').setValue("welcome-again");
+ await w.get('[data-testid="content-slug-apply"]').trigger("click"); await flushPromises();
+ expect(createChange).toHaveBeenCalledTimes(1);
+ await w.vm.$router.push("/p/q/content/blog/spring-launch"); await flushPromises();
+ Object.assign(useChangesStore(), { projectId: "q", active: { branch: "content/q", title: "Q" } });
+ expect(useContentStore().entry?.id).toBe("spring-launch");
+ started({ branch: "content/welcome", title: "Welcome" }); await flushPromises();
+ expect(rename).toHaveBeenCalledTimes(1);
+ w.unmount();
+});
+
 it("a slug rename with edits made on the Live site lands on the draft started since", async () => {
  const fields = { type: "object", required: true, properties: { title: { type: "string", required: true } } };
  const renamed = { ...welcome, id: "welcome-again", branch: "content/chat", hash: "h3" };
