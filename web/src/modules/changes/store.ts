@@ -418,10 +418,13 @@ export const useChangesStore = defineStore("changes", () => {
     creating.value = true;
     error.value = null;
     needsSignIn.value = false;
+    const from = projectId.value;
     try {
       const change = description?.trim()
         ? await daemon.api.createChange(id, trimmed, description)
         : await daemon.api.createChange(id, trimmed);
+      // The writer opened another project meanwhile: its state is not this draft's.
+      if (projectId.value !== from && projectId.value !== id) return change;
       projectId.value = id;
       active.value = change;
       clearConflictNotice();
@@ -440,18 +443,22 @@ export const useChangesStore = defineStore("changes", () => {
     }
   }
 
-  let drafting: Promise<void> | null = null;
+  const drafting = new Map<string, Promise<Change>>();
   /**
    * A save the Live site refused: start a draft named `name` from GitHub's main and make it
    * current. A call while one is starting waits for it, and one on a draft does nothing, so
-   * saves sent together start one draft.
+   * saves sent together start one draft. Returns the draft to save on.
    */
-  function ensureDraft(name: string): Promise<void> {
-    if (active.value) return Promise.resolve();
+  function ensureDraft(name: string): Promise<Change> {
+    if (active.value) return Promise.resolve(active.value);
     const id = projectId.value;
     if (!id) return Promise.reject(new Error("No project is open"));
-    drafting ??= create(id, name).then(() => undefined).finally(() => { drafting = null; });
-    return drafting;
+    let starting = drafting.get(id);
+    if (!starting) {
+      starting = create(id, name).finally(() => drafting.delete(id));
+      drafting.set(id, starting);
+    }
+    return starting;
   }
 
   async function switchTo(id: string, branch: string): Promise<Change | null> {

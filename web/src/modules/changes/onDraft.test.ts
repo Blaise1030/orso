@@ -76,4 +76,24 @@ describe("onDraft", () => {
     expect(createChange).not.toHaveBeenCalled();
     expect(send).toHaveBeenCalledTimes(1);
   });
+
+  it("sends on the new draft even when the writer opened another project while it started", async () => {
+    createChange.mockImplementationOnce(async (_p: string, title: string) => {
+      useChangesStore().projectId = "q";
+      return { branch: "content/new", title };
+    });
+    const send = vi.fn().mockRejectedValueOnce(refused()).mockResolvedValueOnce("saved");
+    await expect(onDraft("p", "Design", "main", send)).resolves.toBe("saved");
+    expect(send.mock.calls).toEqual([["main"], ["content/new"]]);
+    expect([useChangesStore().projectId, useChangesStore().active]).toEqual(["q", null]);
+  });
+
+  it("a draft closed in another window no longer counts: the write starts a new one", async () => {
+    h.daemon = createFakeDaemon({ createChange, activeChange: async () => { throw new ApiError("ENOENT", "No active change", 404); } });
+    setActivePinia(createPinia());
+    Object.assign(useChangesStore(), { projectId: "p", active: { branch: "content/gone", title: "Gone" } });
+    const send = vi.fn().mockRejectedValueOnce(refused()).mockResolvedValueOnce("saved");
+    await expect(onDraft("p", "Design", "main", send)).resolves.toBe("saved");
+    expect(send.mock.calls).toEqual([["content/gone"], ["content/new"]]);
+  });
 });

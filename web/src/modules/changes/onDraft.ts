@@ -17,13 +17,15 @@ export function chatDraftName(message: string): string {
 export async function onDraft<T>(project: string, name: string, opened: string, send: (branch: string) => Promise<T>): Promise<T> {
   const changes = useChangesStore();
   const here = () => changes.projectId === project;
+  const target = here() && opened === changes.defaultBranch ? changes.active?.branch ?? opened : opened;
   try {
-    return await send(here() && opened === changes.defaultBranch ? changes.active?.branch ?? opened : opened);
+    return await send(target);
   } catch (e) {
     // The writer may have opened another project meanwhile: never start a draft there.
     if (!(e instanceof ApiError) || e.code !== "CHANGE_REQUIRED" || !here()) throw e;
-    await changes.ensureDraft(name);
-    if (!here() || !changes.active) throw e;
-    return send(changes.active.branch);
+    // The draft it was sent to was closed in another window: read which one is open now.
+    if (changes.active?.branch === target) await changes.load(project);
+    if (!here()) throw e;
+    return send((await changes.ensureDraft(name)).branch);
   }
 }
