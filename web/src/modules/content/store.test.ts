@@ -208,3 +208,72 @@ it("toasts a failed reload and a failed compare, and a good one closes its own t
   expect(toastMock.dismiss).toHaveBeenCalledWith("content-compare");
   expect(toastMock.error).toHaveBeenCalledTimes(2);
 });
+
+/** A new entry with one image added but not saved: its preview address is `blob:cat`. */
+const cat = { clientId: "c1", alt: "A cat", filename: "cat.png", file: new File(["cat"], "cat.png"), previewUrl: "blob:cat" };
+const upload = { clientId: "c1", alt: "A cat", filename: "cat.png", file: cat.file };
+async function newEntryWithImage(createContentEntry: unknown, collection: Record<string, unknown> = blog) {
+  URL.revokeObjectURL = vi.fn();
+  const store = await opened({ listContentCollections: async () => [collection], createContentEntry });
+  store.startCreate("blog");
+  store.addImage(cat);
+  return store;
+}
+
+it("uploads the images of a new entry's fields and body when it is created, in place of their previews", async () => {
+  const createContentEntry = vi.fn(async () => entry({ id: "cats" }));
+  const store = await newEntryWithImage(createContentEntry);
+  const dog = { ...cat, clientId: "d1", filename: "dog.png", previewUrl: "blob:dog" };
+  store.addImage(dog);
+  store.addImage({ ...cat, clientId: "gone", previewUrl: "blob:gone" }); // the writer took this one out again
+  store.draftFields = { title: "Cats", cover: "blob:cat" };
+  store.draftBody = "Look:\n\n![A dog](blob:dog)\n";
+  await store.confirmCreate("content/a");
+  expect(createContentEntry).toHaveBeenCalledTimes(1);
+  expect(createContentEntry).toHaveBeenCalledWith(
+    expect.objectContaining({ fields: { title: "Cats", cover: "orso-image:c1" }, body: "Look:\n\n![A dog](orso-image:d1)\n" }),
+    [upload, { ...upload, clientId: "d1", filename: "dog.png" }],
+  );
+  expect(store.pendingImages).toEqual([]);
+});
+
+it("uploads the images of a new list file's items when it is created, and keeps their previews when it is refused", async () => {
+  const createContentEntry = vi.fn()
+    .mockRejectedValueOnce(new Error("Failed to fetch"))
+    .mockResolvedValueOnce(entry({ id: "cats", kind: "json", fields: [] }));
+  const store = await newEntryWithImage(createContentEntry, { ...blog, kind: "json", list: true });
+  store.draftItems = [{ title: "One" }, { title: "Two", cover: "blob:cat" }];
+  await expect(store.confirmCreate("content/a")).rejects.toThrow("Failed to fetch");
+  expect(store.creating).toBe(true);
+  expect(store.draftItems).toEqual([{ title: "One" }, { title: "Two", cover: "blob:cat" }]);
+  expect(store.pendingImages).toEqual([cat]);
+  await store.confirmCreate("content/a");
+  expect(createContentEntry).toHaveBeenLastCalledWith(
+    expect.objectContaining({ items: [{ title: "One" }, { title: "Two", cover: "orso-image:c1" }] }),
+    [upload],
+  );
+});
+
+it("keeps a new entry open with its image when the upload is refused, and the next save sends it again", async () => {
+  const createContentEntry = vi.fn()
+    .mockRejectedValueOnce(new ApiError("CHANGE_REQUIRED", "Start a change first", 409))
+    .mockRejectedValueOnce(new ApiError("BADREQ", "cat.png: not a valid PNG image", 400, { reason: "unsupported_image" }))
+    .mockResolvedValueOnce(entry({ id: "cats" }));
+  const store = await newEntryWithImage(createContentEntry);
+  store.draftBody = "![A cat](blob:cat)\n";
+  const kept = () => {
+    expect(store.creating).toBe(true);
+    expect(store.draftBody).toBe("![A cat](blob:cat)\n");
+    expect(store.pendingImages).toEqual([cat]);
+    expect(URL.revokeObjectURL).not.toHaveBeenCalled();
+  };
+  await expect(store.confirmCreate("main")).rejects.toThrow("Start a change first");
+  kept();
+  await expect(store.resumeSave("content/a")).rejects.toThrow("not a valid PNG");
+  kept();
+  expect(toastMock.error).toHaveBeenCalledWith("Couldn't create the page", { id: "content-create", description: "cat.png: not a valid PNG image" });
+  await store.confirmCreate("content/a");
+  for (const call of createContentEntry.mock.calls) expect(call).toEqual([expect.objectContaining({ body: "![A cat](orso-image:c1)\n" }), [upload]]);
+  expect(createContentEntry).toHaveBeenCalledTimes(3);
+  expect(store.creating).toBe(false);
+});

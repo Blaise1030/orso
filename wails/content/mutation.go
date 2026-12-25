@@ -684,9 +684,7 @@ func (h handlers) saveEntry(req *saveRequest) (*SavedEntry, error) {
 		return nil, duplicateSlug(c, id)
 	}
 	// Validate and stage attached images, turning their tokens into relative paths.
-	fields := req.fields
-	body := req.body
-	prep, err := prepareImages(root, c.Name, id, rel, req.images, fields, body)
+	prep, err := prepareImages(root, c.Name, id, rel, req.images, req.fields, req.items, req.body)
 	if err != nil {
 		return nil, err
 	}
