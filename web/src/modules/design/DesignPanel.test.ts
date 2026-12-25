@@ -157,6 +157,18 @@ describe("DesignPanel", () => {
     w.unmount();
   });
 
+  it("doesn't warn that the file changed while a save is moving it to a new draft", async () => {
+    const { w } = await setup();
+    const store = useDesignStore();
+    Object.assign(store, { changedOnDisk: true, saving: true });
+    await flushPromises();
+    expect(w.find('[data-testid="design-changed-on-disk"]').exists()).toBe(false);
+    store.saving = false;
+    await flushPromises();
+    expect(w.find('[data-testid="design-changed-on-disk"]').exists()).toBe(true);
+    w.unmount();
+  });
+
   it("a conflict keeps the draft; Reload confirms, loads the file from disk and the next save sends its hash", async () => {
     const { ApiError } = await import("@/core/api");
     const saveDesign = vi.fn()

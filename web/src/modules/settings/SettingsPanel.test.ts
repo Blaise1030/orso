@@ -170,6 +170,18 @@ describe("SettingsPanel", () => {
     w.unmount();
   });
 
+  it("doesn't warn that the file changed while a save is moving it to a new draft", async () => {
+    const { w } = await setup();
+    const store = useSettingsStore();
+    Object.assign(store, { changedOnDisk: true, saving: true });
+    await flushPromises();
+    expect(w.find('[data-testid="settings-changed-on-disk"]').exists()).toBe(false);
+    store.saving = false;
+    await flushPromises();
+    expect(w.find('[data-testid="settings-changed-on-disk"]').exists()).toBe(true);
+    w.unmount();
+  });
+
   it("warns when the file on disk has errors", async () => {
     const { w } = await setup({ settings: vi.fn(async () => doc({ errors: { _file: "expected value at line 1 column 1" } })) });
     expect(w.get('[data-testid="settings-file-errors"]').text()).toContain("orso.yml has errors — the dev server won't start until they're fixed.");

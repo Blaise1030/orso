@@ -132,7 +132,7 @@ onBeforeUnmount(() => { window.removeEventListener("beforeunload", beforeUnload)
             data-testid="settings-file-errors"
           />
           <UAlert
-            v-if="store.changedOnDisk"
+            v-if="store.changedOnDisk && !store.saving"
             role="status"
             color="neutral"
             variant="outline"

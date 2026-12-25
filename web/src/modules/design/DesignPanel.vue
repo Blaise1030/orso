@@ -102,7 +102,7 @@ onBeforeUnmount(() => window.removeEventListener("beforeunload", beforeUnload));
         <div class="flex flex-col gap-3 px-4">
           <p v-if="store.error" role="alert" class="text-error text-sm" data-testid="design-error">{{ store.error }}</p>
           <UAlert
-            v-if="store.changedOnDisk"
+            v-if="store.changedOnDisk && !store.saving"
             role="status"
             color="neutral"
             variant="subtle"
