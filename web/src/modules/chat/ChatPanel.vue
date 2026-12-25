@@ -916,8 +916,10 @@ defineExpose({ insert, insertReference, replaceReference, send: sendWithPageCont
     :class="layout === 'floating' && 'justify-end'"
   >
     <div v-show="!collapsed" class="contents">
+      <!-- Docked, it is as tall as the top bar beside it, so the two line up. -->
       <ChatHeader
         data-testid="chat-header"
+        :class="layout !== 'floating' && 'min-h-[44px]'"
         :title="activeSummary?.title || 'New chat'"
         new-chat-label="New chat"
         :data-tauri-drag-region="macDesktop && layout !== 'floating' ? 'deep' : undefined"

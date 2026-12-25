@@ -77,6 +77,7 @@ const chatPanel = computed(() => (props.showChat ? splitter.value?.panelsRef[1] 
 /** The workspace's split before a page without chat takes the full width. */
 let workspaceSize = 65;
 const chatOpen = ref(true);
+const besideChat = computed(() => props.showChat && !props.chatDetached && chatOpen.value);
 watch(chatOpen, (open) => emit("chatOpen", open), { immediate: true });
 
 // Pages without an agent drop the chat column; a saved 60/40 split would leave its space empty.
@@ -174,7 +175,7 @@ watch(
         class="min-h-0 flex-1"
         :ui="{
           handle: [
-            'pointer-events-auto flex w-px items-center justify-center after:absolute after:inset-y-0 after:left-1/2 after:w-2 after:-translate-x-1/2',
+            'pointer-events-auto flex w-0 items-center justify-center after:absolute after:inset-y-0 after:left-1/2 after:w-2 after:-translate-x-1/2',
             chatDetached ? 'hidden' : '',
           ].join(' '),
         }"
@@ -187,7 +188,7 @@ watch(
             <header
               v-if="!hideTopBar || hasRail"
               ref="topBar"
-              :class="['pointer-events-auto absolute inset-x-0 top-0 z-30 flex min-h-[44px] items-center gap-3 border-b border-default bg-bar py-1.5', topBarClass]"
+              :class="['pointer-events-auto absolute inset-x-0 top-0 z-30 flex min-h-[44px] items-center gap-3 bg-bar py-1.5', topBarClass]"
               :data-tauri-drag-region="dragRegion"
               data-shell-bar
               data-testid="top-bar"
@@ -228,17 +229,36 @@ watch(
             :style="slideWidth !== null ? { width: `${slideWidth}px`, minWidth: `${slideWidth}px` } : undefined"
             data-shell-chat
           >
-            <div class="pointer-events-auto bg-island h-full min-h-0 overflow-hidden border-s border-default">
+            <div class="pointer-events-auto bg-bar h-full min-h-0 overflow-hidden">
               <slot name="chat" />
             </div>
           </div>
         </template>
       </USplitter>
     </div>
+    <!-- The page's border and shadow. The page runs under the bar and the chat, so its frame is drawn over all three;
+         beside the docked chat it turns the corner, and the clipped layer fills outside the curve with the bar's colour. -->
+    <div v-if="!hideTopBar || hasRail" class="pointer-events-none absolute top-(--shell-top) right-(--shell-chat) bottom-0 left-0 z-30" aria-hidden="true">
+      <div v-if="besideChat" class="absolute inset-0 overflow-hidden">
+        <div class="h-full rounded-tr-lg shadow-[0_0_0_0.5rem_var(--bar)]" />
+      </div>
+      <div
+        :class="['absolute inset-0 border-t border-default shadow-[0_0_0.25rem_rgb(0_0_0/0.04)] dark:shadow-[0_0_0.25rem_rgb(0_0_0/0.2)]', besideChat && 'rounded-tr-lg border-r']"
+        data-shell-outline
+      />
+    </div>
   </div>
 </template>
 
 <style>
+/* A frame keeps the pointer to itself, which would stop a resize as soon as the cursor crosses into the preview. */
+[data-shell]:has([data-resize-handle-state="drag"]) iframe {
+  pointer-events: none;
+}
+[data-shell]:has([data-resize-handle-state="drag"]) {
+  -webkit-user-select: none;
+  user-select: none;
+}
 /* Only while the chat is shown or hidden from a button or shortcut, never while dragging. */
 [data-shell][data-sliding] [data-panel] {
   transition: flex-grow 220ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1));
