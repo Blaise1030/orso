@@ -194,10 +194,8 @@ async function onFile(event: Event) {
   fileError.value = null;
   const lib = fieldLibrary.value;
   if (lib && props.descriptor.type === "file") {
-    const branch = changes.active?.branch ?? null;
-    if (!branch) { fileError.value = "Start a change to upload files."; return; }
     await mediaStore.open(content.projectId, "", lib.name);
-    const uploaded = await mediaStore.upload([file], branch);
+    const uploaded = await mediaStore.upload([file], changes.active?.branch ?? changes.defaultBranch);
     if (mediaStore.error) {
       fileError.value = mediaStore.error;
       return;

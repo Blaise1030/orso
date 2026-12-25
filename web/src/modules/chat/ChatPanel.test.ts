@@ -64,6 +64,10 @@ let historyGate: Promise<void> | null;
 let chatsGate: Promise<void> | null;
 /** When set, the next message POST fails with it. */
 let messageFailure: Response | null;
+/** When set, the project is on the Live site: messages are refused with it until a draft starts. */
+let liveSite: (() => Response) | null;
+/** When set, starting a draft fails with it. */
+let draftFailure: Response | null;
 let messageGate: Promise<void> | null;
 let createGate: Promise<void> | null;
 /** Assistant setup responses; null keeps the legacy /api/chat/providers path. */
@@ -107,6 +111,8 @@ async function fetchMock(input: RequestInfo | URL, init: RequestInit = {}): Prom
   if (path === "/api/chat/p1/attachments" && method === "POST")
     return json({ path: "/state/p1/attachments/abc123.png" });
   if (path === "/api/changes" && method === "POST") {
+    if (draftFailure) return draftFailure;
+    liveSite = null;
     const body = JSON.parse(String(init.body)) as { title: string };
     return json({ branch: "content/launch-week", title: body.title }, 201);
   }
@@ -186,6 +192,7 @@ async function fetchMock(input: RequestInfo | URL, init: RequestInit = {}): Prom
       await gate;
     }
     if (messageFailure) return messageFailure;
+    if (liveSite) return liveSite();
     const id = message[1]!;
     const body = JSON.parse(String(init.body));
     histories[id]!.chunks.push({ type: "user_text", session_id: "s", text: body.text });
@@ -262,6 +269,8 @@ beforeEach(() => {
   seq = 0;
   historyGate = null;
   chatsGate = null;
+  liveSite = null;
+  draftFailure = null;
   messageFailure = null;
   messageGate = null;
   createGate = null;
@@ -1065,64 +1074,6 @@ describe("ChatPanel", () => {
       expect(assistantDialogOpen.value).toBe(true);
     });
 
-    it("opens Start a change first on CHANGE_REQUIRED and resends after the branch is created", async () => {
-      messageFailure = json(
-        {
-          error: {
-            code: "CHANGE_REQUIRED",
-            message: "Start a task first — GitHub projects cannot be edited on main",
-          },
-        },
-        409,
-      );
-      const w = await mountPanel();
-      await send(w, "edit the notes");
-      await flushPromises();
-
-      expect(w.find("[data-testid='chat-error']").exists()).toBe(false);
-      const dialog = document.body.querySelector<HTMLElement>("[role=dialog]");
-      expect(dialog).toBeTruthy();
-      expect(dialog!.textContent).toContain("Start a task first");
-      expect(messagePosts()).toHaveLength(1);
-
-      messageFailure = null;
-      const title = dialog!.querySelector("input")!;
-      title.value = "Launch week";
-      title.dispatchEvent(new Event("input", { bubbles: true }));
-      await flushPromises();
-      dialog!.querySelector<HTMLButtonElement>("button[type=submit]")!.click();
-      await vi.waitFor(() => expect(messagePosts()).toHaveLength(2));
-      expect(textOf(messagePosts()[1]!)).toBe("edit the notes");
-      expect(calls.some((c) => c.method === "POST" && c.url === `${ORIGIN}/api/changes`)).toBe(true);
-    });
-
-    it("puts the prompt back in the composer when Start a change is cancelled", async () => {
-      messageFailure = json(
-        {
-          error: {
-            code: "CHANGE_REQUIRED",
-            message: "Start a task first — GitHub projects cannot be edited on main",
-          },
-        },
-        409,
-      );
-      const w = await mountPanel();
-      await send(w, "edit the notes");
-      await flushPromises();
-
-      const dialog = document.body.querySelector<HTMLElement>("[role=dialog]")!;
-      expect(dialog).toBeTruthy();
-      const cancel = [...dialog.querySelectorAll("button")].find((b) => b.textContent?.includes("Cancel"));
-      cancel!.click();
-      await flushPromises();
-
-      expect(document.body.querySelector("[role=dialog]")).toBeNull();
-      expect(promptText(w)).toBe(
-        "edit the notes",
-      );
-      expect(messagePosts()).toHaveLength(1);
-    });
-
     it("retries the last send from a failed assistant card", async () => {
       chats = [{ id: "c1", provider: "cursor", model: null, title: "Chat", updatedAt: 1, live: true, running: false }];
       histories.c1 = {
@@ -1699,35 +1650,108 @@ describe("ChatPanel", () => {
     expect(textOf(messagePosts()[1]!)).toBe("try again");
   });
 
-  it("opens Start a change first on CHANGE_REQUIRED and resends after create", async () => {
-    messageFailure = json(
-      { error: { code: "CHANGE_REQUIRED", message: "Start a task first — the live site can't be edited directly" } },
-      409,
-    );
-    const w = await mountPanel();
-    await send(w, "edit the notes");
-    expect(messagePosts()).toHaveLength(1);
-    expect(w.find("[data-testid='chat-error']").exists()).toBe(false);
-    await vi.waitFor(() => expect(document.body.textContent).toContain("Start a task first"));
+  describe("on the Live site", () => {
+    const refused = () => json({ error: { code: "CHANGE_REQUIRED", message: "Start a change first" } }, 409);
+    const createdDrafts = () => calls.filter((c) => c.method === "POST" && c.url === `${ORIGIN}/api/changes`).map((c) => JSON.parse(String(c.init.body)));
+    const PROMPT = "Make the homepage hero shorter and punchier please";
+    beforeEach(() => { useChangesStore().projectId = "p1"; });
 
-    messageFailure = null;
-    const input = document.querySelector<HTMLInputElement>("[aria-label='Task title']")!;
-    expect(input).toBeTruthy();
-    input.value = "New post: Launch week";
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-    await flushPromises();
-    document.querySelector<HTMLFormElement>("[role='dialog'] form")!.requestSubmit();
-    await flushPromises();
+    it("a message starts a draft named after it, then is sent once, asking nothing", async () => {
+      liveSite = refused;
+      const w = await mountPanel();
+      await send(w, PROMPT);
+      await vi.waitFor(() => expect(messagePosts()).toHaveLength(2));
+      expect(createdDrafts()).toEqual([{ project: "p1", title: "Make the homepage hero shorter and…" }]);
+      // Both posts are the same message to the same chat; the first was refused.
+      expect(messagePosts()[1]!.url).toBe(messagePosts()[0]!.url);
+      expect(textOf(messagePosts()[1]!)).toBe(textOf(messagePosts()[0]!));
+      const [id] = Object.keys(histories);
+      expect(histories[id!]!.chunks.filter((c) => c.type === "user_text")).toHaveLength(1);
+      expect(document.body.querySelector("[role=dialog]")).toBeNull();
+      expect(w.find("[data-testid='chat-error']").exists()).toBe(false);
+      expect(promptText(w)).toBe("");
+    });
 
-    await vi.waitFor(() =>
-      expect(calls.some((c) => c.method === "POST" && c.url === `${ORIGIN}/api/changes`)).toBe(true),
-    );
-    const createBody = JSON.parse(
-      String(calls.find((c) => c.method === "POST" && c.url === `${ORIGIN}/api/changes`)!.init.body),
-    );
-    expect(createBody).toMatchObject({ project: "p1", title: "New post: Launch week" });
-    await vi.waitFor(() => expect(messagePosts()).toHaveLength(2));
-    expect(textOf(messagePosts()[1]!)).toBe("edit the notes");
+    it("a queued message starts a draft and is sent once", async () => {
+      const w = await mountPanel();
+      await send(w, "first");
+      const id = useChatStore().activeChatId("p1")!;
+      await typeIntoPrompt(w, PROMPT);
+      await w.get("[data-testid='chat-queue']").trigger("click");
+      liveSite = refused;
+      finish(id, [{ type: "turn_end", session_id: "s", stop_reason: "end_turn" }]);
+      await vi.waitFor(() => expect(messagePosts()).toHaveLength(3));
+      await flushPromises();
+      expect(createdDrafts()).toEqual([{ project: "p1", title: "Make the homepage hero shorter and…" }]);
+      expect(histories[id]!.chunks.filter((c) => c.type === "user_text").map((c) => splitPageContext(String(c.text)).text)).toEqual(["first", PROMPT]);
+      expect(w.findAll("[data-testid='chat-queued-item']")).toHaveLength(0);
+    });
+
+    it("a message queued in another chat starts a draft and is sent once", async () => {
+      const w = await mountPanel();
+      await send(w, "first");
+      const id = useChatStore().activeChatId("p1")!;
+      await typeIntoPrompt(w, PROMPT);
+      await w.get("[data-testid='chat-queue']").trigger("click");
+      useChatStore().newChat("p1");
+      await flushPromises();
+      liveSite = refused;
+      finish(id, [{ type: "turn_end", session_id: "s", stop_reason: "end_turn" }]);
+      await vi.waitFor(() => expect(messagePosts()).toHaveLength(3));
+      expect(createdDrafts()).toEqual([{ project: "p1", title: "Make the homepage hero shorter and…" }]);
+      expect(histories[id]!.chunks.filter((c) => c.type === "user_text").map((c) => splitPageContext(String(c.text)).text)).toEqual(["first", PROMPT]);
+      expect(useChatStore().isQueuePaused("p1", id)).toBe(false);
+    });
+
+    it("names the draft from the typed words, not the page context or attached files around them", async () => {
+      liveSite = refused;
+      const w = await mountPanel();
+      void (w.vm as unknown as { send(t: string): Promise<void> }).send(
+        "[page-context]\ntab: preview\npath: /\n[/page-context]\nUse this photo\n/state/p1/attachments/0123456789abcdef.png",
+      );
+      await vi.waitFor(() => expect(messagePosts()).toHaveLength(2));
+      expect(createdDrafts()).toEqual([{ project: "p1", title: "Use this photo" }]);
+    });
+
+    it("a draft that can't start says why and puts the message back in the composer", async () => {
+      liveSite = refused;
+      draftFailure = json({ error: { code: "UNKNOWN", message: "Couldn't reach GitHub" } }, 500);
+      const w = await mountPanel();
+      await send(w, PROMPT);
+      await vi.waitFor(() => expect(w.find("[data-testid='chat-error']").exists()).toBe(true));
+      expect(w.get("[data-testid='chat-error']").text()).toBe("Couldn't reach GitHub");
+      expect(promptText(w)).toBe(PROMPT);
+      expect(messagePosts()).toHaveLength(1);
+    });
+
+    it("a message whose draft can't start goes back above what was typed since", async () => {
+      liveSite = refused;
+      draftFailure = json({ error: { code: "UNKNOWN", message: "Couldn't reach GitHub" } }, 500);
+      const w = await mountPanel();
+      let release!: () => void;
+      messageGate = new Promise<void>((resolve) => { release = resolve; });
+      await send(w, PROMPT);
+      await vi.waitFor(() => expect(messagePosts()).toHaveLength(1));
+      await typeIntoPrompt(w, "And the footer");
+      release();
+      await vi.waitFor(() => expect(w.find("[data-testid='chat-error']").exists()).toBe(true));
+      const id = useChatStore().activeChatId("p1")!;
+      expect(useChatStore().draft("p1", id)).toBe(`${PROMPT}\n\nAnd the footer`);
+    });
+
+    it("a queued message whose draft can't start stays in the queue only", async () => {
+      const w = await mountPanel();
+      await send(w, "first");
+      const id = useChatStore().activeChatId("p1")!;
+      await typeIntoPrompt(w, PROMPT);
+      await w.get("[data-testid='chat-queue']").trigger("click");
+      liveSite = refused;
+      draftFailure = json({ error: { code: "UNKNOWN", message: "Couldn't reach GitHub" } }, 500);
+      finish(id, [{ type: "turn_end", session_id: "s", stop_reason: "end_turn" }]);
+      await vi.waitFor(() => expect(w.find("[data-testid='chat-error']").exists()).toBe(true));
+      expect(w.findAll("[data-testid='chat-queued-item']")).toHaveLength(1);
+      expect(promptText(w)).toBe("");
+    });
   });
 
   it("starts an empty chat with a new active id", async () => {

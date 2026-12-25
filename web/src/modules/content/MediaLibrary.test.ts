@@ -62,11 +62,16 @@ it("deletes only after confirmation, and a cancel keeps the file", async () => {
   expect(tile("a.png")).toBeNull();
 });
 
-it("turns upload and delete off without a change, and says why", async () => {
+it("uploads and deletes on the Live site too, naming its branch", async () => {
+  // A local-only project takes both on main; a GitHub one starts a draft (mediaStore.test.ts).
+  useChangesStore().defaultBranch = "master";
   await mountLibrary(null);
-  expect(($('[data-testid="media-upload"]') as HTMLButtonElement).disabled).toBe(true);
-  expect((tile("a.png")!.querySelector('[data-testid="media-delete"]') as HTMLButtonElement).disabled).toBe(true);
-  expect($('[data-testid="media-needs-change"]')?.textContent).toMatch(/start a change/i);
+  expect(document.body.textContent).not.toMatch(/start a change/i);
+  expect(($('[data-testid="media-upload"]') as HTMLButtonElement).disabled).toBe(false);
+  await upload();
+  expect(api.uploadMedia).toHaveBeenCalledWith("p", "default", expect.objectContaining({ branch: "master" }));
+  await confirmDelete();
+  expect(api.deleteMedia).toHaveBeenCalledWith("p", "default", { branch: "master", path: "a.png" });
 });
 
 it("picks only images, and leaves uploading to the dialog's own Upload new", async () => {

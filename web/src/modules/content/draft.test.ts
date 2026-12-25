@@ -245,6 +245,16 @@ it("a save the daemon takes starts no draft", async () => {
   expect(createChange).not.toHaveBeenCalled();
 });
 
+// F2.5: an edit begun on the Live site is saved on the draft something else (a chat, an upload) started since.
+it("an entry edited on the Live site saves on the draft a chat message started since", async () => {
+  await setup({ updateContentEntry: vi.fn(async () => entry({ branch: "content/chat", hash: "h2", fields: { title: "Mine", subtitle: "Sub" } })) }, entry({ branch: "main" }));
+  await w.get('[data-testid="field-title"]').setValue("Mine");
+  useChangesStore().active = { branch: "content/chat", title: "Chat" };
+  await w.get('[data-testid="content-save"]').trigger("submit"); await flushPromises();
+  expect(update()).toHaveBeenCalledWith(expect.objectContaining({ branch: "content/chat", hash: "h1", fields: { title: "Mine" } }));
+  expect(useContentStore().dirty).toBe(false);
+});
+
 // A draft that can't start says why and keeps the edit.
 it("keeps the edit and says why when the draft can't start", async () => {
   const saved = vi.fn().mockRejectedValue(new ApiError("CHANGE_REQUIRED", "Start a task first", 409));

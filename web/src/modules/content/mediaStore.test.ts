@@ -6,6 +6,7 @@ import type { MediaFile, MediaListing } from "@/core/types";
 const h = vi.hoisted(() => ({ daemon: null as unknown as FakeDaemon }));
 vi.mock("@/core/daemon", () => ({ useDaemon: () => h.daemon }));
 import { useMediaLibraryStore } from "./mediaStore";
+import { useChangesStore } from "@/modules/changes";
 
 const file = (name: string, path = name): MediaFile => ({ name, path, url: `/uploads/${path}`, size: 8 });
 const listing = (files: MediaFile[], over: Partial<MediaListing> = {}): MediaListing => ({
@@ -55,19 +56,51 @@ it("uploads onto the active change, then shows the folder again", async () => {
   expect(media.error).toBeNull();
 });
 
-it("asks for a change before an upload or delete, without calling the daemon", async () => {
-  const uploadMedia = vi.fn(); const deleteMedia = vi.fn();
-  h.daemon = createFakeDaemon({ listMedia, uploadMedia, deleteMedia });
+it("on the Live site an upload starts one draft, and every batch lands on it once", async () => {
+  // Like the daemon: a write must name the branch the project is on.
+  let on = "main";
+  const uploadMedia = vi.fn(async (_p: string, _l: string, body: { branch: string; files: File[] }) => {
+    if (on === "main") throw new ApiError("CHANGE_REQUIRED", "Start a change first", 409);
+    if (body.branch !== on) throw new ApiError("CONFLICT", `The project is now on ${on}`, 409, { reason: "branch_changed" });
+    return { files: body.files.map(f => file(f.name)) };
+  });
+  const createChange = vi.fn(async (_p: string, title: string) => { on = "content/media"; return { branch: on, title }; });
+  h.daemon = createFakeDaemon({ listMedia, uploadMedia, createChange });
+  useChangesStore().projectId = "p";
   const media = useMediaLibraryStore();
   await media.open("p");
-  await media.upload([new File(["x"], "x.png")], null);
-  expect(media.error).toMatch(/start a change/i);
-  media.error = null;
-  await media.remove(media.files[0]!, null);
-  expect(media.error).toMatch(/start a change/i);
-  expect(uploadMedia).not.toHaveBeenCalled();
-  expect(deleteMedia).not.toHaveBeenCalled();
-  expect(media.files).toHaveLength(2);
+  const chosen = Array.from({ length: 21 }, (_, i) => new File(["x"], `${i}.png`, { type: "image/png" }));
+  const uploaded = await media.upload(chosen, "main");
+  expect(createChange.mock.calls).toEqual([["p", "Media"]]);
+  expect(uploadMedia.mock.calls.map(c => [c[2].branch, c[2].files.length])).toEqual([["main", 20], ["content/media", 20], ["content/media", 1]]);
+  expect(uploaded.map(f => f.name)).toEqual(chosen.map(f => f.name));
+  expect(media.error).toBeNull();
+});
+
+it("on the Live site a delete starts a draft and lands on it", async () => {
+  const deleteMedia = vi.fn().mockRejectedValueOnce(new ApiError("CHANGE_REQUIRED", "Start a change first", 409)).mockResolvedValue({ path: "a.png" });
+  const createChange = vi.fn(async (_p: string, title: string) => ({ branch: "content/media", title }));
+  h.daemon = createFakeDaemon({ listMedia, deleteMedia, createChange });
+  useChangesStore().projectId = "p";
+  const media = useMediaLibraryStore();
+  await media.open("p");
+  await media.remove(media.files[0]!, "main");
+  expect(createChange.mock.calls).toEqual([["p", "Media"]]);
+  expect(deleteMedia.mock.calls.map(c => c[2])).toEqual([{ branch: "main", path: "a.png" }, { branch: "content/media", path: "a.png" }]);
+  expect(media.error).toBeNull();
+});
+
+it("says why when the draft for an upload can't start", async () => {
+  const uploadMedia = vi.fn(async () => { throw new ApiError("CHANGE_REQUIRED", "Start a change first", 409); });
+  h.daemon = createFakeDaemon({ listMedia, uploadMedia, createChange: async () => { throw new Error("Couldn't reach GitHub"); } });
+  useChangesStore().projectId = "p";
+  const media = useMediaLibraryStore();
+  await media.open("p");
+  const done = vi.fn();
+  await media.upload([new File(["x"], "x.png")], "main", done);
+  expect(done).toHaveBeenCalledWith("Couldn't reach GitHub");
+  expect(media.loadError).toBeNull();
+  expect(uploadMedia).toHaveBeenCalledTimes(1);
 });
 
 it("deletes a file and drops it from the list; a refusal is shown and the file stays", async () => {
@@ -184,13 +217,4 @@ it("does not report an upload that has no files to send", async () => {
   const done = vi.fn();
   await media.upload([], "content/a", done);
   expect(done).not.toHaveBeenCalled();
-});
-
-it("a refusal for want of a change is reported to the caller", async () => {
-  const media = useMediaLibraryStore();
-  await media.open("p");
-  const done = vi.fn();
-  await media.upload([new File(["x"], "x.png")], null, done);
-  expect(done).toHaveBeenCalledWith(expect.stringMatching(/start a change/i));
-  expect(media.loadError).toBeNull();
 });

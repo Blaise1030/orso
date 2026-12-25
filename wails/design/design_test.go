@@ -276,10 +276,27 @@ func TestBodyWithRuleIsKept(t *testing.T) {
 
 func TestSaveWithoutChangeRequiresChange(t *testing.T) {
 	e := newEnv(t, false)
+	// A GitHub project (it has a repo): its live site can't be edited directly.
+	e.svc.Projects = platform.ProjectMap{"site": {Dir: e.dir, Repo: "acme/site"}}
 	_, v, _ := e.get()
 	s, v := e.put(map[string]any{"branch": e.branch(), "hash": v["hash"], "tokens": map[string]any{}, "body": "x"})
 	eq(t, s, 409, v)
 	eq(t, errField(v, "code"), "CHANGE_REQUIRED")
+}
+
+// A local-only project (no repo) saves on main itself, as content does.
+func TestLocalProjectsSaveOnMain(t *testing.T) {
+	e := newEnv(t, false)
+	_, v, _ := e.get()
+	s, saved := e.put(map[string]any{"branch": "main", "hash": v["hash"], "tokens": map[string]any{}, "body": "# Hi\n"})
+	eq(t, s, 200, saved)
+	eq(t, e.git("show", "main:DESIGN.md"), "# Hi")
+	eq(t, e.branch(), "main")
+	eq(t, e.git("branch", "--list", "content/*"), "")
+	s, v = e.put(map[string]any{"branch": "content/gone", "hash": saved["hash"], "tokens": map[string]any{}, "body": "x"})
+	eq(t, s, 409, v)
+	eq(t, errField(v, "reason"), "branch_changed")
+	eq(t, e.read(), "# Hi\n")
 }
 
 func TestInvalidFrontmatterIsReported(t *testing.T) {

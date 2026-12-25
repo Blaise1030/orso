@@ -73,29 +73,6 @@ func lockContent(root string) func() {
 	return l.(*sync.Mutex).Unlock
 }
 
-// requireContentChange: content edits on a GitHub project (repo set) need an active change; a
-// local-only one also saves on the branch it is on, as settings, design and chat do. Either way it
-// must be the branch the editor opened. Returns that branch.
-func requireContentChange(root, repo, opened string) (string, error) {
-	active, err := changes.Active(root)
-	if err != nil {
-		return "", err
-	}
-	current := ""
-	switch {
-	case active != nil:
-		current = active.Branch
-	case repo != "":
-		return "", platform.ChangeRequired("Start a change first — the live site can't be edited directly")
-	default:
-		current = platform.CurrentBranch(root)
-	}
-	if current != opened {
-		return "", platform.Conflict(fmt.Sprintf("The project is now on %s; the entry was opened on %s", current, opened)).WithReason("branch_changed")
-	}
-	return current, nil
-}
-
 func editableIn(collections []*Collection, name string) (*Collection, error) {
 	unsupported := func(m string) error { return platform.BadReq(m).WithReason("unsupported_collection") }
 	for _, c := range collections {
@@ -637,7 +614,7 @@ func (h handlers) saveEntry(req *saveRequest) (*SavedEntry, error) {
 	unlock := lockContent(root)
 	defer unlock()
 	cleanupOrphans(root)
-	branch, err := requireContentChange(root, p.Repo, req.branch)
+	branch, err := changes.RequireOpened(root, p.Repo, req.branch)
 	if err != nil {
 		return nil, err
 	}
@@ -756,7 +733,7 @@ func (h handlers) saveEntry(req *saveRequest) (*SavedEntry, error) {
 	}
 
 	// Re-verify immediately before mutating: the save ran outside git's view.
-	if _, err := requireContentChange(root, p.Repo, req.branch); err != nil {
+	if _, err := changes.RequireOpened(root, p.Repo, req.branch); err != nil {
 		return nil, err
 	}
 	if t, err := resolveEntry(root, rel); err != nil {
@@ -841,7 +818,7 @@ func (h handlers) createTranslation(req *translationRequest) (*Entry, error) {
 	root := p.Dir
 	unlock := lockContent(root)
 	defer unlock()
-	branch, err := requireContentChange(root, p.Repo, req.branch)
+	branch, err := changes.RequireOpened(root, p.Repo, req.branch)
 	if err != nil {
 		return nil, err
 	}
