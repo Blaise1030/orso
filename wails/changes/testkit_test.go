@@ -102,7 +102,6 @@ func (p fakePR) state() string {
 type fakeGitHub struct {
 	mu       sync.Mutex
 	signedIn bool
-	cliOnly  bool // signed in through the GitHub CLI only: no OAuth token
 	mode     string
 	pulls    []fakePR
 	hits     atomic.Int64
@@ -150,16 +149,16 @@ func (g *fakeGitHub) find(branch string) (*fakePR, error) {
 	return nil, err
 }
 
-func (g *fakeGitHub) HasToken() bool {
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	return g.signedIn && !g.cliOnly
-}
-
 func (g *fakeGitHub) SignedIn() bool {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	return g.signedIn
+}
+
+func (g *fakeGitHub) SignInUnclear() bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return !g.signedIn && g.mode == "fail"
 }
 
 func (g *fakeGitHub) GitEnv() ([]string, error) {
@@ -203,14 +202,16 @@ func (g *fakeGitHub) OpenTaskPulls(repo string, labels []string, live string) ([
 	return out, nil
 }
 
-func (g *fakeGitHub) PRStates(repo string, branches []string, per time.Duration) []*PRRef {
-	out := make([]*PRRef, len(branches))
+func (g *fakeGitHub) PRStates(repo string, branches []string, per time.Duration) ([]*PRRef, bool) {
+	out, answered := make([]*PRRef, len(branches)), true
 	for i, b := range branches {
 		if ref, err, ok := within(per, func() (*PRRef, error) { return g.PRRef(repo, b) }); ok && err == nil {
 			out[i] = ref
+		} else {
+			answered = false
 		}
 	}
-	return out
+	return out, answered
 }
 
 func (g *fakeGitHub) PRRef(_, branch string) (*PRRef, error) {

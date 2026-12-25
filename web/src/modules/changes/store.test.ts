@@ -27,7 +27,7 @@ vi.mock("@/lib/toast", () => ({
   },
 }));
 
-import { DEPLOY_POLL_MS, DEPLOY_TIMEOUT_MS, SQUASH_NOTE_KEY, SQUASH_UNAVAILABLE, STATUS_POLL_MS, useChangesStore } from "./store";
+import { DEPLOY_POLL_MS, DEPLOY_TIMEOUT_MS, LIST_POLL_MS, LIST_RETRY_MS, SQUASH_NOTE_KEY, SQUASH_UNAVAILABLE, STATUS_POLL_MS, useChangesStore } from "./store";
 import { useFilesStore } from "@/modules/files";
 import { usePreviewStore } from "@/modules/preview";
 import { useContentStore } from "@/modules/content";
@@ -99,6 +99,55 @@ describe("changes store", () => {
     await expect(store.ensureDraft("A")).rejects.toThrow("offline");
     await store.ensureDraft("A");
     expect(createChange).toHaveBeenCalledTimes(2);
+  });
+
+  describe("a list GitHub is slow to answer", () => {
+    const LOCAL = { branch: "content/a", title: "A" };
+    const REMOTE = { branch: "feat/b", title: "B", remote: true, prState: "open" as const };
+    beforeEach(() => void vi.useFakeTimers());
+    afterEach(() => void vi.useRealTimers());
+
+    it("shows local tasks at once, then the rest when GitHub answers", async () => {
+      const listChanges = vi.fn()
+        .mockResolvedValueOnce({ changes: [LOCAL], defaultBranch: "main", prsPending: true })
+        .mockResolvedValue({ changes: [{ ...LOCAL, prState: "draft" }, REMOTE], defaultBranch: "main" });
+      const store = setup({ listChanges });
+      const done = store.list("site");
+      await vi.advanceTimersByTimeAsync(0);
+      expect(store.items.map((c) => c.branch)).toEqual(["content/a"]);
+      expect(store.pullsState).toBe("checking");
+      await vi.advanceTimersByTimeAsync(LIST_POLL_MS);
+      await done;
+      expect(store.items).toEqual([{ ...LOCAL, prState: "draft" }, REMOTE]);
+      expect(store.pullsState).toBe("answered");
+      expect(store.listing).toBe(false);
+    });
+
+    it("keeps what the last list said, main's protection included, and gives up in the end", async () => {
+      const listChanges = vi.fn()
+        .mockResolvedValueOnce({ changes: [{ ...LOCAL, prState: "draft" }, REMOTE], defaultBranch: "main", mainProtected: true })
+        .mockResolvedValue({ changes: [LOCAL], defaultBranch: "main", mainProtected: false, prsPending: true });
+      const store = setup({ listChanges });
+      await store.list("site");
+      const done = store.list("site");
+      await vi.advanceTimersByTimeAsync(LIST_RETRY_MS + LIST_POLL_MS);
+      await done;
+      expect(store.items).toEqual([{ ...LOCAL, prState: "draft" }, REMOTE]);
+      expect(store.mainProtected).toBe(true);
+      expect(store.pullsState).toBe("failed");
+      expect(store.listing).toBe(false);
+    });
+
+    it("stops asking once another project is open", async () => {
+      const listChanges = vi.fn(async () => ({ changes: [LOCAL], defaultBranch: "main", prsPending: true }));
+      const store = setup({ listChanges });
+      const done = store.list("site");
+      await vi.advanceTimersByTimeAsync(0);
+      store.projectId = "other";
+      await vi.advanceTimersByTimeAsync(LIST_POLL_MS);
+      await done;
+      expect(listChanges).toHaveBeenCalledTimes(1);
+    });
   });
 
   it("sets active change after create", async () => {

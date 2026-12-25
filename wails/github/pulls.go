@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/Blaise1030/orso/wails/platform"
@@ -1287,12 +1288,13 @@ func (a *Auth) PRRef(repo, headBranch string) (*PrRef, error) {
 }
 
 // PRStates is PRRef of each branch, looked up concurrently. Best effort: an error or a lookup
-// slower than perBranch yields nil for that branch.
+// slower than perBranch yields nil for that branch, and answered is false.
 //
 // shortcut: a timed-out lookup keeps running in the background (bounded by the HTTP client's
 // 30 s timeout) where Rust drops it; thread a context through getJSON if that ever matters.
-func (a *Auth) PRStates(repo string, branches []string, perBranch time.Duration) []*PrRef {
-	out := make([]*PrRef, len(branches))
+func (a *Auth) PRStates(repo string, branches []string, perBranch time.Duration) (out []*PrRef, answered bool) {
+	out = make([]*PrRef, len(branches))
+	var missed atomic.Bool
 	var wg sync.WaitGroup
 	for i, b := range branches {
 		wg.Go(func() {
@@ -1301,17 +1303,19 @@ func (a *Auth) PRStates(repo string, branches []string, perBranch time.Duration)
 				r, err := a.PRRef(repo, b)
 				if err != nil {
 					r = nil
+					missed.Store(true)
 				}
 				done <- r
 			}()
 			select {
 			case out[i] = <-done:
 			case <-time.After(perBranch):
+				missed.Store(true)
 			}
 		})
 	}
 	wg.Wait()
-	return out
+	return out, !missed.Load()
 }
 
 // reviewItem is one inbox row for pull.

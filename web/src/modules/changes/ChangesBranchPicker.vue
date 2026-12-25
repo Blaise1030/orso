@@ -12,7 +12,8 @@ import { cn } from "@/lib/utils";
 import NewChangeDialog from "./NewChangeDialog.vue";
 import ConfirmSwitchDialog from "./ConfirmSwitchDialog.vue";
 import DeleteChangeDialog from "./DeleteChangeDialog.vue";
-import type { Change, PrState } from "@/core/types";
+import type { Change } from "@/core/types";
+import type { TaskState } from "./prStatus";
 import { isContentTask, useChangesStore } from "./store";
 import { GIT_WAITING } from "@/core/api";
 import { useAssistantStore } from "@/modules/assistant";
@@ -40,13 +41,15 @@ const showNewChange = ref(false);
 /** The change awaiting delete confirmation. */
 const toDelete = ref<Change | null>(null);
 
-watch(open, async (isOpen) => {
-  if (!isOpen) return;
+async function refresh() {
   try {
     await store.list(props.projectId);
   } catch (e) {
     toast.error(errorMessage(e));
   }
+}
+watch(open, (isOpen) => {
+  if (isOpen) void refresh();
 });
 
 const triggerLabel = computed(() => store.active?.title ?? store.defaultBranch);
@@ -100,7 +103,7 @@ const modalUi = {
 /** A row in the menu: Live site, an open change, or the list's loading/empty note. */
 interface ChangeRow extends CommandPaletteItem {
   checked?: boolean;
-  prState?: PrState;
+  prState?: TaskState;
   /** Set on change rows (not Live site). */
   branch?: string;
   /** A `content/*` task that can be deleted; never a task picked up from another branch. */
@@ -127,6 +130,7 @@ const groups = computed<CommandPaletteGroup<ChangeRow>[]>(() => {
   if (store.items.length === 0) {
     tasks.push({ label: store.listing ? "Loading…" : "No open tasks", slot: "note", disabled: true });
   }
+  const noAnswer: TaskState | undefined = { checking: "checking" as const, failed: "unknown" as const, answered: undefined }[store.pullsState];
   for (const c of store.items) {
     tasks.push({
       label: c.title,
@@ -135,7 +139,7 @@ const groups = computed<CommandPaletteGroup<ChangeRow>[]>(() => {
       slot: "change",
       checked: c.branch === store.active?.branch,
       // The active task's status is polled for the header; use it so the two never disagree.
-      prState: (c.branch === store.active?.branch && store.status ? store.status.state : c.prState) ?? undefined,
+      prState: (c.branch === store.active?.branch && store.status ? store.status.state : c.prState) ?? noAnswer,
       branch: c.branch,
       remote: c.remote === true,
       deletable: !c.remote && isContentTask(c.branch),
@@ -144,6 +148,16 @@ const groups = computed<CommandPaletteGroup<ChangeRow>[]>(() => {
       "data-branch": c.branch,
       ...(c.remote ? { "data-remote": "true" } : {}),
       onSelect: () => void onSelect(c.branch),
+    });
+  }
+  if (store.pullsState === "checking" && store.items.length) {
+    tasks.push({ label: "Checking GitHub for shared tasks…", slot: "note", disabled: true });
+  } else if (store.pullsState === "failed") {
+    tasks.push({
+      label: "Couldn't get shared tasks from GitHub. Try again",
+      icon: "i-hugeicons-refresh",
+      "data-testid": "changes-retry",
+      onSelect: () => void refresh(),
     });
   }
   const groupsList: CommandPaletteGroup<ChangeRow>[] = [

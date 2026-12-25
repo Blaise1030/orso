@@ -22,9 +22,10 @@ const ui = {
 const searchInput = { "data-testid": "changes-search" } as Omit<InputProps, "modelValue" | "defaultValue">;
 
 /** Every task row says where it stands; one with no PR yet is not shared. */
-function badge(item: object) {
-  return TASK_STATE_BADGE[(item as { prState?: TaskState }).prState ?? "unshared"];
+function state(item: object): TaskState {
+  return (item as { prState?: TaskState }).prState ?? "unshared";
 }
+const badge = (item: object) => TASK_STATE_BADGE[state(item)];
 </script>
 
 <template>
@@ -54,7 +55,7 @@ function badge(item: object) {
           variant="subtle"
           size="sm"
           class="shrink-0 whitespace-nowrap"
-          :data-state="item.prState ?? 'unshared'"
+          :data-state="state(item)"
           data-testid="change-pr-state"
           :label="badge(item).label"
         />

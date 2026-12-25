@@ -162,19 +162,24 @@ func TestListWithoutGithubAnswersListsLocalTasksOnlyAndNoError(t *testing.T) {
 	p := taskProject(t)
 	uri := "/api/changes?project=site"
 	p.gh.set("fail")
-	if s, v := p.call("GET", uri, nil); s != 200 || !slices.Equal(rowBranches(v), []string{"content/launch"}) {
+	if s, v := p.call("GET", uri, nil); s != 200 || !slices.Equal(rowBranches(v), []string{"content/launch"}) || v["prsPending"] != true {
 		t.Fatal(s, v)
 	}
 	p.gh.set("hang")
 	started := time.Now()
-	if s, v := p.call("GET", uri, nil); time.Since(started) > 6*time.Second || s != 200 || !slices.Equal(rowBranches(v), []string{"content/launch"}) {
+	if s, v := p.call("GET", uri, nil); time.Since(started) > 4*time.Second || s != 200 || !slices.Equal(rowBranches(v), []string{"content/launch"}) || v["prsPending"] != true {
 		t.Fatal(s, v, time.Since(started))
 	}
 	// Signed out: GitHub is not asked at all.
 	p.gh.set("", taskPR(1, "Fix the typo", "content/fix-typo", "f"))
 	p.gh.signOut()
 	before := p.gh.hits.Load()
-	if s, v := p.call("GET", uri, nil); s != 200 || !slices.Equal(rowBranches(v), []string{"content/launch"}) || p.gh.hits.Load() != before {
+	if s, v := p.call("GET", uri, nil); s != 200 || !slices.Equal(rowBranches(v), []string{"content/launch"}) || p.gh.hits.Load() != before || v["prsPending"] != nil {
+		t.Fatal(s, v)
+	}
+	// The GitHub CLI couldn't say whether anyone is signed in: not known yet, rather than signed out.
+	p.gh.set("fail")
+	if s, v := p.call("GET", uri, nil); s != 200 || v["prsPending"] != true {
 		t.Fatal(s, v)
 	}
 }
@@ -276,6 +281,8 @@ func TestSwitchRemoteRefusesAnythingButAnOpenTaskPRHead(t *testing.T) {
 	}
 	untouched("GitHub error")
 	p.gh.set("hang")
+	defer func(d time.Duration) { pickUpTimeout = d }(pickUpTimeout)
+	pickUpTimeout = 500 * time.Millisecond
 	started := time.Now()
 	if s, v := p.call("POST", fixSwitch, remoteBody); s != 400 || time.Since(started) > 6*time.Second {
 		t.Fatal(s, v)

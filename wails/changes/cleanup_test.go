@@ -406,10 +406,9 @@ func TestHTTPStatusAndListIgnoreAPRForOtherCommits(t *testing.T) {
 	}
 }
 
-// Rust signs in through a fake `gh`; here that is a GitHub seam signed in without a token.
-func TestHTTPCleanupAsksGithubThroughTheCLIAfterASquashMerge(t *testing.T) {
+// Through a real `gh` sign-in: wails/server TestRealGithubHTTPCleanupAsksGithubThroughTheCLIAfterASquashMerge.
+func TestHTTPCleanupAsksGithubAfterASquashMerge(t *testing.T) {
 	p := newGHProject(t)
-	p.gh.cliOnly = true
 	p.gh.set("", fakePR{Number: 7, Branch: "content/launch", Merged: true, State: "closed", SHA: rev(t, p.dir, "content/launch")})
 	reviewer := filepath.Join(p.tmp, "reviewer")
 	gitCLI(t, p.tmp, "clone", "-q", p.remote, reviewer)

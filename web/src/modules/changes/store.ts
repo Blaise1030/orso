@@ -29,6 +29,10 @@ interface PendingSwitch {
 /** How often the active change's PR status is re-read while it has a PR. */
 export const STATUS_POLL_MS = 20_000;
 
+/** How often, and for how long, a list missing GitHub's slow answers is asked for again. */
+export const LIST_POLL_MS = 1_000;
+export const LIST_RETRY_MS = 30_000;
+
 /** How often a publish's deploy is re-read while it's still running. */
 export const DEPLOY_POLL_MS = 5_000;
 
@@ -99,6 +103,8 @@ export const useChangesStore = defineStore("changes", () => {
   /** Branch of the change being deleted; null when none is. */
   const deleting = ref<string | null>(null);
   const listing = ref(false);
+  /** Whether GitHub has told us about every task's PR: `checking` while a slow answer is awaited, `failed` once given up on. */
+  const pullsState = ref<"answered" | "checking" | "failed">("answered");
   const loading = ref(false);
   const error = ref<string | null>(null);
   /** A switch paused for confirmation because a chat turn is running. */
@@ -284,6 +290,7 @@ export const useChangesStore = defineStore("changes", () => {
       syncNeeded.value = null;
       protectionHint.value = null;
       items.value = [];
+      pullsState.value = "answered";
       defaultBranch.value = "main";
       mainProtected.value = false;
       error.value = null;
@@ -330,32 +337,64 @@ export const useChangesStore = defineStore("changes", () => {
   function readListed(id: string, listed: ChangeList) {
     if (projectId.value !== id) return;
     if (listed.defaultBranch) defaultBranch.value = listed.defaultBranch;
-    mainProtected.value = listed.mainProtected === true;
+    // Not told yet: keep what an earlier list said.
+    if (!listed.prsPending || listed.mainProtected) mainProtected.value = listed.mainProtected === true;
+  }
+
+  /**
+   * Reads the project's drafts, handing over each answer: at once with what is known, then again
+   * until GitHub has told the rest. False when it hasn't after LIST_RETRY_MS, or `current` ended it.
+   */
+  async function readList(id: string, onList: (listed: ChangeList) => void, current: () => boolean): Promise<boolean> {
+    const deadline = Date.now() + LIST_RETRY_MS;
+    for (;;) {
+      const listed = await daemon.api.listChanges(id);
+      if (!current()) return false;
+      onList(listed);
+      if (!listed.prsPending) return true;
+      if (Date.now() >= deadline) return false;
+      await new Promise((resolve) => setTimeout(resolve, LIST_POLL_MS));
+      if (!current()) return false;
+    }
+  }
+
+  /** Rows GitHub hasn't answered for keep what the last list said about them. */
+  function keepKnown(listed: Change[], known: Change[]): Change[] {
+    const local = listed.map((c) => (c.prState ? c : { ...c, prState: known.find((k) => k.branch === c.branch)?.prState }));
+    return [...local, ...known.filter((k) => k.remote && !listed.some((c) => c.branch === k.branch))];
   }
 
   /** Read the project's default branch (with the task list) without touching the list's busy or error state. */
   async function refreshDefaultBranch(id: string) {
     try {
-      readListed(id, await daemon.api.listChanges(id));
+      await readList(id, (listed) => readListed(id, listed), () => projectId.value === id);
     } catch {
       // Best effort: the live branch stays as it was (`main` by default) until the next list.
     }
   }
 
+  let listTurn = 0;
   async function list(id: string) {
+    const turn = ++listTurn;
+    const current = () => turn === listTurn && projectId.value === id;
     projectId.value = id;
     listing.value = true;
     error.value = null;
     try {
-      const listed = await daemon.api.listChanges(id);
-      items.value = listed.changes;
-      readListed(id, listed);
+      const answered = await readList(id, (listed) => {
+        items.value = listed.prsPending ? keepKnown(listed.changes, items.value) : listed.changes;
+        pullsState.value = listed.prsPending ? "checking" : "answered";
+        readListed(id, listed);
+      }, current);
+      if (!answered && current()) pullsState.value = "failed";
     } catch (e) {
+      if (!current()) return;
       items.value = [];
+      pullsState.value = "answered";
       error.value = errorMessage(e);
       throw e;
     } finally {
-      listing.value = false;
+      if (turn === listTurn) listing.value = false;
     }
   }
 
@@ -1016,6 +1055,7 @@ export const useChangesStore = defineStore("changes", () => {
     cleaningUp,
     deleting,
     listing,
+    pullsState,
     loading,
     error,
     pendingSwitch,

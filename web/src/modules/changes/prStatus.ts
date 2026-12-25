@@ -40,12 +40,14 @@ export function mergeState(s: Pick<PrStatus, "state" | "mergeable" | "mergeableS
   return { label: "Ready", description: "Ready to publish", class: "text-success" };
 }
 
-/** A task's place in the review flow: its PR state, or not shared yet (no PR). */
-export type TaskState = PrState | "unshared";
+/** A task's place in the review flow: its PR state, not shared yet (no PR), or what GitHub hasn't told us. */
+export type TaskState = PrState | "unshared" | "checking" | "unknown";
 
 /** Badge words and colour for a task row; the words match the header's status button. */
 export const TASK_STATE_BADGE: Record<TaskState, { label: string; color: "neutral" | "info" | "success" | "warning" | "primary" }> = {
   unshared: { label: "Not shared", color: "neutral" },
+  checking: { label: "Checking…", color: "neutral" },
+  unknown: { label: "Unknown", color: "neutral" },
   draft: { label: PR_STATE_LABEL.draft, color: "neutral" },
   open: { label: PR_STATE_LABEL.open, color: "info" },
   approved: { label: PR_STATE_LABEL.approved, color: "success" },
