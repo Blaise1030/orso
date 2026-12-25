@@ -137,7 +137,6 @@ func updateDrafts(dir, main string, ready map[string]bool, leaveCheckout bool, d
 	var others []refMove
 	var open *refMove
 	for _, b := range draftsWithout(dir, main) {
-		// Merging may wait on a commit-signing prompt, so the limit counts here too.
 		if !ready[b] || elsewhere[b] || time.Now().After(deadline) {
 			continue
 		}
@@ -148,12 +147,16 @@ func updateDrafts(dir, main string, ready map[string]bool, leaveCheckout bool, d
 		if err != nil {
 			return nil, err
 		}
-		target, _, planErr := planMerge(dir, tip, main, live, b == current)
+		// It only writes objects, so one still waiting on a commit-signing prompt can be left behind.
+		target, planErr, _ := within(time.Until(deadline), func() (string, error) {
+			t, _, err := planMerge(dir, tip, main, live, b == current)
+			return t, err
+		})
 		if planErr != nil {
 			log.Printf("orso: cannot update %s: %v", b, planErr)
 		}
 		if target == "" {
-			continue // it conflicts, or has nothing of its own
+			continue // it conflicts, has nothing of its own, or took too long
 		}
 		if m := (refMove{b, tip, target}); b == current {
 			open = &m
