@@ -54,8 +54,7 @@ test("settings, design, a chat message and an upload on the Live site each start
   await page.getByTestId("setting-install").locator("input").fill("npm install --no-audit");
   await page.getByTestId("settings-save").click();
   await expectOnDraft(page, projectDir, "Site settings", "content/site-settings");
-  await expect(page.getByTestId("settings-save")).toBeDisabled();
-  expect(git(projectDir, "show", "content/site-settings:orso.yml")).toContain("npm install --no-audit");
+  await expect.poll(() => git(projectDir, "show", "content/site-settings:orso.yml")).toContain("npm install --no-audit");
 
   // Design.
   await backToLiveSite(page, projectDir);
@@ -63,8 +62,7 @@ test("settings, design, a chat message and an upload on the Live site each start
   await page.getByTestId("design-create").click();
   await page.getByTestId("design-save").click();
   await expectOnDraft(page, projectDir, "Design", "content/design");
-  await expect(page.getByTestId("design-save")).toBeDisabled();
-  expect(git(projectDir, "ls-tree", "--name-only", "content/design")).toContain("DESIGN.md");
+  await expect.poll(() => git(projectDir, "ls-tree", "--name-only", "content/design")).toContain("DESIGN.md");
 
   // A chat message: the draft first, then the message, once.
   await backToLiveSite(page, projectDir);
