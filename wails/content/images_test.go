@@ -398,6 +398,50 @@ func TestCreateWithImagePlacesItUnderTheNewSlug(t *testing.T) {
 	}
 }
 
+func TestListFileItemUploadsAreSavedOnCreateAndUpdate(t *testing.T) {
+	e := settingsEnv(t, `{"content":[{"name":"lists","path":"src/content/lists","kind":"json","list":true,
+		"fields":[{"name":"title","type":"string","required":true},{"name":"photo","type":"image","required":false},{"name":"cv","type":"file","required":false}]}]}`, "---\ntitle: Hello\n---\nBody\n")
+	list := "src/content/lists/team.json"
+	create := func(images string, parts ...part) (int, any) {
+		return e.saveImages("POST", obj("project", "site", "collection", "lists", "slug", "team", "branch", e.branch(), "fields", NewObj(),
+			"items", js(`[{"title":"Ann"},{"title":"Ben","photo":"orso-image:ben"}]`), "images", js(images)), parts...)
+	}
+	head := e.head()
+	code, v := create(imgs(img("ben", "Ben", "ben.png")), part{"ben", "ben.png", svgBytes})
+	if code != 400 || reason(v) != "unsupported_image" || e.exists(list) || e.exists("src/assets") || e.head() != head || !e.stagingEmpty() {
+		t.Fatal(code, toJSON(v, ""))
+	}
+
+	code, v = create(imgs(img("ben", "Ben", "ben.png")), part{"ben", "ben.png", pngBytes})
+	expect(t, code, v, 200)
+	link := "../../assets/lists/team/ben.png"
+	eqJSON(t, must(parseJSON([]byte(e.file(list)))), `[{"title":"Ann"},{"title":"Ben","photo":"`+link+`"}]`)
+	if e.file("src/assets/lists/team/ben.png") != string(pngBytes) || !reflect.DeepEqual(e.committedNames(), []string{"src/assets/lists/team/ben.png", list}) {
+		t.Fatal(e.committedNames())
+	}
+
+	code, v = e.saveImages("PUT", obj("project", "site", "collection", "lists", "id", "team", "branch", e.branch(), "hash", dig(v, "hash"), "fields", NewObj(),
+		"items", js(`[{"title":"Ann","photo":"orso-image:ann","cv":"orso-file:cv"},{"title":"Ben","photo":"`+link+`"}]`), "images", js(imgs(img("ann", "Ann", "ann.gif"), img("cv", "", "cv.pdf")))),
+		part{"ann", "ann.gif", gifBytes}, part{"cv", "cv.pdf", pdfBytes})
+	expect(t, code, v, 200)
+	eqJSON(t, must(parseJSON([]byte(e.file(list)))), `[{"title":"Ann","photo":"../../assets/lists/team/ann.gif","cv":"../../assets/lists/team/cv.pdf"},{"title":"Ben","photo":"`+link+`"}]`)
+	if e.file("src/assets/lists/team/ann.gif") != string(gifBytes) || e.file("src/assets/lists/team/cv.pdf") != string(pdfBytes) {
+		t.Fatal("asset")
+	}
+}
+
+func TestAnUploadNamedOnlyInItemsIsRefusedOutsideListFiles(t *testing.T) {
+	e := imageEnv(t)
+	before := e.imageSnap()
+	entry := e.update(e.read("blog", "welcome"), NewObj(), nil, imgs(img("a", "A", "a.png")))
+	entry.Set("items", js(`[{"photo":"orso-image:a"}]`))
+	code, v := e.saveImages("PUT", entry, part{"a", "a.png", pngBytes})
+	if code != 400 || reason(v) != "invalid_image" {
+		t.Fatal(code, toJSON(v, ""))
+	}
+	e.untouched(before)
+}
+
 func TestMislabeledSvgOrArbitraryBytesRollBackEverything(t *testing.T) {
 	e := imageEnv(t)
 	before := e.imageSnap()
@@ -473,6 +517,23 @@ func TestIOFailureAfterPlacingAssetsRollsThemBack(t *testing.T) {
 	e.untouched(before)
 	if e.exists("src/assets") {
 		t.Fatal("created directories left")
+	}
+}
+
+func TestCreateThatFailsAfterPlacingImagesLeavesNothingBehind(t *testing.T) {
+	e := imageEnv(t)
+	head := e.head()
+	dir := filepath.Join(e.dir, "src/content/blog/en")
+	must(0, os.Chmod(dir, 0o555))
+	code, v := e.saveImages("POST", obj("project", "site", "collection", "blog", "slug", "launch", "branch", e.branch(),
+		"fields", js(`{"title":"Launch","description":"New","pubDate":"2026-10-12"}`), "body", "![A](orso-image:a)\n", "images", js(imgs(img("a", "A", "a.png")))),
+		part{"a", "a.png", pngBytes})
+	must(0, os.Chmod(dir, 0o755))
+	if code != 500 {
+		t.Fatal(code, toJSON(v, ""))
+	}
+	if e.exists("src/assets") || e.exists("src/content/blog/en/launch.md") || e.head() != head || e.status() != "" || !e.stagingEmpty() {
+		t.Fatal("failed create left files: " + e.status())
 	}
 }
 

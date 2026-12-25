@@ -12,6 +12,7 @@ const h = vi.hoisted(() => ({ daemon: null as unknown as FakeDaemon }));
 vi.mock("@/core/daemon", () => ({ useDaemon: () => h.daemon }));
 vi.mock("@/lib/toast", () => ({ toast: { info: vi.fn(), success: vi.fn(), warning: vi.fn(), error: vi.fn(), dismiss: vi.fn(), loading: vi.fn() } }));
 
+import { toast } from "@/lib/toast";
 import { useChatStore } from "@/modules/chat";
 import { useContentStore } from "@/modules/content";
 import { useDesignStore } from "@/modules/design";
@@ -123,6 +124,32 @@ describe("newDraft", () => {
     await store.newDraft();
     expect(calls).toEqual(["new entry Fresh on content/a", 'create "" in site']);
     expect(store.active).toEqual(NEW);
+  });
+
+  it("uploads a new entry's image to the draft it leaves, and starts no draft when that is refused", async () => {
+    URL.revokeObjectURL = vi.fn();
+    const image = { clientId: "c1", alt: "A cat", filename: "cat.png", file: new File(["cat"], "cat.png") };
+    const createContentEntry = vi.fn()
+      .mockRejectedValueOnce(new ApiError("BADREQ", "cat.png: not a valid PNG image", 400, { reason: "unsupported_image" }))
+      .mockImplementationOnce(async (c: { branch: string }) => { calls.push(`new entry on ${c.branch}`); return entry("Untitled"); });
+    const store = setup(A, { createContentEntry });
+    const content = useContentStore();
+    await content.open("site");
+    await content.selectCollection("blog");
+    content.startCreate("blog");
+    content.addImage({ ...image, previewUrl: "blob:cat" });
+    content.draftBody = "![A cat](blob:cat)\n";
+
+    await expect(store.newDraft()).rejects.toThrow("Couldn't save your edits in Content");
+    expect(toast.error).toHaveBeenCalledWith("Couldn't create the page", expect.objectContaining({ description: "cat.png: not a valid PNG image" }));
+    expect(calls).toEqual([]);
+    expect(content.creating).toBe(true);
+    expect(content.draftBody).toBe("![A cat](blob:cat)\n");
+    expect(content.pendingImages).toHaveLength(1);
+
+    await store.newDraft();
+    expect(createContentEntry).toHaveBeenLastCalledWith(expect.objectContaining({ branch: "content/a", body: "![A cat](orso-image:c1)\n" }), [image]);
+    expect(calls).toEqual(["new entry on content/a", 'create "" in site']);
   });
 
   it("drops a new entry nobody typed in instead of saving it as Untitled", async () => {

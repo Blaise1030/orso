@@ -117,6 +117,8 @@ function showInUrl() {
 function removable(collection: string) {
   return !store.collections.find(x => x.name === collection)?.singleton;
 }
+/** A save, or the create of a new entry, is on its way. */
+const saveBusy = computed(() => store.saving || !!store.creation?.busy);
 const canRemove = computed(() => {
   const entry = store.entry;
   if (!entry || store.creating || !store.descriptor || store.readOnlyReason || !removable(entry.collection)) return false;
@@ -812,13 +814,13 @@ function askAI(text: string) {
               placeholder="Commit message (optional)"
               aria-label="Commit message"
               class="w-full"
-              :disabled="store.saving"
+              :disabled="saveBusy"
             />
             <div class="flex w-full items-center gap-2">
               <span class="bg-warning size-2 shrink-0 rounded-full" aria-hidden="true" />
               <span class="text-highlighted min-w-0 flex-1 truncate text-sm">Unsaved changes</span>
-              <UButton type="button" color="neutral" variant="ghost" size="sm" label="Discard" data-testid="content-discard" :disabled="store.saving" @click="store.discard()" />
-              <UButton type="submit" size="sm" :label="store.saving ? 'Saving…' : 'Save'" data-testid="content-save" :disabled="store.creating ? !!store.readOnlyReason : !store.dirty || store.saving || !!store.readOnlyReason" :title="store.readOnlyReason ?? undefined" />
+              <UButton type="button" color="neutral" variant="ghost" size="sm" label="Discard" data-testid="content-discard" :disabled="saveBusy" @click="store.discard()" />
+              <UButton type="submit" size="sm" :label="saveBusy ? 'Saving…' : 'Save'" data-testid="content-save" :disabled="saveBusy || !!store.readOnlyReason || (!store.creating && !store.dirty)" :title="store.readOnlyReason ?? undefined" />
             </div>
           </UCard>
         </div>

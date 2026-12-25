@@ -229,6 +229,16 @@ export function createApi(
 
   const enc = encodeURIComponent;
 
+  /** JSON without images; with images, multipart: a JSON `entry` part plus one part per image named by its client ID. */
+  function saveEntry(method: "POST" | "PUT", body: ContentEntryCreate | ContentEntryUpdate, images: ContentImageUpload[]) {
+    if (!images.length) return json<SavedContentEntry>(method, "/api/content/entry", { body });
+    const form = new FormData();
+    const meta = images.map(({ clientId, alt, filename }) => ({ clientId, alt, filename }));
+    form.append("entry", new Blob([JSON.stringify({ ...body, images: meta })], { type: "application/json" }));
+    for (const image of images) form.append(image.clientId, image.file, image.filename);
+    return json<SavedContentEntry>(method, "/api/content/entry", { form });
+  }
+
   return {
     listContentCatalog: (project: string) =>
       json<{ collections: ContentCollection[]; nav?: ContentNavNode[]; media?: MediaConfig | null }>("GET", "/api/content/collections", { query: { project } }),
@@ -249,18 +259,9 @@ export function createApi(
     /** 404 when `sha` is no longer in the entry's history. */
     contentVersion: (project: string, collection: string, id: string, sha: string) =>
       json<ContentVersion>("GET", `/api/content/history/${enc(sha)}`, {query:{project,collection,id}}),
-    /** JSON without images; with images, multipart: a JSON `entry` part plus one part per image named by its client ID. */
-    updateContentEntry: (body: ContentEntryUpdate, images: ContentImageUpload[] = []) => {
-      if (!images.length) return json<SavedContentEntry>("PUT", "/api/content/entry", { body });
-      const form = new FormData();
-      const meta = images.map(({ clientId, alt, filename }) => ({ clientId, alt, filename }));
-      form.append("entry", new Blob([JSON.stringify({ ...body, images: meta })], { type: "application/json" }));
-      for (const image of images) form.append(image.clientId, image.file, image.filename);
-      return json<SavedContentEntry>("PUT", "/api/content/entry", { form });
-    },
+    updateContentEntry: (body: ContentEntryUpdate, images: ContentImageUpload[] = []) => saveEntry("PUT", body, images),
     /** Create an entry on the active change with complete starting fields. */
-    createContentEntry: (body: ContentEntryCreate) =>
-      json<SavedContentEntry>("POST", "/api/content/entry", { body }),
+    createContentEntry: (body: ContentEntryCreate, images: ContentImageUpload[] = []) => saveEntry("POST", body, images),
     /** A project file's bytes, served read-only (the session cookie authenticates it, like Preview). */
     rawFileUrl: (project: string, path: string) =>
       `${cfg().origin}/api/file?project=${enc(project)}&path=${enc(path)}&raw=true`,

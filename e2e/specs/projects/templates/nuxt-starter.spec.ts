@@ -40,6 +40,8 @@ test("a Nuxt site runs in the preview, and its posts are listed, edited and adde
   const dialog = page.getByRole("dialog", { name: /^New .+ site$/ });
   await expect(dialog.getByRole("heading", { name: "New Nuxt site" })).toBeVisible();
   await dialog.getByPlaceholder("Project name").fill("Nuxt Site");
+  // Only the starter is under test: no repository on GitHub.
+  await dialog.getByRole("checkbox", { name: "Also create a private GitHub repository" }).uncheck();
   await dialog.getByRole("button", { name: "Create project" }).click();
   await expect(page).toHaveURL(/\/p\/nuxt-site\//, { timeout: 300_000 });
   const id = "nuxt-site";

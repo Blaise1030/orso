@@ -27,6 +27,7 @@ const site = { name: "site", kind: "json", singleton: "site", editable: true, re
 const hero = { name: "heroes", kind: "markdown", editable: true, reason: null, loader: {}, fields: { type: "object", required: true, properties: {
   image: { type: "image", required: true },
 } } };
+const notes = { ...blog, name: "notes", fields: { type: "object", required: true, properties: { title: { type: "string", required: true } } } };
 const saved = { collection: "blog", id: "spring-launch", path: "src/content/blog/en/spring-launch.md", kind: "markdown", source: "S", fields: { title: "Spring launch!" }, body: "", branch: "content/x", hash: "h1" };
 
 it("starts entries from defaults, the title, today, and empty required values", () => {
@@ -361,4 +362,18 @@ it("counts untitled names at the root when the template starts with /", async ()
   await choose("docs");
   document.body.querySelector<HTMLElement>('[data-tree-folder="a"] [data-testid="content-tree-new-entry"]')!.click(); await flushPromises();
   expect(useContentStore().creation?.base).toBe("untitled-2");
+});
+
+it("shows that a new entry is being saved, and takes no second Save or Discard until it is", async () => {
+  let finish: (created: unknown) => void = () => {};
+  await setup({ createContentEntry: vi.fn(() => new Promise((resolve) => { finish = resolve; })) }, [notes]);
+  await choose("notes");
+  el("content-new-entry")!.click(); await flushPromises();
+  expect(el("content-save")!.textContent).toContain("Save");
+  el("content-save")!.click(); await flushPromises();
+  expect(el("content-save")!.textContent).toContain("Saving…");
+  expect(el<HTMLButtonElement>("content-save")!.disabled).toBe(true);
+  expect(el<HTMLButtonElement>("content-discard")!.disabled).toBe(true);
+  finish({ ...saved, collection: "notes", fields: { title: "Untitled" } }); await flushPromises();
+  expect(el("content-save")).toBeNull();
 });

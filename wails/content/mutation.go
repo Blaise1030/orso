@@ -683,10 +683,12 @@ func (h handlers) saveEntry(req *saveRequest) (*SavedEntry, error) {
 	if created && exists(target) {
 		return nil, duplicateSlug(c, id)
 	}
+	// Only a list file saves items: elsewhere an upload named in them is unused.
+	if !c.List {
+		req.items = nil
+	}
 	// Validate and stage attached images, turning their tokens into relative paths.
-	fields := req.fields
-	body := req.body
-	prep, err := prepareImages(root, c.Name, id, rel, req.images, fields, body)
+	prep, err := prepareImages(root, c.Name, id, rel, req.images, req.fields, req.items, req.body)
 	if err != nil {
 		return nil, err
 	}

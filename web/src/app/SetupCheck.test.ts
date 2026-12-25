@@ -1088,4 +1088,48 @@ describe("onboarding step 4: your first site", () => {
     expect(active(w, "onboarding-step-first-site")).toBe(true);
     expect(w.vm.$router.currentRoute.value.path).toBe("/");
   });
+
+  // Create-repo spec F2.7: the wizard uses the same dialog, so its site goes to GitHub too.
+  it.each(["Open site", "Retry"])("F2.7: offers the first site a repository too, and when GitHub refuses, waits for %s", async (choice) => {
+    const site: Project = { ...EXISTING, id: "first-site", name: "First Site" };
+    const repo = "ada/first-site";
+    const createGithubRepo = vi
+      .fn()
+      .mockRejectedValueOnce(new ApiError("SANDBOX", "no", 403, { reason: "create_not_allowed" }))
+      .mockResolvedValueOnce({ fullName: repo, private: true, defaultBranch: "main", canPush: true, pushedAt: null });
+    const connectProject = vi.fn(async () => ({ project: { ...site, repo }, uploaded: true }));
+    const w = await mountWithProjects([], {
+      githubStatus: vi.fn(async () => signedIn),
+      createProject: vi.fn(async () => site),
+      createGithubRepo,
+      connectProject,
+    });
+    await testId(w, "onboarding-next").trigger("click");
+    await flushPromises();
+    await radioNamed(w, "Start from a template").trigger("click");
+    await flushPromises();
+    await testId(w, "template-astro-starter").trigger("click");
+    await flushPromises();
+    expect(document.body.querySelector("[role='dialog'] [role='checkbox']")?.getAttribute("aria-checked")).toBe("true");
+    const input = document.body.querySelector<HTMLInputElement>("input[aria-label='Project name']")!;
+    input.value = "First Site";
+    input.dispatchEvent(new Event("input"));
+    await flushPromises();
+    document.body.querySelector<HTMLFormElement>("#new-project-form")!.dispatchEvent(new Event("submit", { cancelable: true }));
+    await flushPromises();
+
+    expect(createGithubRepo).toHaveBeenCalledExactlyOnceWith("first-site", true);
+    expect(document.body.querySelector("[role='dialog'] [role='alert']")?.textContent).toContain("needs your permission");
+    expect(w.emitted("continue")).toBeUndefined();
+    expect(active(w, "onboarding-step-first-site")).toBe(true);
+
+    const next = [...document.body.querySelectorAll<HTMLButtonElement>("[role='dialog'] button")].find(
+      (b) => b.textContent?.trim() === choice,
+    );
+    next!.click();
+    await flushPromises();
+    expect(connectProject).toHaveBeenCalledTimes(choice === "Retry" ? 1 : 0);
+    expect(w.vm.$router.currentRoute.value.path).toMatch(/^\/p\/first-site/);
+    expect(w.emitted("continue")).toHaveLength(1);
+  });
 });

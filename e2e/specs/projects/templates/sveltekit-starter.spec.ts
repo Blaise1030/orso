@@ -38,6 +38,8 @@ test("a SvelteKit site runs in the preview, and its posts are listed, edited and
   const dialog = page.getByRole("dialog", { name: /^New .+ site$/ });
   await expect(dialog.getByRole("heading", { name: "New SvelteKit site" })).toBeVisible();
   await dialog.getByPlaceholder("Project name").fill("Svelte Site");
+  // Only the starter is under test: no repository on GitHub.
+  await dialog.getByRole("checkbox", { name: "Also create a private GitHub repository" }).uncheck();
   await dialog.getByRole("button", { name: "Create project" }).click();
   await expect(page).toHaveURL(/\/p\/svelte-site\//, { timeout: 300_000 });
   const id = "svelte-site";

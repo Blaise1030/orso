@@ -2,7 +2,7 @@ import { defineStore } from "pinia";
 import { computed, onScopeDispose, ref, shallowRef } from "vue";
 import { useDaemon } from "@/core/daemon";
 import { ApiError } from "@/core/api";
-import type { ContentCollection, ContentEntry, ContentEntrySummary, ContentImpact, ContentNavNode, ContentVersion, FieldDescriptor, MediaConfig } from "@/core/types";
+import type { ContentCollection, ContentEntry, ContentEntrySummary, ContentImpact, ContentNavNode, ContentVersion, FieldDescriptor, MediaConfig, SavedContentEntry } from "@/core/types";
 import { errorMessage } from "@orso/utils";
 import { toast } from "@/lib/toast";
 import { diffDraft, cloneValue, sameValue } from "./draft";
@@ -94,6 +94,29 @@ export const useContentStore = defineStore("content", () => {
     return pendingImages.value.filter(i => text.includes(i.previewUrl) || text.includes(IMAGE_TOKEN + i.clientId) || text.includes(`orso-file:${i.clientId}`));
   });
   function addImage(image: PendingImage) { pendingImages.value = [...pendingImages.value, image]; }
+  /** What a save sends for the draft's images: their files, and `tokens` to put in place of their previews. */
+  function imagesToSend() {
+    const images = usedImages.value;
+    return {
+      images,
+      tokens: (text: string) => images.reduce((t, i) => t.split(i.previewUrl).join(IMAGE_TOKEN + i.clientId), text),
+      uploads: images.map(({ clientId, alt, filename, file }) => ({ clientId, alt, filename, file })),
+    };
+  }
+  const draftNow = () => JSON.stringify([draftFields.value, draftBody.value, draftItems.value]);
+  /**
+   * Show the saved entry. Edits made since `submitted` was sent stay in the draft, on top of it;
+   * the uploaded images' previews in them become their saved links.
+   */
+  function landSaved(saved: ContentEntry, submitted: string, images: PendingImage[], placed: SavedContentEntry["images"]) {
+    if (draftNow() === submitted) return loadEntry(saved);
+    const links = (text: string) => images.reduce((t, i) => placed?.[i.clientId] ? t.split(i.previewUrl).join(placed[i.clientId]!.link) : t, text);
+    draftBody.value = links(draftBody.value);
+    draftFields.value = JSON.parse(links(JSON.stringify(draftFields.value))) as Record<string, unknown>;
+    if (draftItems.value) draftItems.value = JSON.parse(links(JSON.stringify(draftItems.value))) as unknown[];
+    releaseImages(images);
+    entry.value = saved; targetBranch = null; draftSource.value = saved.source; changedOnDisk.value = false; clearSaveState();
+  }
   /** Revoke the previews of `done` (default: all) and stop tracking them. */
   function releaseImages(done: PendingImage[] = pendingImages.value) {
     for (const image of done) URL.revokeObjectURL(image.previewUrl);
@@ -391,9 +414,8 @@ export const useContentStore = defineStore("content", () => {
     if (!e) throw new Error("No entry is open");
     if (!change?.changed) return e;
     const saved = { id: projectId.value, entryId: e.id };
-    const submitted = { fields: JSON.stringify(draftFields.value), body: draftBody.value, items: JSON.stringify(draftItems.value) };
-    const images = usedImages.value;
-    const tokens = (text: string) => images.reduce((t, i) => t.split(i.previewUrl).join(IMAGE_TOKEN + i.clientId), text);
+    const submitted = draftNow();
+    const { images, tokens, uploads } = imagesToSend();
     clearSaveState();
     // On the live branch the daemon asks for a change first, before it checks fields; the check runs once the change exists.
     if ((branch ?? boundBranch(e)) !== liveBranch.value) checkDraft();
@@ -408,23 +430,11 @@ export const useContentStore = defineStore("content", () => {
         ...(change.body !== undefined ? { body: tokens(change.body) } : {}), ...(change.unset.length ? { unset: change.unset } : {}),
         ...(message ? { message } : {}),
       };
-      const uploads = images.map(({ clientId, alt, filename, file }) => ({ clientId, alt, filename, file }));
       const { images: placed, ...next } = await (uploads.length ? daemon.api.updateContentEntry(update, uploads) : daemon.api.updateContentEntry(update));
       nameNewDraft(saved.id, update.branch, e);
       if (projectId.value === saved.id && entry.value?.id === saved.entryId) {
         // `scheme: fields` keeps the editing language on the client; the server always returns the default.
-        const kept = keepFieldsEditingLocale(e, next);
-        // Edits typed while the request was in flight stay in the draft, rebased on the saved entry;
-        // the uploaded images' previews in it become their saved links.
-        if (JSON.stringify(draftFields.value) === submitted.fields && draftBody.value === submitted.body && JSON.stringify(draftItems.value) === submitted.items) loadEntry(kept);
-        else {
-          const links = (text: string) => images.reduce((t, i) => placed?.[i.clientId] ? t.split(i.previewUrl).join(placed[i.clientId]!.link) : t, text);
-          draftBody.value = links(draftBody.value);
-          draftFields.value = JSON.parse(links(JSON.stringify(draftFields.value))) as Record<string, unknown>;
-          if (draftItems.value) draftItems.value = JSON.parse(links(JSON.stringify(draftItems.value))) as unknown[];
-          releaseImages(images);
-          entry.value = kept; targetBranch = null; draftSource.value = kept.source; changedOnDisk.value = false; clearSaveState();
-        }
+        landSaved(keepFieldsEditingLocale(e, next), submitted, images, placed);
         commitMessage.value = "";
       }
       toast.dismiss(SAVE.id);
@@ -618,22 +628,26 @@ export const useContentStore = defineStore("content", () => {
       const listing = !!draftItems.value;
       const structured = collection.kind === "json" || collection.kind === "toml" || collection.kind === "datagrid";
       const message = allowCustomMessage.value ? commitMessage.value.trim() : "";
-      const saved = await daemon.api.createContentEntry({
+      const { images, tokens, uploads } = imagesToSend();
+      const submitted = draftNow();
+      const create = {
         project: id, collection: c.collection, slug, branch,
         ...(c.folder ? { folder: c.folder } : {}),
-        fields: listing ? {} : cloneValue(draftFields.value),
-        ...(listing ? { items: cloneValue(draftItems.value) ?? [] } : {}),
-        ...(!structured ? { body: draftBody.value } : {}),
+        fields: listing ? {} : JSON.parse(tokens(JSON.stringify(draftFields.value))) as Record<string, unknown>,
+        ...(listing ? { items: JSON.parse(tokens(JSON.stringify(draftItems.value))) as unknown[] } : {}),
+        ...(!structured ? { body: tokens(draftBody.value) } : {}),
         ...(message ? { message } : {}),
-      });
+      };
+      const { images: placed, ...saved } = await (uploads.length ? daemon.api.createContentEntry(create, uploads) : daemon.api.createContentEntry(create));
       nameNewDraft(id, branch, saved);
+      // Discarded meanwhile, for another entry or project: that one stays open.
+      if (creation.value !== c) return saved;
       resumeAction = "save";
       commitMessage.value = "";
-      if (projectId.value !== id) return saved;
       creation.value = null;
       ++selectionRequest; selectionPending = false;
       selectedCollection.value = saved.collection; lifecycle.value = null;
-      loadEntry(entry.value ? keepFieldsEditingLocale(entry.value, saved) : saved);
+      landSaved(entry.value ? keepFieldsEditingLocale(entry.value, saved) : saved, submitted, images, placed);
       try { entries.value = await daemon.api.listContentEntries(id, saved.collection); } catch { /* the next refresh lists it */ }
       return saved;
     } catch (err) {
