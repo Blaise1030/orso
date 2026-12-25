@@ -155,7 +155,7 @@ describe("ChangesBranchPicker", () => {
     expect(content).not.toContain("Loading…");
   });
 
-  it("disables the New task button with Downloading Git… while git downloads, until git is ready (F3.2)", async () => {
+  it("disables the New draft button with Downloading Git… while git downloads, until git is ready (F3.2)", async () => {
     const { wrapper } = mountPicker({ active: null, split: true });
     gitDownloading();
     await flushPromises();
@@ -165,12 +165,12 @@ describe("ChangesBranchPicker", () => {
 
     emitGitReady(h.daemon);
     await flushPromises();
-    expect(button().text()).toBe("New task");
+    expect(button().text()).toBe("New draft");
     expect(button().attributes("disabled")).toBeUndefined();
     wrapper.unmount();
   });
 
-  it("disables New task in the task list with Downloading Git… while git downloads, until git is ready (F3.2)", async () => {
+  it("disables New draft in the switcher with Downloading Git… while git downloads, until git is ready (F3.2)", async () => {
     const { wrapper } = mountPicker({ active: null });
     gitDownloading();
     await openMenu(wrapper);
@@ -180,14 +180,14 @@ describe("ChangesBranchPicker", () => {
 
     emitGitReady(h.daemon);
     // The open palette re-renders its items a tick after the store changes; wait for it rather than racing it.
-    await vi.waitFor(() => expect(item().textContent).toContain("New task"));
+    await vi.waitFor(() => expect(item().textContent).toContain("New draft"));
     expect(item().hasAttribute("data-disabled")).toBe(false);
     wrapper.unmount();
   });
 
   it("on live site shows a New change split with a changes dropdown", async () => {
     const { wrapper } = mountPicker({ active: null, split: true, embedded: true });
-    expect(wrapper.get('[data-testid="new-change"]').text()).toContain("New task");
+    expect(wrapper.get('[data-testid="new-change"]').text()).toContain("New draft");
     expect(wrapper.get('[data-testid="changes-menu"]').text()).toContain("Drafts");
     expect(wrapper.get('[data-testid="changes-menu"]').classes()).toContain("flex-1");
     expect(wrapper.get('[data-testid="changes-split"]').classes()).toEqual(
@@ -206,7 +206,7 @@ describe("ChangesBranchPicker", () => {
 
   it("in the header on live site, the segmented Changes segment opens its own dropdown", async () => {
     const { wrapper } = mountPicker({ active: null, split: true });
-    expect(wrapper.get('[data-testid="new-change"]').text()).toContain("New task");
+    expect(wrapper.get('[data-testid="new-change"]').text()).toContain("New draft");
     expect(wrapper.get('[data-testid="changes-menu"]').text()).toContain("Drafts");
     expect(wrapper.get('[data-testid="changes-split"]').classes()).toContain("w-60");
     await openMenu(wrapper);
@@ -261,43 +261,37 @@ describe("ChangesBranchPicker", () => {
     expect(search?.closest('[role="listbox"], :has([role="listbox"])')?.querySelector('[data-testid="change-item"], [data-testid="live-site"]')).toBeTruthy();
   });
 
-  it("creates a change through the API instead of asking the agent", async () => {
-    const createChange = vi.fn(async () => ({
-      branch: "content/seo-audit",
-      title: "SEO audit",
-      lastEdited: null,
-    }));
-    h.daemon = createFakeDaemon({
-      listChanges: vi.fn(async () => ({ changes: [], defaultBranch: "main" })),
-      createChange,
-      tree: vi.fn(async () => ({ entries: [] })),
-      getActiveChange: vi.fn(async () => ({
-        branch: "content/seo-audit",
-        title: "SEO audit",
-        lastEdited: null,
-      })),
-      listChats: vi.fn(async () => []),
-      listProviders: vi.fn(async () => ({ providers: [] })),
-    });
-    setActivePinia(createPinia());
-    useChangesStore().active = { branch: "main", title: "main" };
-    const wrapper = mount(ChangesBranchPicker, {
-      props: { projectId: "site" },
-      attachTo: document.body,
-    });
+  it("New draft in the switcher starts one at once, from the Live site or a draft, asking nothing (F3.1)", async () => {
+    for (const active of [null, { branch: "content/a", title: "A" }]) {
+      const createChange = vi.fn(async () => ({ branch: "content/new-draft", title: "New draft" }));
+      const { store, wrapper } = mountPicker({ active, badge: true, api: { createChange, tree: vi.fn(async () => ({ entries: [] })) } });
+      store.projectId = "site";
+      await openMenu(wrapper);
+      document.body.querySelector<HTMLElement>('[data-testid="new-change"]')!.click();
+      await vi.waitFor(() => expect(wrapper.get('[data-testid="active-change"]').text()).toBe("New draft"));
+      expect(createChange.mock.calls).toEqual([["site", ""]]);
+      expect(document.body.querySelector("[role=dialog] input")).toBeNull();
+      wrapper.unmount();
+    }
+  });
+
+  it("a New draft that can't start says why", async () => {
+    const { store, wrapper } = mountPicker({ active: null, split: true, api: { createChange: vi.fn(async () => { throw new Error("GitHub can't be reached"); }) } });
+    store.projectId = "site";
+    await wrapper.get('[data-testid="new-change"]').trigger("click");
+    await flushPromises();
+    expect(h.toastError).toHaveBeenCalledWith("GitHub can't be reached");
+    wrapper.unmount();
+  });
+
+  it("holds the switcher's rows while a draft is starting", async () => {
+    const { store, wrapper } = mountPicker({ active: null, api: { listChanges: vi.fn(async () => ({ changes: [{ branch: "content/a", title: "A" }], defaultBranch: "main" })) } });
     await openMenu(wrapper);
-    document.body.querySelector<HTMLElement>('[data-testid="new-change"]')!.click();
-    await flushPromises();
-
-    const input = document.body.querySelector("[role=dialog] input") as HTMLInputElement;
-    expect(input).toBeTruthy();
-    input.value = "SEO audit";
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-    await flushPromises();
-    (document.body.querySelector("[role=dialog] button[type=submit]") as HTMLButtonElement).click();
-    await flushPromises();
-
-    expect(createChange).toHaveBeenCalledWith("site", "SEO audit");
+    const row = (id: string) => document.body.querySelector<HTMLElement>(`[data-testid="${id}"]`)!;
+    expect(row("change-item").hasAttribute("data-disabled")).toBe(false);
+    store.creating = true;
+    await vi.waitFor(() => expect(row("change-item").hasAttribute("data-disabled")).toBe(true));
+    expect(row("live-site").hasAttribute("data-disabled")).toBe(true);
     wrapper.unmount();
   });
 

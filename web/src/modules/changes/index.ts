@@ -7,6 +7,7 @@
  */
 export { default as ChangesBranchPicker } from "./ChangesBranchPicker.vue";
 export { default as CleanupChangeButton } from "./CleanupChangeButton.vue";
+export { default as ConfirmSwitchDialog } from "./ConfirmSwitchDialog.vue";
 export { default as ConflictView } from "./ConflictView.vue";
 export { default as GetLatestButton } from "./GetLatestButton.vue";
 export { default as NewChangeDialog } from "./NewChangeDialog.vue";

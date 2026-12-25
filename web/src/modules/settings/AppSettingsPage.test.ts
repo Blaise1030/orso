@@ -260,7 +260,7 @@ describe("AppSettingsPage", () => {
     const { w } = await mountPage("/settings?tab=keybindings");
     expect(w.get("[data-testid='app-settings-tab-keybindings']").text()).toContain("Keybindings");
     expect(w.find("[data-testid='keybindings-settings']").exists()).toBe(true);
-    expect(w.get("[data-testid='app-settings-section-keybindings']").text()).toContain("New task");
+    expect(w.get("[data-testid='app-settings-section-keybindings']").text()).toContain("New draft");
   });
 
   it("lists Experimental under Preferences, with Plugins off until switched on", async () => {

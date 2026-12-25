@@ -1,0 +1,158 @@
+// @vitest-environment happy-dom
+// F3: New draft starts an empty draft; what was typed on the draft it leaves is saved there first.
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { flushPromises } from "@vue/test-utils";
+import { createPinia, setActivePinia } from "pinia";
+import { createFakeDaemon, type FakeDaemon } from "@/test/fakeDaemon";
+import { ApiError } from "@/core/api";
+import type { Change, SettingsDoc } from "@/core/types";
+import { gitDownloading } from "@/test/managedGit";
+
+const h = vi.hoisted(() => ({ daemon: null as unknown as FakeDaemon }));
+vi.mock("@/core/daemon", () => ({ useDaemon: () => h.daemon }));
+vi.mock("@/lib/toast", () => ({ toast: { info: vi.fn(), success: vi.fn(), warning: vi.fn(), error: vi.fn(), dismiss: vi.fn(), loading: vi.fn() } }));
+
+import { useChatStore } from "@/modules/chat";
+import { useContentStore } from "@/modules/content";
+import { useDesignStore } from "@/modules/design";
+import { useSettingsStore } from "@/modules/settings";
+import { useChangesStore } from "./store";
+
+const A: Change = { branch: "content/a", title: "A" };
+const NEW: Change = { branch: "content/new-draft", title: "New draft" };
+const BLOG = { name: "blog", kind: "markdown", editable: true, reason: null, fields: { type: "object", required: true, properties: { title: { type: "string", required: true } } } };
+
+/** What the daemon was asked to write, in order. */
+let calls: string[];
+/** The branch checked out in the project. */
+let branch: string;
+
+const entry = (title: string) => ({ collection: "blog", id: "hello", path: "src/content/blog/hello.md", kind: "markdown", source: title, fields: { title }, body: "", branch, hash: title });
+const settings = (source: string): SettingsDoc => ({ exists: true, file: "orso.yml", source, settings: {}, defaults: {} as SettingsDoc["defaults"], hash: source, branch, errors: {}, siteRoot: "." });
+const design = (body: string) => ({ exists: true, tokens: {}, body, hash: body, branch });
+
+function setup(active: Change | null, api: Record<string, unknown> = {}) {
+  calls = [];
+  branch = active?.branch ?? "main";
+  h.daemon = createFakeDaemon({
+    tree: async () => ({ entries: [] }),
+    listContentCollections: async () => [BLOG],
+    listContentEntries: async () => [entry("Hello")],
+    contentEntry: async () => entry("Hello"),
+    settings: async () => settings("root: .\n"),
+    design: async () => design("Body"),
+    updateContentEntry: async (u: { branch: string; fields: { title: string } }) => { calls.push(`entry ${u.fields.title} on ${u.branch}`); return entry(u.fields.title); },
+    saveSettings: async (s: { branch: string; source: string }) => { calls.push(`settings on ${s.branch}`); return settings(s.source); },
+    saveDesign: async (d: { branch: string; body: string }) => { calls.push(`design on ${d.branch}`); return design(d.body); },
+    createChange: async (project: string, title: string) => { calls.push(`create "${title}" in ${project}`); branch = NEW.branch; return NEW; },
+    stopChat: async (_p: string, chat: string) => { calls.push(`stop ${chat}`); return { stopped: true }; },
+    ...api,
+  });
+  setActivePinia(createPinia());
+  const store = useChangesStore();
+  store.projectId = "site";
+  store.active = active;
+  return store;
+}
+
+async function typeTitle(title: string) {
+  const content = useContentStore();
+  await content.open("site");
+  await content.selectCollection("blog");
+  await content.selectEntry("hello");
+  content.draftFields = { title };
+  expect(content.dirty).toBe(true);
+}
+
+beforeEach(() => void vi.clearAllMocks());
+
+describe("newDraft", () => {
+  it("starts an unnamed draft from the Live site or another draft and makes it current (F3.1)", async () => {
+    for (const from of [null, A]) {
+      const store = setup(from);
+      await store.newDraft();
+      expect(calls).toEqual(['create "" in site']);
+      expect(store.active).toEqual(NEW);
+    }
+  });
+
+  it("starts one draft for two quick calls, and a save refused meanwhile lands on it", async () => {
+    let finish!: (c: Change) => void;
+    const createChange = vi.fn(() => new Promise<Change>((r) => { finish = r; }));
+    const store = setup(null, { createChange });
+    const all = [store.newDraft(), store.newDraft(), store.ensureDraft("Hello")];
+    await flushPromises();
+    finish(NEW);
+    await Promise.all(all);
+    expect(createChange.mock.calls).toEqual([["site", ""]]);
+    expect(store.active).toEqual(NEW);
+  });
+
+  it("saves what was typed in Content, Settings and Design to the draft it leaves, then starts the new one without it (F3.2)", async () => {
+    const store = setup(A);
+    await typeTitle("Typed");
+    await useSettingsStore().open("site");
+    useSettingsStore().setText("root: web\n");
+    await useDesignStore().open("site");
+    useDesignStore().setBody("Typed body");
+
+    await store.newDraft();
+
+    expect(calls.slice(0, 3).sort()).toEqual(["design on content/a", "entry Typed on content/a", "settings on content/a"]);
+    expect(calls[3]).toBe('create "" in site');
+    expect(calls).toHaveLength(4);
+    expect(useContentStore().draftFields).toEqual({ title: "Hello" });
+    expect(useSettingsStore().text).toBe("root: .\n");
+    expect(useDesignStore().draftBody).toBe("Body");
+  });
+
+  it("waits for a save already on its way instead of sending it twice", async () => {
+    let finish!: () => void;
+    const updateContentEntry = vi.fn(() => new Promise((r) => { finish = () => r(entry("Typed")); }));
+    const store = setup(A, { updateContentEntry });
+    await typeTitle("Typed");
+    const saving = useContentStore().saveDraft();
+    const starting = store.newDraft();
+    await flushPromises();
+    expect(calls).toEqual([]);
+    finish();
+    await Promise.all([saving, starting]);
+    expect(updateContentEntry).toHaveBeenCalledTimes(1);
+    expect(store.active).toEqual(NEW);
+  });
+
+  it("stays on the draft, edits kept, when they can't be saved", async () => {
+    const store = setup(A, { updateContentEntry: async () => { throw new ApiError("IO", "disk full", 500); } });
+    await typeTitle("Typed");
+    await expect(store.newDraft()).rejects.toThrow(/Couldn't save your edits/);
+    expect(calls).toEqual([]);
+    expect(store.active).toEqual(A);
+    expect(useContentStore().draftFields).toEqual({ title: "Typed" });
+
+    // Settings with a typo can't be sent at all.
+    const other = setup(A);
+    await useSettingsStore().open("site");
+    useSettingsStore().setText("root: [");
+    await expect(other.newDraft()).rejects.toThrow(/Couldn't save your edits/);
+    expect(calls).toEqual([]);
+    expect(useSettingsStore().text).toBe("root: [");
+  });
+
+  it("asks first while a chat is running, then stops it and starts the draft", async () => {
+    const store = setup(A);
+    useChatStore().running.site = "c1";
+    await store.newDraft();
+    expect(calls).toEqual([]);
+    expect(store.pendingSwitch).toMatchObject({ fromTitle: "A", toTitle: "a new draft" });
+    await store.confirmSwitch();
+    expect(calls).toEqual(["stop c1", 'create "" in site']);
+    expect(store.active).toEqual(NEW);
+  });
+
+  it("says git is downloading instead of starting a draft without it", async () => {
+    const store = setup(null);
+    gitDownloading();
+    await expect(store.newDraft()).rejects.toThrow("Downloading Git…");
+    expect(calls).toEqual([]);
+  });
+});
