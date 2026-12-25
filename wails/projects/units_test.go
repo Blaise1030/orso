@@ -402,6 +402,9 @@ func secretsCheck(t *testing.T, secrets ...string) (log, ready string) {
 			t.Errorf("the secrets check is named like a deploy: %q", deploy.Needs+check.Name)
 		}
 	}
+	if deploy.Name != "" && !strings.Contains(strings.ToLower(deploy.Name), "deploy") {
+		t.Errorf("orso can't tell the deploy job by its name: %q", deploy.Name)
+	}
 	output := filepath.Join(t.TempDir(), "output")
 	cmd := exec.Command("bash", "-e", "-c", check.Steps[0].Run)
 	cmd.Env = append(os.Environ(), "GITHUB_OUTPUT="+output)
