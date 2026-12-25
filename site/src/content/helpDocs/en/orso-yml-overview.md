@@ -18,7 +18,7 @@ Open **Settings** in the project's left-hand rail. You can edit the file two way
 - **Form** shows the main keys, with a short help line and the default where there is one. Fill in a field and orso writes the YAML for you.
 - **YAML** shows the file as text, with comments and layout kept as you wrote them.
 
-Choose **Save** to write the file. Like any other edit, it is saved on a task. If you are on the live site, orso asks you to create a task first and keeps your edits.
+Choose **Save** to write the file. Like any other edit, it is saved on a draft. If you are on the live site, orso starts a draft for it.
 
 orso checks the file as you type:
 
@@ -102,7 +102,7 @@ The first line is a comment that points editors such as VS Code at orso's schema
 | `installDir` | The folder the install command runs in | [Project](/help/orso-yml-project/) |
 | `install` | The command that installs your site's packages | [Project](/help/orso-yml-project/) |
 | `dev` | The command that starts your site's dev server | [Project](/help/orso-yml-project/) |
-| `mergeMethod` | How **Publish** merges a task: `squash` or `merge` | [Settings](/help/orso-yml-settings/) |
+| `mergeMethod` | How **Publish** merges a draft: `squash` or `merge` | [Settings](/help/orso-yml-settings/) |
 | `prLabels` | Labels on the pull requests orso opens, and which pull requests the **Drafts** list and **Reviews** show | [Settings](/help/orso-yml-settings/) |
 | `content` | The collections, single files and sidebar groups in the Content tab | [Content](/help/orso-yml-content/) and [Fields](/help/orso-yml-fields/) |
 | `components` | Field groups you define once and reuse by name | [Components](/help/orso-yml-components/) |

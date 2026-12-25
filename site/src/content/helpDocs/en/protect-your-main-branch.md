@@ -5,7 +5,7 @@ category: review-publish
 order: 5
 ---
 
-orso publishes every task as a pull request into `main`. Without branch protection, anyone with push access can merge a pull request, or push to `main` directly, without a review.
+orso publishes every draft as a pull request into `main`. Without branch protection, anyone with push access can merge a pull request, or push to `main` directly, without a review.
 
 orso never changes this for you. A repo admin sets it up once on GitHub.
 
@@ -19,6 +19,6 @@ orso never changes this for you. A repo admin sets it up once on GitHub.
 
 ## orso's hint
 
-After **Share preview** (see [Share a preview](/help/share-a-preview/)), orso checks whether `main` requires a pull request. If it doesn't, a dot appears on the task's button at the bottom of the window, and the hint, **Protect main so merges need review**, sits at the bottom of its menu. Anyone who shares sees the hint, but only a repo admin can add the rule. Once the rule is in place, the hint goes away the next time you share.
+After **Share preview** (see [Share a preview](/help/share-a-preview/)), orso checks whether `main` requires a pull request. If it doesn't, a dot appears on the draft's button at the bottom of the window, and the hint, **Protect main so merges need review**, sits at the bottom of its menu. Anyone who shares sees the hint, but only a repo admin can add the rule. Once the rule is in place, the hint goes away the next time you share.
 
 To hide the hint for that project for good, close it with the ✕ in its corner. Other projects still show it.

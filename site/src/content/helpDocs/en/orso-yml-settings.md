@@ -9,7 +9,7 @@ These keys change how orso saves and publishes your work. All of them are option
 
 ## `commit`
 
-Each content save in orso is a commit on your task. By default orso writes its own message, such as `checkpoint: Update posts/hello`. Set `commit` to write your own instead.
+Each content save in orso is a commit on your draft. By default orso writes its own message, such as `checkpoint: Update posts/hello`. Set `commit` to write your own instead.
 
 | Key | Type | Default | What it does |
 | --- | --- | --- | --- |
@@ -41,7 +41,7 @@ A template can use these placeholders:
 | `{oldFilename}`, `{newFilename}` | The file name before and after a rename |
 | `{name}` | The collection's `name` |
 | `{owner}`, `{repo}` | The GitHub owner and repository |
-| `{branch}` | The task's branch |
+| `{branch}` | The draft's branch |
 | `{userName}`, `{userEmail}` | The name and email orso commits with |
 
 A placeholder orso doesn't know becomes empty. If a template comes out empty, orso uses its own message.
@@ -97,9 +97,9 @@ If you set both `contentMerge` and `settings.content.merge`, they must match, or
 
 | Key | Type | Default | What it does |
 | --- | --- | --- | --- |
-| `mergeMethod` | `squash` or `merge` | `squash` | How **Publish** merges a task's pull request |
+| `mergeMethod` | `squash` or `merge` | `squash` | How **Publish** merges a draft's pull request |
 
-- `squash` adds the whole task to your main branch as one commit.
+- `squash` adds the whole draft to your main branch as one commit.
 - `merge` keeps each saved step as its own commit, joined by a merge commit.
 
 If your GitHub repository doesn't allow squash merging, orso publishes with a merge commit instead and tells you.
@@ -124,4 +124,4 @@ prLabels:
 
 Each label can be up to 50 characters. **Settings** won't save a longer label. When orso adds labels, it skips blank ones, repeats and any over 50 characters, so a bad label never stops a pull request.
 
-The same labels decide which open pull requests the **Drafts** list offers for anyone to pick up, drafts included (letter case doesn't matter). A pull request on a `content/` branch is listed even without a label, and pull requests from forks never are. **Reviews** uses the same labels and the `content/` rule, but leaves out drafts and includes forks. See [Pick up a teammate's task](/help/edit-your-first-page/#pick-up-a-teammates-task).
+The same labels decide which open pull requests the **Drafts** list offers for anyone to pick up, draft pull requests included (letter case doesn't matter). A pull request on a `content/` branch is listed even without a label, and pull requests from forks never are. **Reviews** uses the same labels and the `content/` rule, but leaves out draft pull requests and includes forks. See [Pick up a teammate's draft](/help/edit-your-first-page/#pick-up-a-teammates-draft).

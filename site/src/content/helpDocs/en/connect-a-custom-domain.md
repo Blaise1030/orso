@@ -20,4 +20,4 @@ Set your site's public address so links, the sitemap and social cards use the ne
 
 To have orso show the new address too, add a variable called `PUBLIC_SITE_URL` with the same address in your GitHub repo's **Settings → Secrets and variables → Actions**. The template's workflow reports it as the live site, and it overrides `url` in the build. Without it, orso keeps using the `workers.dev` address.
 
-[Publish the task](/help/publish-your-changes/). The new address is used from the next deploy.
+[Publish the draft](/help/publish-your-changes/). The new address is used from the next deploy.

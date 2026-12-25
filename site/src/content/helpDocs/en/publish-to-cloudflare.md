@@ -27,17 +27,17 @@ In your site's repo on GitHub, go to **Settings → Secrets and variables → Ac
 
 If you renamed the Worker, for example by changing `name` in `wrangler.toml`, set `CLOUDFLARE_WORKER_NAME` to the new name. Otherwise the workflow deploys to a Worker called `astro-starter`.
 
-Until both secrets are there, nothing is built or deployed. The workflow still passes on GitHub, with a notice that says which secret is missing. When you publish a task, orso says **Published, but this site isn't connected to a host yet.**
+Until both secrets are there, nothing is built or deployed. The workflow still passes on GitHub, with a notice that says which secret is missing. When you publish a draft, orso says **Published, but this site isn't connected to a host yet.**
 
 Sites made with an older version of the template still show a failed workflow until the secrets are there.
 
 ## 3. Deploy
 
-[Publish a task](/help/publish-your-changes/), or re-run the **Deploy Cloudflare Workers** workflow from the repo's **Actions** tab. When it finishes, your site's address is on the repo's **Deployments** page on GitHub.
+[Publish a draft](/help/publish-your-changes/), or re-run the **Deploy Cloudflare Workers** workflow from the repo's **Actions** tab. When it finishes, your site's address is on the repo's **Deployments** page on GitHub.
 
 ## How orso finds your links
 
-The workflow records each deploy as a GitHub deployment with its URL. orso reads those deployments to show each task's preview link, and the live site next to the preview in **Reviews**. If the links are missing, check that the workflow ran successfully. To use your own domain, see [Connect a custom domain](/help/connect-a-custom-domain/).
+The workflow records each deploy as a GitHub deployment with its URL. orso reads those deployments to show each draft's preview link, and the live site next to the preview in **Reviews**. If the links are missing, check that the workflow ran successfully. To use your own domain, see [Connect a custom domain](/help/connect-a-custom-domain/).
 
 ## Using another host
 
