@@ -1130,7 +1130,11 @@ func createRefused(name string, status int, body []byte) error {
 	if msg = strings.TrimSpace(msg); msg == "" {
 		msg = statusText(status)
 	}
-	return githubErr("GitHub couldn't create the repository: " + firstRunes(msg, 300))
+	err := githubErr("GitHub couldn't create the repository: " + firstRunes(msg, 300))
+	if status == http.StatusUnprocessableEntity {
+		return err.WithStatus(status) // asking again can't change it
+	}
+	return err
 }
 
 // MainHead is the commit GitHub's live branch (the project's default branch) currently points at.

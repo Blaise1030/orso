@@ -32,6 +32,9 @@ export function useGithubUpload(retryRepo?: string) {
   const newRepo = ref<NewRepo | null>(null);
   /** `newRepo` is on GitHub now, so Retry only connects. */
   const created = ref(false);
+  /** The repository is decided: orso made it, or the site is linked to it. Choosing another would
+   *  leave a stray one, or be refused. */
+  const settled = ref(Boolean(retryRepo));
   const running = ref(false);
   /** Whether connecting pushed the site (an empty repo) or only linked it (one with its history). */
   const uploaded = ref(false);
@@ -56,7 +59,6 @@ export function useGithubUpload(retryRepo?: string) {
   /** Aim at a repository already on GitHub (`owner/name`), or at one to create. */
   function choose(target: string | NewRepo) {
     clear();
-    created.value = false;
     newRepo.value = typeof target === "string" ? null : target;
     repo.value = typeof target === "string" ? target : `${gh.user?.login}/${target.name}`;
   }
@@ -65,7 +67,7 @@ export function useGithubUpload(retryRepo?: string) {
     const reason = e instanceof ApiError ? e.reason : undefined;
     if (reason === "name_taken") {
       refused.value = reason;
-      error.value = `You already have a repository named ${newRepo.value?.name}. Choose another name, or pick it in the list below.`;
+      error.value = `You already have a repository named ${newRepo.value?.name}. Choose another name, or search for it in the list below and pick it.${gh.manageAccessUrl ? " If it isn't there, give orso access to it." : ""}`;
     } else if (reason === "create_not_allowed") {
       refused.value = reason;
       retry.value = true;
@@ -81,7 +83,8 @@ export function useGithubUpload(retryRepo?: string) {
     const reason = e instanceof ApiError ? e.reason : undefined;
     if (reason === "has_origin") {
       retry.value = false;
-      error.value = `${project.name} is already connected somewhere else, so it can't be put on GitHub from here.`;
+      const made = created.value ? `${repo.value} was created, but ` : "";
+      error.value = `${made}${project.name} is already connected somewhere else, so it can't be put on GitHub from here.`;
       return;
     }
     // A repository orso just made is empty, so no refusal of it is final.
@@ -91,9 +94,18 @@ export function useGithubUpload(retryRepo?: string) {
       return;
     }
     detail.value = errorMessage(e);
-    if (reason === "push_failed") error.value = notUploaded(repo.value);
-    else if (created.value) error.value = `${repo.value} was created, but orso couldn't connect your site to it.`;
+    if (reason === "push_failed") {
+      settled.value = true;
+      error.value = notUploaded(repo.value);
+    } else if (created.value) error.value = `${repo.value} was created, but orso couldn't connect your site to it.`;
     else error.value = `Couldn't connect to ${repo.value}.`;
+  }
+
+  /** The daemon has no usable GitHub session any more: reading that makes the dialog ask for sign-in. */
+  async function recheckSignIn(e: unknown) {
+    if (!(e instanceof ApiError) || !e.needsGithubSignIn) return;
+    await gh.load().catch(() => {});
+    if (!gh.user) clear();
   }
 
   /** Runs the steps that are left; true once the site is on GitHub. */
@@ -106,10 +118,18 @@ export function useGithubUpload(retryRepo?: string) {
     try {
       if (newRepo.value && !created.value) {
         try {
+          const confirmed = repo.value;
           repo.value = (await gh.createRepo(newRepo.value.name, newRepo.value.isPrivate)).fullName;
-          created.value = true;
+          created.value = settled.value = true;
+          // The GitHub account changed since the writer confirmed: ask again before uploading.
+          if (repo.value.toLowerCase() !== confirmed.toLowerCase()) {
+            retry.value = false;
+            error.value = `GitHub created ${repo.value}, not ${confirmed}. Choose Confirm to upload your site there.`;
+            return false;
+          }
         } catch (e) {
           createFailed(e);
+          await recheckSignIn(e);
           return false;
         }
       }
@@ -117,11 +137,12 @@ export function useGithubUpload(retryRepo?: string) {
       return true;
     } catch (e) {
       connectFailed(e, project);
+      await recheckSignIn(e);
       return false;
     } finally {
       running.value = false;
     }
   }
 
-  return { repo, newRepo, running, uploaded, error, detail, retry, refused, clear, choose, upload };
+  return { repo, newRepo, settled, running, uploaded, error, detail, retry, refused, clear, choose, upload };
 }

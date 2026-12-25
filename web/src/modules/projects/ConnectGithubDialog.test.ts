@@ -97,6 +97,7 @@ describe("ConnectGithubDialog", () => {
     expect(link?.getAttribute("target")).toBe("_blank");
     const steps = testid("connect-github-create")!;
     expect(testid("repo-list")!.compareDocumentPosition(steps)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(steps.textContent).toContain("choose the organisation as its owner");
     expect(steps.textContent).toContain("without a README");
     expect(steps.textContent).toContain("give orso access");
     expect(steps.textContent).toContain("pick it above");
@@ -421,7 +422,7 @@ describe("ConnectGithubDialog, Create repository", () => {
     await createAndConfirm();
     const field = testid("connect-github-new")?.textContent ?? "";
     expect(field).toContain("You already have a repository named my-site");
-    expect(field).toContain("pick it in the list");
+    expect(field).toContain("search for it in the list");
     expect(nameField()?.value).toBe("my-site");
     await vi.waitFor(() => expect(document.activeElement).toBe(nameField()));
     expect(testid("repo-list")).not.toBeNull();
@@ -493,6 +494,8 @@ describe("ConnectGithubDialog, Create repository", () => {
     mountDialog(ADA, { createGithubRepo, connectProject });
     await createAndConfirm();
     expect(alertText()).toContain("linked to Ada/My-Site, but it wasn't uploaded");
+    // The site is linked now, so another name would only leave a stray repository.
+    expect(button("Back")).toBeUndefined();
     await press("Retry");
     expect(createGithubRepo).toHaveBeenCalledTimes(1);
     expect(connectProject).toHaveBeenCalledTimes(2);
@@ -509,6 +512,7 @@ describe("ConnectGithubDialog, Create repository", () => {
     mountDialog(ADA, { createGithubRepo, connectProject });
     await createAndConfirm();
     expect(alertText()).toContain("ada/my-site was created");
+    expect(button("Back")).toBeUndefined();
     await press("Retry");
     expect(createGithubRepo).toHaveBeenCalledTimes(1);
     expect(testid("connect-github-done")?.textContent).toContain("Your site is on GitHub");
@@ -528,5 +532,48 @@ describe("ConnectGithubDialog, Create repository", () => {
     await createAndConfirm();
     expect(createGithubRepo).toHaveBeenLastCalledWith("bakery", true);
     expect(connectProject).toHaveBeenCalledExactlyOnceWith("my-site", "ada/bakery");
+  });
+
+  it("says the new repository exists when the site turns out to be connected elsewhere", async () => {
+    const connectProject = vi.fn(async () => {
+      throw new ApiError("CONFLICT", "conflict", 409, { reason: "has_origin" });
+    });
+    mountDialog(ADA, { createGithubRepo: created(), connectProject });
+    await createAndConfirm();
+    expect(alertText()).toContain("ada/my-site was created");
+    expect(alertText()).toContain("already connected somewhere else");
+    expect(button("Back")).toBeUndefined();
+  });
+
+  it("uploads nothing until a second Confirm when GitHub made it under another account", async () => {
+    const createGithubRepo = vi.fn(async () => repo("work/my-site"));
+    const connectProject = linked(true);
+    mountDialog(ADA, { createGithubRepo, connectProject });
+    await createAndConfirm();
+    expect(connectProject).not.toHaveBeenCalled();
+    expect(testid("connect-github-confirm")?.textContent).toContain("work/my-site");
+    expect(alertText()).toContain("work/my-site, not ada/my-site");
+    await press("Confirm");
+    expect(createGithubRepo).toHaveBeenCalledTimes(1);
+    expect(connectProject).toHaveBeenCalledExactlyOnceWith("my-site", "work/my-site");
+  });
+
+  it("shows the sign-in step when the GitHub session ended meanwhile", async () => {
+    const signedIn = { configured: true, deviceFlow: true, source: "oauth", user: ADA };
+    const setup = { git: true, gh: false, githubSignedIn: true, providers: [], projectsDir: "/p" };
+    const githubStatus = vi.fn(async () => signedIn as Record<string, unknown>);
+    const setupStatus = vi.fn(async () => setup);
+    mountDialog(ADA, {
+      githubStatus,
+      setupStatus,
+      createGithubRepo: vi.fn(async () => {
+        githubStatus.mockResolvedValue({ ...signedIn, source: null, user: null });
+        setupStatus.mockResolvedValue({ ...setup, githubSignedIn: false });
+        throw new ApiError("UNAUTH", "GitHub sign-in expired. Sign in again.", 401);
+      }),
+    });
+    await createAndConfirm();
+    expect(testid("github-guide")).not.toBeNull();
+    expect(button("Confirm")).toBeUndefined();
   });
 });

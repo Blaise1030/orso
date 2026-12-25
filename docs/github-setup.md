@@ -37,6 +37,7 @@ github.com → Settings → Applications → **Authorized OAuth Apps** → orso 
 
 orso acts as the signed-in person, through the app. It can change only the repositories the app
 is installed on (and that the person can reach), with only the permissions in the table below.
+It can also create repositories in the person's own account, and GitHub gives it access to those.
 Like any GitHub sign-in, it can also read public repositories.
 
 Each person installs the app on their own repositories and picks which ones. For an
@@ -77,9 +78,9 @@ instead of orso's.
 2. Choose *Create GitHub App*, then copy its **Client ID** (it starts with `Iv`). orso needs no
    client secret and no private key.
 
-**Already have an app?** Add **Repository creation**. Each person then approves the new permission
-on GitHub; until they do, their old permissions stay in force and **Create repository** says that
-orso needs their permission.
+**Already have an app?** Add **Repository creation**. Whoever installed the app (each person, or an
+organisation owner) then approves the new permission on GitHub. Until then the old permissions stay
+in force, and **Create repository** says that orso needs your permission.
 
 Everyone then starts the daemon with the client ID and the slug:
 

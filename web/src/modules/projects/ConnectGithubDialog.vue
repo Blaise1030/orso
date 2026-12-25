@@ -21,7 +21,7 @@ const open = defineModel<boolean>("open", { default: false });
 const props = defineProps<{ project: Project; retryRepo?: string }>();
 
 const gh = useGithubStore();
-const { repo, newRepo, running, uploaded, error, detail, retry, refused, clear, choose, upload } = useGithubUpload(
+const { repo, newRepo, settled, running, uploaded, error, detail, retry, refused, clear, choose, upload } = useGithubUpload(
   props.retryRepo,
 );
 
@@ -100,7 +100,7 @@ async function confirm() {
           For an organisation's repository, use
           <ULink :to="newRepoUrl(form)" target="_blank" class="text-highlighted underline underline-offset-4"
             >Create on GitHub</ULink
-          >. Make it without a README, so it starts empty. Then
+          >: choose the organisation as its owner, and create it without a README so it starts empty. Then
           {{ gh.manageAccessUrl ? "give orso access to it and" : "" }} pick it above.
         </p>
       </div>
@@ -126,7 +126,8 @@ async function confirm() {
               there's nothing to approve, ask whoever set up orso's GitHub access.
             </template>
             <template v-else>Ask whoever set up orso's GitHub access, then choose Retry.</template>
-            You can also create the repository on GitHub without a README, then go Back and pick it in the list.
+            You can also create the repository on GitHub without a README,
+            {{ gh.manageAccessUrl ? "give orso access to it," : "" }} then go Back and pick it in the list.
           </p>
           <div class="flex flex-wrap gap-2">
             <UButton
@@ -159,7 +160,7 @@ async function confirm() {
     <template #footer>
       <div class="flex w-full justify-end gap-2">
         <template v-if="gh.user && step === 'confirm'">
-          <UButton v-if="!retryRepo" color="neutral" variant="outline" label="Back" :disabled="running" @click="back" />
+          <UButton v-if="!settled" color="neutral" variant="outline" label="Back" :disabled="running" @click="back" />
           <UButton :label="retry ? 'Retry' : 'Confirm'" :loading="running" :disabled="running" @click="confirm" />
         </template>
         <UButton v-else-if="step === 'done'" label="Done" @click="open = false" />

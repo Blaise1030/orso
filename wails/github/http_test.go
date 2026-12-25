@@ -453,7 +453,7 @@ func TestCreateRepoRefusals(t *testing.T) {
 			body: `{"message":"Repository creation failed.","errors":[{"resource":"Repository","code":"custom","field":"name","message":"name already exists on this account"}]}`,
 		},
 		{
-			name: "another 422", github: 422, want: 502, code: "GITHUB_ERR", message: "name is reserved",
+			name: "another 422", github: 422, want: 422, code: "GITHUB_ERR", message: "name is reserved",
 			body: `{"message":"Repository creation failed.","errors":[{"resource":"Repository","code":"custom","field":"name","message":"name is reserved"}]}`,
 		},
 		{
@@ -464,6 +464,7 @@ func TestCreateRepoRefusals(t *testing.T) {
 			name: "rate limit", github: 403, want: 502, code: "GITHUB_ERR", message: "API rate limit exceeded",
 			body: `{"message":"API rate limit exceeded for user ID 42."}`,
 		},
+		{name: "session ended", github: 401, want: 401, code: "UNAUTH", message: "sign in again", body: `{"message":"Bad credentials"}`},
 		{name: "no JSON", github: 500, want: 502, code: "GITHUB_ERR", message: "500", body: `<html>`},
 	} {
 		t.Run(c.name, func(t *testing.T) {
