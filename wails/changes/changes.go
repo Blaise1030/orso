@@ -377,8 +377,8 @@ func Active(dir string) (*Change, error) {
 // RequireOpened guards an edit to content, settings or design: a GitHub project (repo set) needs an
 // active change; a local-only one also saves on the branch it is on. Either way it must be the
 // branch the editor opened. Returns that branch.
-func RequireOpened(dir, repo, opened string) (string, error) {
-	active, err := Active(dir)
+func RequireOpened(p platform.Project, opened string) (string, error) {
+	active, err := Active(p.Dir)
 	if err != nil {
 		return "", err
 	}
@@ -386,10 +386,12 @@ func RequireOpened(dir, repo, opened string) (string, error) {
 	switch {
 	case active != nil:
 		current = active.Branch
-	case repo != "":
+	case p.RepoErr != nil:
+		return "", p.RepoErr
+	case p.Repo != "":
 		return "", platform.ChangeRequired("Start a change first — the live site can't be edited directly")
 	default:
-		current = platform.CurrentBranch(dir)
+		current = platform.CurrentBranch(p.Dir)
 	}
 	if current != opened {
 		return "", platform.Conflict(fmt.Sprintf("The project is now on %s; the entry was opened on %s", current, opened)).WithReason("branch_changed")

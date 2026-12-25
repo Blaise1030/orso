@@ -146,7 +146,7 @@ func (s *Service) save(req saveRequest) (*Doc, error) {
 	lock, _ := s.locks.LoadOrStore(root, &sync.Mutex{})
 	lock.(*sync.Mutex).Lock()
 	defer lock.(*sync.Mutex).Unlock()
-	if _, err := changes.RequireOpened(root, p.Repo, *req.Branch); err != nil {
+	if _, err := changes.RequireOpened(p, *req.Branch); err != nil {
 		return nil, err
 	}
 	tokens, err := tokensFromJSON(req.Tokens)
