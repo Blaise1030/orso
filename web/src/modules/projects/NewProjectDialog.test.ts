@@ -155,7 +155,7 @@ describe("NewProjectDialog, on GitHub", () => {
 
   it.each([
     ["nobody is signed in", async () => signedInAs(null)],
-    ["the sign-in can't be confirmed", async () => Promise.reject(new ApiError("NETWORK", "offline", 0))],
+    ["the sign-in can't be confirmed", async () => Promise.reject(new ApiError("UNKNOWN", "offline", 0))],
     ["the sign-in hasn't been confirmed yet", () => new Promise(() => {})],
   ])("F2.2: when %s, shows no checkbox and only creates the site", async (_, githubStatus) => {
     const d = await open({ githubStatus: vi.fn(githubStatus) });
@@ -171,7 +171,7 @@ describe("NewProjectDialog, on GitHub", () => {
     const d = await open();
     expect(box()).not.toBeNull();
     await d.setProps({ open: false });
-    api.githubStatus.mockRejectedValue(new ApiError("NETWORK", "offline", 0));
+    api.githubStatus.mockRejectedValue(new ApiError("UNKNOWN", "offline", 0));
     await d.setProps({ open: true });
     await flushPromises();
     expect(box()).toBeNull();
