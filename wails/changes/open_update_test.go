@@ -745,3 +745,126 @@ func TestOpeningNeverMovesMainToTheOpenDraft(t *testing.T) {
 		t.Fatal(switched, updated, rev(t, o.dir, "main"), local)
 	}
 }
+
+// A draft with nothing in it yet stays in the list wherever orso moves it: opening, Undo and Get latest.
+func TestAnEmptyDraftStaysListedWhenItCatchesUp(t *testing.T) {
+	o := openable(t)
+	empty := must(Create(o.dir, "New draft")).Branch
+	inList := func(when, tip string) {
+		t.Helper()
+		if l := must(List(o.dir)); len(l) != 1 || l[0].Branch != empty || rev(t, o.dir, empty) != tip {
+			t.Fatal(when, l, rev(t, o.dir, empty), tip)
+		}
+	}
+	start := rev(t, o.dir, empty)
+	news := pushToRemoteMain(t, o.tmp, "news.md", "fresh\n")
+	moved := o.open()
+	inList("after opening", news)
+	o.undo(moved)
+	inList("after Undo", start)
+	must(GetLatest(o.dir, nil))
+	inList("after Get latest", news)
+}
+
+// The assistant and a terminal get the latest with git itself, not through orso.
+func TestAnEmptyDraftStaysListedWhenGitMergesTheLatest(t *testing.T) {
+	o := openable(t)
+	empty := must(Create(o.dir, "New draft")).Branch
+	pushToRemoteMain(t, o.tmp, "news.md", "fresh\n")
+	gitCLI(t, o.dir, "fetch", "-q", "origin", "main")
+	gitCLI(t, o.dir, "merge", "-q", "origin/main")
+	pushToRemoteMain(t, o.tmp, "more.md", "more\n")
+	gitCLI(t, o.dir, "fetch", "-q", "origin", "main:main")
+	gitCLI(t, o.dir, "merge", "-q", "main")
+	pushToRemoteMain(t, o.tmp, "last.md", "last\n")
+	gitCLI(t, o.dir, "fetch", "-q", "origin", "main:main")
+	if l := must(List(o.dir)); len(l) != 1 || l[0].Branch != empty {
+		t.Fatal(l)
+	}
+}
+
+// The merged pull request of an earlier draft with the same name is in main, so in every new draft too.
+func TestAnEmptyDraftHasNoPullRequest(t *testing.T) {
+	dir := latestClone(t, t.TempDir())
+	b := must(Create(dir, "New draft")).Branch
+	if PRMatches(dir, b, rev(t, dir, "main")) {
+		t.Fatal("an empty draft took over an old pull request")
+	}
+	commitFile(t, dir, "post.md", "post\n", "first save")
+	if !PRMatches(dir, b, rev(t, dir, b)) {
+		t.Fatal("a draft's own pull request doesn't match")
+	}
+}
+
+func TestAnEmptyDraftStaysListedAfterRestoringAnOlderCheckpoint(t *testing.T) {
+	dir := latestClone(t, t.TempDir())
+	commitFile(t, dir, "live.md", "live\n", "main moves on")
+	gitCLI(t, dir, "push", "-q", "origin", "main")
+	empty := must(Create(dir, "New draft")).Branch
+	gitCLI(t, dir, "reset", "-q", "--hard", "HEAD~1") // as checkpoints.Restore does
+	if l := must(List(dir)); len(l) != 1 || l[0].Branch != empty {
+		t.Fatal(l)
+	}
+}
+
+// A published draft that then catches up with main sits exactly on it, like an empty one.
+func TestAPublishedDraftThatGetsTheLatestIsNotEmpty(t *testing.T) {
+	o := openable(t)
+	b := changeWithEdit(t, o.dir, "Launch", "launch.md", "launch\n")
+	work := rev(t, o.dir, b)
+	push := pusher(t, o.tmp)
+	gitCLI(t, push, "pull", "-q", "--ff-only", "origin", "main")
+	gitCLI(t, push, "fetch", "-q", o.dir, b)
+	gitCLI(t, push, "merge", "-q", "--no-ff", "-m", "Merge launch", "FETCH_HEAD")
+	gitCLI(t, push, "push", "-q", "origin", "main")
+	must(GetLatest(o.dir, nil))
+	if rev(t, o.dir, b) != rev(t, o.dir, "origin/main") {
+		t.Fatal("the draft didn't catch up")
+	}
+	if l := must(List(o.dir)); len(l) != 0 || !PRMatches(o.dir, b, work) {
+		t.Fatal("a published draft counts as empty", l)
+	}
+}
+
+// Work can also arrive by fast-forward: a teammate's commit on the same draft, or another draft merged in.
+func TestADraftThatFastForwardedToWorkIsNotEmpty(t *testing.T) {
+	o := openable(t)
+	b := must(Create(o.dir, "New draft")).Branch
+	gitCLI(t, o.dir, "push", "-q", "origin", b)
+	push := pusher(t, o.tmp)
+	gitCLI(t, push, "fetch", "-q", "origin", b)
+	gitCLI(t, push, "checkout", "-q", "-b", "theirs", "FETCH_HEAD")
+	commitFile(t, push, "theirs.md", "theirs\n", "teammate's work")
+	gitCLI(t, push, "push", "-q", "origin", "HEAD:"+b)
+	must(IntegrateRemote(o.dir, b, nil, Identity{}))
+	work := rev(t, o.dir, b)
+	if work != rev(t, push, "theirs") {
+		t.Fatal("the draft didn't take the teammate's commit")
+	}
+	if !PRMatches(o.dir, b, work) {
+		t.Fatal("the draft's own pull request doesn't match")
+	}
+	gitCLI(t, push, "checkout", "-q", "main")
+	gitCLI(t, push, "merge", "-q", "--no-ff", "-m", "Merge theirs", "theirs")
+	gitCLI(t, push, "push", "-q", "origin", "main")
+	must(GetLatest(o.dir, nil))
+	if l := must(List(o.dir)); len(l) != 0 {
+		t.Fatal("published, but still listed as empty", l)
+	}
+}
+
+func TestAnEmptyDraftStaysListedWhenUndoneFromTheLiveSite(t *testing.T) {
+	o := openable(t)
+	empty := must(Create(o.dir, "New draft")).Branch
+	pushToRemoteMain(t, o.tmp, "news.md", "fresh\n")
+	o.open()
+	pushToRemoteMain(t, o.tmp, "more.md", "more\n")
+	moved := o.open()
+	must(0, LeaveToMain(o.dir))
+	if undone, _ := o.undo(moved); !slices.Equal(undone, []string{empty}) {
+		t.Fatal(undone)
+	}
+	if l := must(List(o.dir)); len(l) != 1 || l[0].Branch != empty {
+		t.Fatal(l)
+	}
+}
