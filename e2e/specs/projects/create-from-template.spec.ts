@@ -45,7 +45,8 @@ test("with the template repo empty, create answers GITHUB_ERR naming the templat
   const bare = path.join(orso.tmp, "git", "Blaise1030", "orso.git");
   fs.rmSync(bare, { recursive: true, force: true });
   execFileSync("git", ["init", "-q", "--bare", bare]);
-  const before = await projects(orso);
+  // Ids only: the fixture project's dev server may still be starting and become ready meanwhile.
+  const before = (await projects(orso)).map((p) => p.id);
 
   const res = await api(orso.origin, orso.token, "POST", "/api/projects", { name: "Offline Site" });
   expect(res.status).toBe(502);
@@ -54,7 +55,7 @@ test("with the template repo empty, create answers GITHUB_ERR naming the templat
   expect(error.message).toContain("astro-starter");
   expect(error.message).toContain("connection");
 
-  expect(await projects(orso)).toEqual(before);
+  expect((await projects(orso)).map((p) => p.id)).toEqual(before);
   expect(fs.existsSync(path.join(orso.tmp, "projects", "offline-site"))).toBe(false);
 });
 
