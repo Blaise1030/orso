@@ -472,10 +472,8 @@ export function createApi(
       json<unknown>("POST", `/api/chat/${enc(project)}/${enc(chatId)}/model`, { body: { modelId: model } }),
     deleteChat: (project: string, chatId: string) =>
       json<{ deleted: true }>("DELETE", `/api/chat/${enc(project)}/${enc(chatId)}`),
-    createChange: (project: string, title: string, description?: string) =>
-      json<Change>("POST", "/api/changes", {
-        body: { project, title, ...(description?.trim() ? { description: description.trim() } : {}) },
-      }),
+    createChange: (project: string, title: string) =>
+      json<Change>("POST", "/api/changes", { body: { project, title } }),
     /** The project's tasks, and its default branch (the live site, `main` unless the repo's is another). */
     listChanges: (project: string): Promise<ChangeList> =>
       json<ChangeList>("GET", "/api/changes", { query: { project } }),

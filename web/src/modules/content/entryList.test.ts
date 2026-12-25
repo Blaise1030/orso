@@ -71,3 +71,15 @@ it("marks an entry with a draft status with a Draft badge, and no other", () => 
   const badges = w.findAll('[data-testid="content-entry"]').map(r => r.find('[data-testid="content-entry-draft"]'));
   expect(badges.map(b => b.exists() && b.text())).toEqual(["Draft", false, "Draft", "Draft"]);
 });
+
+it("marks a folder whose own page is a draft (F8.5)", () => {
+  const w = mountList({
+    collection: { ...blog, view: { layout: "tree", node: "index", fields: ["title", "status"] } },
+    entries: [
+      { ...row("guide/index"), values: { title: "Guide", status: "draft" } },
+      { ...row("help/index"), values: { title: "Help", status: "published" } },
+    ],
+  });
+  const badges = w.findAll('[data-testid="content-tree-node"]').map(r => r.find('[data-testid="content-entry-draft"]').exists());
+  expect(badges).toEqual([true, false]);
+});

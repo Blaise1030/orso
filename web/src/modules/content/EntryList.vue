@@ -128,7 +128,11 @@ const KIND_ICON: Partial<Record<ContentEntrySummary["kind"], string>> = {
             data-testid="content-tree-node"
             :data-node-id="line.item.node?.id"
             @click="line.item.node ? emit('open', line.item.node.id) : toggleFolder(line.item.path)"
-          />
+          >
+            <template v-if="line.item.node && isDraft(line.item.node)" #trailing>
+              <UBadge color="warning" variant="soft" size="sm" label="Draft" class="ms-auto shrink-0" data-testid="content-entry-draft" />
+            </template>
+          </UButton>
           <UButton
             type="button"
             color="neutral"

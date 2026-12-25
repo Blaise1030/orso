@@ -659,7 +659,7 @@ function reveal(path: string) {
               v-if="changesOpened && store.diff && store.diff.files.length === 0"
               variant="naked"
               icon="i-hugeicons-file-validation"
-              title="No file changes in this change."
+              title="No file changes in this draft."
             />
             <USplitter
               v-else-if="changesOpened && store.diff"

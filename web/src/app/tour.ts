@@ -24,7 +24,7 @@ export const PROJECT_TOUR: CoachStep[] = [
   {
     anchors: ['[data-testid="task-picker-group"]'],
     title: "Your edits go on a draft",
-    body: "Your edits are kept on a draft until you publish. Editing the live site starts one for you. Start another here, or switch between them.",
+    body: "Your edits are kept on a draft until you publish. Once your site is on GitHub, editing the live site starts one for you. Start another here, or switch between them.",
   },
   {
     anchors: ['[data-testid="chat-composer"]', '[data-testid="chat-toggle"]'],
