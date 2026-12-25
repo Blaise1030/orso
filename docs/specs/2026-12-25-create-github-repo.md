@@ -16,11 +16,11 @@ On 2026-12-20 we ruled out creating the repository from orso, for two reasons. G
 | It needs **Administration**, which also allows deleting and reconfiguring repositories | `POST /user/repos` is also listed under **Repository creation: write**, which covers only creating, forking and generating repositories ([permissions list](https://docs.github.com/en/rest/authentication/permissions-required-for-github-apps)) |
 | The new repository wouldn't be in the app's installation | "If the app creates any repositories, the app will automatically be granted access to those repositories as well" ([installing a GitHub App](https://docs.github.com/en/apps/using-github-apps/installing-a-github-app-from-a-third-party)) |
 
-**The first row isn't proven.** GitHub marks that call as involving additional permissions, which can mean "either one is enough" or "both are needed". If both are needed, this spec stops, because we still reject Administration. F0 settles it before anything is built.
+**The first row was in doubt,** because GitHub marks that call as involving additional permissions. F0 proved that Repository creation alone is enough.
 
 Two more problems, found while writing this spec, would break the new flow for the Astro starter. Its files include `.github/workflows/deploy.yml`.
 
-- **The upload is refused.** GitHub rejects a push that adds a workflow file unless the app has **Workflows: write**. orso's app doesn't have it, so connecting an Astro starter site through the app's sign-in should already fail today. Not reproduced yet; the other six starters have no workflow file, and a `gh` sign-in with the `workflow` scope isn't affected.
+- **The upload is refused.** GitHub rejects a push that adds a workflow file unless the app has **Workflows: write**. orso's app doesn't have it, so uploading an Astro starter site through the app's sign-in already fails today (F0 reproduced the refusal). The other six starters have no workflow file, and a `gh` sign-in with the `workflow` scope isn't affected.
 - **The first deploy fails.** The workflow runs on the first push, but a new repository has no Cloudflare secrets, so the run goes red and GitHub may email the writer about it.
 
 ## Terms
@@ -49,6 +49,18 @@ Two more problems, found while writing this spec, would break the new flow for t
 - F0.1: Given an app with today's permissions plus Repository creation: write, and without Administration, when a person's token calls `POST /user/repos`, then a private repository is created.
 - F0.2: Given that repository and an installation limited to selected repositories, then the app lists it with push access, and a push to it works.
 - F0.3: Record what GitHub answers when the app isn't installed or the permission isn't approved, and which page shows the pending approval. F1.6 is built on those answers.
+
+**Results (2026-12-25, throwaway app installed on selected repositories):**
+
+| State | Create a private repository | Push the Astro starter |
+|---|---|---|
+| Today's permissions | 403 `Resource not accessible by integration` | refused: `refusing to allow a GitHub App to create or update workflow ... without `workflows` permission` |
+| Both added, not approved | the same 403 | the same refusal |
+| Repository creation approved, Workflows not | worked, without Administration; the app listed the new repository with push access | the same refusal, on the new repository too |
+| Both approved | worked | worked |
+| App uninstalled | the same 403 | 403 `Write access to repository not granted` |
+
+So F0.1, F0.2 and F4.1 hold. The create refusal is the same whether the writer hasn't approved or hasn't installed the app; `GET /user/installations` tells them apart: it is empty when the app isn't installed. Approving takes effect without signing in again. Still to record for F0.3: the page that offers the approval.
 
 ### F1: Create the repository from Connect to GitHub
 `writer opens Connect to GitHub on a local site → clicks Create repository → confirms → sees the site on GitHub`
