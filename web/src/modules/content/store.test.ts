@@ -277,3 +277,35 @@ it("keeps a new entry open with its image when the upload is refused, and the ne
   expect(createContentEntry).toHaveBeenCalledTimes(3);
   expect(store.creating).toBe(false);
 });
+
+it("keeps what is typed and added to a new entry while it is being created, on top of the created entry", async () => {
+  let finish: (created: unknown) => void = () => {};
+  const createContentEntry = vi.fn(() => new Promise((resolve) => { finish = resolve; }));
+  const store = await newEntryWithImage(createContentEntry);
+  store.draftFields = { title: "Cats" };
+  store.draftBody = "![A cat](blob:cat)\n";
+  const saving = store.confirmCreate("content/a");
+  const dog = { ...cat, clientId: "d1", previewUrl: "blob:dog" };
+  store.addImage(dog);
+  store.draftBody += "![A dog](blob:dog)\n";
+  finish({ ...entry({ id: "cats", fields: { title: "Cats" }, body: "![A cat](cat.png)\n" }), images: { c1: { path: "src/cat.png", link: "cat.png" } } });
+  await saving;
+  expect(store.creating).toBe(false);
+  expect(store.entry?.id).toBe("cats");
+  expect(store.draftBody).toBe("![A cat](cat.png)\n![A dog](blob:dog)\n");
+  expect(store.pendingImages).toEqual([dog]);
+  expect(store.dirty).toBe(true);
+});
+
+it("leaves another new entry alone when the one discarded before it finishes being created", async () => {
+  let finish: (created: unknown) => void = () => {};
+  const store = await newEntryWithImage(vi.fn(() => new Promise((resolve) => { finish = resolve; })));
+  const saving = store.confirmCreate("content/a");
+  store.discardCreate();
+  store.startCreate("blog");
+  store.draftFields = { title: "Second" };
+  finish(entry({ id: "first" }));
+  await saving;
+  expect(store.creating).toBe(true);
+  expect(store.draftFields).toEqual({ title: "Second" });
+});

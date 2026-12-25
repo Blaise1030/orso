@@ -430,6 +430,18 @@ func TestListFileItemUploadsAreSavedOnCreateAndUpdate(t *testing.T) {
 	}
 }
 
+func TestAnUploadNamedOnlyInItemsIsRefusedOutsideListFiles(t *testing.T) {
+	e := imageEnv(t)
+	before := e.imageSnap()
+	entry := e.update(e.read("blog", "welcome"), NewObj(), nil, imgs(img("a", "A", "a.png")))
+	entry.Set("items", js(`[{"photo":"orso-image:a"}]`))
+	code, v := e.saveImages("PUT", entry, part{"a", "a.png", pngBytes})
+	if code != 400 || reason(v) != "invalid_image" {
+		t.Fatal(code, toJSON(v, ""))
+	}
+	e.untouched(before)
+}
+
 func TestMislabeledSvgOrArbitraryBytesRollBackEverything(t *testing.T) {
 	e := imageEnv(t)
 	before := e.imageSnap()

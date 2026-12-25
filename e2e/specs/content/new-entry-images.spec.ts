@@ -49,6 +49,7 @@ function git(cwd: string, args: string[]): string {
 async function newEntry(page: Page, collection: string, slug: string) {
   await unfold(page.locator(`[data-collection-name="${collection}"]`));
   await page.getByTestId("content-new-entry").click();
+  await openEntryTab(page, "Form");
   await expect(page.getByTestId("field-title")).toHaveValue("Untitled");
   await page.getByTestId("content-slug").fill(slug);
 }
