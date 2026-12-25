@@ -99,9 +99,9 @@ export const useMediaLibraryStore = defineStore("mediaLibrary", () => {
   }
   /**
    * Upload into the open folder on `branch`, in batches, then list the folder again. A
-   * refused batch doesn't stop the others; the first refusal is shown.
+   * refused batch doesn't stop the others; the first refusal is shown. Returns the files
+   * the daemon stored (after rename).
    */
-  /** Upload into the open folder; returns the files the daemon stored (after rename). */
   async function upload(chosen: File[], branch: string, done?: Done): Promise<MediaFile[]> {
     if (!chosen.length) return [];
     const uploaded: MediaFile[] = [];

@@ -313,6 +313,24 @@ it("renames the document from its slug field", async () => {
  w.unmount();
 });
 
+it("a slug rename with edits made on the Live site lands on the draft started since", async () => {
+ const fields = { type: "object", required: true, properties: { title: { type: "string", required: true } } };
+ const renamed = { ...welcome, id: "welcome-again", branch: "content/chat", hash: "h3" };
+ const update = vi.fn(async () => ({ ...welcome, branch: "content/chat", hash: "h2" }));
+ const rename = vi.fn(async () => ({ entry: renamed, entries: [renamed] }));
+ const w = await setup({
+  listContentCollections: async () => [{ ...blog, fields }], updateContentEntry: update, renameContentEntry: rename,
+ }, "/p/p/content/blog/welcome"); await flushPromises();
+ useChangesStore().projectId = "p";
+ useContentStore().draftFields = { ...useContentStore().draftFields, title: "Edited" };
+ useChangesStore().active = { branch: "content/chat", title: "Chat" };
+ await w.get('[data-testid="content-slug"]').setValue("welcome-again");
+ await w.get('[data-testid="content-slug-apply"]').trigger("click"); await flushPromises();
+ expect(update).toHaveBeenCalledWith(expect.objectContaining({ branch: "content/chat" }));
+ expect(rename).toHaveBeenCalledWith(expect.objectContaining({ slug: "welcome-again", branch: "content/chat", hash: "h2" }));
+ w.unmount();
+});
+
 it("a slug rename on the Live site starts a draft named after the entry and renames there", async () => {
  const fields = { type: "object", required: true, properties: { title: { type: "string", required: true } } };
  const onMain = new ApiError("CHANGE_REQUIRED", "Start a task first", 409);

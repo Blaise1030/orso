@@ -14,8 +14,8 @@ import { useMediaLibraryStore } from "./mediaStore";
 
 /**
  * The project's media library: its files with thumbnails, folder by folder. `manage` (the Media
- * page) uploads and deletes on the open draft, or starts one on the Live site; `pick` (the image dialog) selects one image to
- * insert. Picking writes nothing: the dialog's own Upload new keeps a new file pending until Save.
+ * page) uploads and deletes on the open draft, or starts one on the Live site; `pick` (the image
+ * dialog) selects one image to insert. Picking writes nothing: the dialog's own Upload new keeps a new file pending until Save.
  */
 const props = withDefaults(defineProps<{
   projectId: string;

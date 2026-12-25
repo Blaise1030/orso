@@ -90,12 +90,14 @@ function draftName(): string {
   return typeof title === "string" && title.trim() ? title.trim() : humanize(store.creation?.slug ?? store.entry?.id ?? "untitled");
 }
 
+/**
+ * An entry opened on the Live site is saved on the draft a chat message or an upload started
+ * since; while this panel starts one itself, its own retry carries the edit.
+ */
+const movedTo = () => (!startingDraft && store.entry?.branch === changes.defaultBranch ? currentBranch() : undefined);
 async function save() {
   try {
-    // An entry opened on the Live site is saved on the draft a chat message or an upload started
-    // since; while this panel starts one itself, its own retry carries the edit.
-    const moved = !startingDraft && store.entry?.branch === changes.defaultBranch;
-    await store.saveDraft(store.creating || moved ? currentBranch() : undefined);
+    await store.saveDraft(store.creating ? currentBranch() : movedTo());
     showInUrl();
   } catch { /* recorded on the store; the draft stays */ }
 }
@@ -321,7 +323,7 @@ async function commitSlug() {
   const entry = store.entry;
   const next = slugDraft.value.trim();
   if (!entry || !next || next === entry.id) { slugDraft.value = entry?.id ?? ""; return; }
-  try { await store.renameEntry(next); showInUrl(); }
+  try { await store.renameEntry(next, movedTo()); showInUrl(); }
   catch { /* recorded on the store; the draft stays */ }
 }
 // History loads the first time its tab shows an entry; another entry drops the open version.
