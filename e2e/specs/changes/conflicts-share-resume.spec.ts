@@ -75,6 +75,26 @@ test("a combine started by Share is pushed when it finishes, even after a reload
   expect(git(orso.projectDir, ["show", `${tip}:index.html`])).toBe("<h1>Yours</h1>");
 });
 
+// #625 F4.4: a workflow change waits for the writer, who can still click Share.
+test("a finished combine with a workflow change isn't pushed until Share is confirmed", async ({ page, orso }) => {
+  const branch = await shareThenCollide(page, orso);
+  fs.mkdirSync(path.join(orso.projectDir, ".github/workflows"), { recursive: true });
+  fs.writeFileSync(path.join(orso.projectDir, ".github/workflows/deploy.yml"), "on: push\n");
+  git(orso.projectDir, ["add", "-A"]);
+  git(orso.projectDir, ["-c", "user.name=Ada", "-c", "user.email=ada@example.com", "commit", "-m", "deploy on push"]);
+  const before = git(orso.bareRemote, ["rev-parse", `refs/heads/${branch}`]);
+  await sharePreview(page);
+  await finishAfterReload(page);
+  expect(git(orso.bareRemote, ["rev-parse", `refs/heads/${branch}`])).toBe(before);
+
+  await sharePreview(page);
+  const dialog = page.getByTestId("workflow-changes");
+  await expect(dialog).toContainText(".github/workflows/deploy.yml");
+  expect(git(orso.bareRemote, ["rev-parse", `refs/heads/${branch}`])).toBe(before);
+  await dialog.getByRole("button", { name: "Send to GitHub" }).click();
+  await expect.poll(() => git(orso.bareRemote, ["rev-parse", `refs/heads/${branch}`])).toBe(git(orso.projectDir, ["rev-parse", branch]));
+});
+
 // #497 F3.2: finishing a combine Publish started pushes the change but never publishes it.
 test("a combine started by Publish pushes but publishes nothing, and Publish is offered again", async ({ page, orso }) => {
   // An unprotected main, so Publish needs no approval (drafts instead of tasks, F6.2).

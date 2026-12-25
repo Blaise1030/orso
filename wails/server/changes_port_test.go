@@ -249,7 +249,7 @@ func changesRemoteTasksProject(t *testing.T, gitURL string) *changesProject {
 		t.Fatal(err)
 	}
 	changesCommitFile(t, p.dir, "launch.md", "launch\n")
-	if err := changes.Push(p.dir, c.Branch, nil); err != nil {
+	if err := changes.Push(p.dir, c.Branch, c.Branch, nil); err != nil {
 		t.Fatal(err)
 	}
 	changesPushTeammateBranch(t, p, "content/fix-typo", "typo.md")
