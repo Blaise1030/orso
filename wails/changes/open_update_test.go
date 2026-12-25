@@ -116,6 +116,30 @@ func TestOpeningLeavesAConflictingDraftAndSaysNothing(t *testing.T) {
 	}
 }
 
+func TestOpeningLeavesTheOpenDraftWhenItConflicts(t *testing.T) {
+	o := openable(t)
+	clash := changeWithEdit(t, o.dir, "Clash", "news.md", "mine\n")
+	tip := rev(t, o.dir, clash)
+	pushToRemoteMain(t, o.tmp, "news.md", "fresh\n")
+	if got := o.open(); len(got) != 0 || rev(t, o.dir, clash) != tip || len(o.svc.Conflicts.List("site")) != 0 {
+		t.Fatal(got)
+	}
+	if read(t, filepath.Join(o.dir, "news.md")) != "mine\n" || gitCLI(t, o.dir, "status", "--porcelain") != "" || exists(filepath.Join(o.dir, ".git", "MERGE_HEAD")) {
+		t.Fatal("the open draft's files were touched")
+	}
+}
+
+func TestOpeningUpdatesOnlyDrafts(t *testing.T) {
+	o := openable(t)
+	draft := changeWithEdit(t, o.dir, "First", "first.md", "one\n")
+	gitCLI(t, o.dir, "branch", "feature/x", draft)
+	tip := rev(t, o.dir, "feature/x")
+	pushToRemoteMain(t, o.tmp, "news.md", "fresh\n")
+	if got := o.open(); !slices.Equal(branchNames(got), []string{draft}) || rev(t, o.dir, "feature/x") != tip {
+		t.Fatal(got)
+	}
+}
+
 func TestOpeningLeavesTheOpenDraftWithUnsavedEdits(t *testing.T) {
 	for name, file := range map[string]string{"an edited entry": "open.md", "a new entry": "new.md"} {
 		t.Run(name, func(t *testing.T) {
@@ -306,6 +330,51 @@ func TestUndoLeavesTheOpenDraftWithUnsavedEditsOrDuringATurn(t *testing.T) {
 	}
 }
 
+func TestUndoLeavesADraftInACombine(t *testing.T) {
+	o := openable(t)
+	other := changeWithEdit(t, o.dir, "Other", "other.md", "other\n")
+	draft := changeWithEdit(t, o.dir, "First", "first.md", "one\n")
+	pushToRemoteMain(t, o.tmp, "news.md", "fresh\n")
+	drafts := o.open()
+	clash := pushToRemoteMain(t, o.tmp, "first.md", "theirs\n")
+	gitCLI(t, o.dir, "fetch", "-q", "origin")
+	must(o.svc.Conflicts.Start(o.dir, "site", draft, clash))
+	undone, kept := o.undo(drafts)
+	if !slices.Equal(undone, []string{other}) || !slices.Equal(kept, []string{draft}) || rev(t, o.dir, draft) != drafts[draft] {
+		t.Fatal(undone, kept)
+	}
+}
+
+func TestUndoLeavesADraftOpenInAnotherWorktree(t *testing.T) {
+	o := openable(t)
+	elsewhere := changeWithEdit(t, o.dir, "Elsewhere", "first.md", "one\n")
+	changeWithEdit(t, o.dir, "Other", "other.md", "other\n")
+	pushToRemoteMain(t, o.tmp, "news.md", "fresh\n")
+	drafts := o.open()
+	wt := filepath.Join(o.tmp, "wt")
+	gitCLI(t, o.dir, "worktree", "add", "-q", wt, elsewhere)
+	_, kept := o.undo(drafts)
+	if !slices.Equal(kept, []string{elsewhere}) || rev(t, o.dir, elsewhere) != drafts[elsewhere] || gitCLI(t, wt, "status", "--porcelain") != "" {
+		t.Fatal(kept)
+	}
+}
+
+func TestAnUndoneUpdateIsNotRedoneAfterMoreWork(t *testing.T) {
+	o := openable(t)
+	draft := changeWithEdit(t, o.dir, "First", "first.md", "one\n")
+	main := pushToRemoteMain(t, o.tmp, "news.md", "fresh\n")
+	o.undo(o.open())
+	commitFile(t, o.dir, "first.md", "more\n", "more work")
+	tip := rev(t, o.dir, draft)
+	if got := o.open(); len(got) != 0 || rev(t, o.dir, draft) != tip {
+		t.Fatal("redid an undone update", got)
+	}
+	// Get latest is the writer asking, so it isn't held back.
+	if s, v := o.call("POST", "/api/changes/update", map[string]any{"project": "site"}); s != 200 || !holds(t, o.dir, draft, tip, main) {
+		t.Fatal(s, v)
+	}
+}
+
 func TestAnUndoneUpdateIsNotRedoneUntilMainMoves(t *testing.T) {
 	o := openable(t)
 	draft := changeWithEdit(t, o.dir, "First", "first.md", "one\n")
@@ -353,12 +422,14 @@ func TestOpeningSkipsOnlyDraftsSentForReview(t *testing.T) {
 		pull   *fakePR
 		mode   string
 		out    bool // signed out
+		ahead  bool // the draft has work the pull request lacks
 		update bool
 	}{
 		{name: "no pull request", update: true},
 		{name: "a GitHub draft", pull: &fakePR{Draft: true}, update: true},
 		{name: "closed", pull: &fakePR{State: "closed"}, update: true},
 		{name: "ready for review", pull: &fakePR{}},
+		{name: "ready for review, with newer work here", pull: &fakePR{}, ahead: true},
 		{name: "published", pull: &fakePR{Merged: true}},
 		{name: "GitHub failing", mode: "fail"},
 		{name: "signed out", out: true},
@@ -366,6 +437,9 @@ func TestOpeningSkipsOnlyDraftsSentForReview(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			p := newGHProject(t)
 			tip := rev(t, p.dir, branch)
+			if c.ahead {
+				commitFile(t, p.dir, "launch.md", "more\n", "more work")
+			}
 			unshared := changeWithEdit(t, p.dir, "Unshared", "unshared.md", "mine\n")
 			main := pushTeammateMain(t, p.tmp, p.remote)
 			pulls := []fakePR{}
@@ -406,6 +480,12 @@ func TestOpeningWaitsNoLongerThanTheLimitForASilentGitHub(t *testing.T) {
 	tip := rev(t, p.dir, "content/launch")
 	pushTeammateMain(t, p.tmp, p.remote)
 	p.gh.set("hang")
+	// The fetch uses up most of the limit; the pull request lookup gets only what is left.
+	slow := filepath.Join(p.tmp, "slow-upload-pack")
+	if err := os.WriteFile(slow, []byte("#!/bin/sh\nsleep 3\nexec git-upload-pack \"$@\"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	gitCLI(t, p.dir, "config", "remote.origin.uploadpack", slow)
 	start := time.Now()
 	if got := openProject(t, p.app); len(got) != 0 || rev(t, p.dir, "content/launch") != tip {
 		t.Fatal(got)

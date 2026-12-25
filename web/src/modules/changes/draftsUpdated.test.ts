@@ -68,13 +68,15 @@ describe("drafts updated on opening", () => {
   });
 
   it("undoes exactly that update, then shows the files as they were", async () => {
-    const { undoDraftUpdate, reload } = await setup(allBack);
+    const { undoDraftUpdate, reload, listChanges } = await setup(allBack);
     await draftsUpdated("site", [A, B]);
     reload.mockClear();
+    listChanges.mockClear();
     undo();
     await flushPromises();
     expect(undoDraftUpdate).toHaveBeenCalledWith("site", { "content/a": "a2", "content/b": "b2" });
     expect(reload).toHaveBeenCalledTimes(1);
+    expect(listChanges).toHaveBeenCalledWith("site");
     expect(h.info).toHaveBeenCalledTimes(1);
   });
 
