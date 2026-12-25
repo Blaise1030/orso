@@ -45,9 +45,9 @@ function git(cwd: string, args: string[]): string {
   ).trim();
 }
 
-/** Start a new entry in `collection` with `slug` as its address. */
-async function newEntry(page: Page, collection: string, slug: string) {
-  await unfold(page.locator(`[data-collection-name="${collection}"]`));
+/** Start a new note with `slug` as its address. The panel stays on the tab last used, so go to the form. */
+async function newNote(page: Page, slug: string) {
+  await unfold(page.locator('[data-collection-name="notes"]'));
   await page.getByTestId("content-new-entry").click();
   await openEntryTab(page, "Form");
   await expect(page.getByTestId("field-title")).toHaveValue("Untitled");
@@ -101,7 +101,7 @@ test("a new entry's images are uploaded when it is saved, and kept in the editor
   await openTab(page, "content");
 
   // The daemon refuses the bytes: the entry stays open with its image, and nothing is written.
-  await newEntry(page, "notes", "cats");
+  await newNote(page, "cats");
   await addFieldImage(page, "cover", "cover.png", BMP);
   const before = git(projectDir, ["rev-parse", branch]);
   await saveAndExpect(page, 400);
@@ -124,14 +124,15 @@ test("a new entry's images are uploaded when it is saved, and kept in the editor
   expectImage("src/assets/notes/cats/cat.png");
 
   // An image in an item of a new list file.
-  await newEntry(page, "teams", "crew");
+  await unfold(page.locator('[data-collection-name="teams"]'));
+  await page.getByTestId("content-new-entry").click();
   await addFieldImage(page, "photo", "ann.png");
   await saveAndExpect(page, 200);
-  expect(JSON.parse(saved("content/teams/crew.json"))).toEqual([{ title: "Untitled", photo: "../../src/assets/teams/crew/ann.png" }]);
-  expectImage("src/assets/teams/crew/ann.png");
+  expect(JSON.parse(saved("content/teams/untitled.json"))).toEqual([{ title: "Untitled", photo: "../../src/assets/teams/untitled/ann.png" }]);
+  expectImage("src/assets/teams/untitled/ann.png");
 
   // New draft saves the open new entry, images included, on the draft it leaves.
-  await newEntry(page, "notes", "dogs");
+  await newNote(page, "dogs");
   await addFieldImage(page, "cover", "cover.png");
   await addBodyImage(page, "dog.png", "A dog");
   await page.keyboard.press("ControlOrMeta+n");
