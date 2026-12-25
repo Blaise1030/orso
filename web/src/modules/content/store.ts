@@ -433,7 +433,8 @@ export const useContentStore = defineStore("content", () => {
   function recordFailure(err: unknown, branch?: string, failed: FailedAction | null = SAVE, scope: Scope = { project: projectId.value, entryId: entry.value?.id }) {
     // A failure that stays inline closes an earlier toast of this action: the two would disagree.
     if (err instanceof ApiError) {
-      if (err.code === "CHANGE_REQUIRED") { needsChange.value = true; dismissFailure(failed); }
+      // Only what is still open can be retried on a draft.
+      if (err.code === "CHANGE_REQUIRED") { if (inScope(scope)) needsChange.value = true; dismissFailure(failed); }
       else if (err.reason === "branch_changed" || err.reason === "stale_content") { conflict.value = { reason: err.reason, message: err.message, ...(branch ? { branch } : {}) }; dismissFailure(failed); }
       else if (err.details?.some(d => Array.isArray(d.path))) {
         fieldErrors.value = Object.fromEntries(err.details.filter(d => Array.isArray(d.path)).map(d => [d.path.join("."), d.message]));
@@ -442,9 +443,10 @@ export const useContentStore = defineStore("content", () => {
       } else toastFailure(failed, err.message, scope);
     } else toastFailure(failed, errorMessage(err), scope);
   }
+  const inScope = (scope: Scope) => projectId.value === scope.project && (scope.entryId === undefined || entry.value?.id === scope.entryId);
   function dismissFailure(failed: FailedAction | null) { if (failed) toast.dismiss(failed.id); }
   function toastFailure(failed: FailedAction | null, reason: string, scope: Scope) {
-    if (!failed || projectId.value !== scope.project || (scope.entryId !== undefined && entry.value?.id !== scope.entryId)) return;
+    if (!failed || !inScope(scope)) return;
     toast.error(failed.title, { id: failed.id, description: reason });
   }
   /** Rename the open entry from its slug; a dirty draft is saved first and a refusal on main resumes after Create Change. */
@@ -503,7 +505,7 @@ export const useContentStore = defineStore("content", () => {
       }
       lifecycle.value = null; resumeAction = "save";
     } catch (err) {
-      recordFailure(err, branch, null);
+      recordFailure(err, branch, null, { project: saved.id, entryId: saved.entryId });
       if (!needsChange.value) l.error = errorMessage(err);
       throw err;
     } finally { l.busy = false; }
@@ -620,7 +622,7 @@ export const useContentStore = defineStore("content", () => {
       try { entries.value = await daemon.api.listContentEntries(id, saved.collection); } catch { /* the next refresh lists it */ }
       return saved;
     } catch (err) {
-      recordFailure(err, branch, CREATE);
+      recordFailure(err, branch, CREATE, { project: id });
       if (!needsChange.value) c.error = errorMessage(err);
       throw err;
     } finally { c.busy = false; }

@@ -87,7 +87,11 @@ watch(() => store.needsChange, async needs => {
     if (openForm() === refused) await resume(draft);
   } finally { startingDraft = false; }
 });
-const openForm = () => `${store.projectId}/${formKey.value}`;
+/** What is open, whichever of the languages kept in its one file is shown. */
+const openForm = () => {
+  const locale = openEntryCollection.value?.i18n?.scheme === "fields" ? "" : store.entry?.locale;
+  return JSON.stringify([store.projectId, store.creating ? store.entry?.collection : entryKey.value, locale]);
+};
 /** The entry's saved title (a new entry's typed one), else its readable slug. */
 function draftName(): string {
   const title = store.creating ? store.draftFields.title : store.entry?.fields?.title;
