@@ -336,6 +336,7 @@ describe("NewProjectDialog, on GitHub", () => {
     const createGithubRepo = vi.fn().mockRejectedValueOnce(refusedCreate).mockImplementation(() => made.answer);
     await open({ createGithubRepo });
     await create();
+    expect(button("Retry"), "a Retry button").toBeDefined();
     const retry = button("Retry")!;
     retry.click();
     retry.click();
