@@ -636,7 +636,7 @@ async function sendNow(text: string): Promise<boolean> {
       clampWindow();
     }
     // On the Live site the message starts a draft named after it, and is sent once that exists.
-    const typed = splitPageContext(splitAttachments(trimmed).text).text;
+    const typed = splitAttachments(splitPageContext(trimmed).text).text;
     await onDraft(props.projectId, chatDraftName(typed), changes.defaultBranch, async () => {
       try { await daemon.api.sendChatMessage(props.projectId, id, trimmed); }
       catch (e) { refused = e instanceof ApiError && e.code === "CHANGE_REQUIRED"; throw e; }
