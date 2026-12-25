@@ -89,7 +89,7 @@
       "secondary": "Watch the tour",
       "note": "Free and open source · Your content stays in GitHub",
       "landingAlt": "Orso previewing a pottery site at desktop, tablet and mobile sizes, with the assistant's chat beside it.",
-      "shotAlt": "Orso previewing an architecture studio’s site with the introduction selected and shortened by the assistant.",
+      "shotAlt": "Orso previewing a pottery site, with the assistant's chat beside it after shortening the introduction.",
       "tour": {
         "label": "Product tour",
         "pause": "Pause",
@@ -852,7 +852,7 @@
     },
     "socialCard": "Social card",
     "socialCardNote": "1200 × 675 PNG, used when a link to the site is shared.",
-    "socialCardAlt": "Orso windows editing a launch-week page and previewing a furniture site",
+    "socialCardAlt": "Orso windows editing a launch-week page and previewing a pottery site",
     "download": "Download {format}",
     "usageTitle": "Using the brand",
     "usage": {
