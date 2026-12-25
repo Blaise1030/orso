@@ -1,8 +1,11 @@
+import { execFileSync } from "node:child_process";
+
 import { expect, test } from "../../fixtures/orso";
 
 // ControlOrMeta is Playwright's "Mod": ⌘ on a Mac, Ctrl elsewhere, as the app reads it.
-test("a project's tabs, New task, chat and Reviews switch from the keyboard", async ({ page, orso }) => {
-  const { origin, token, projectId } = orso;
+test("a project's tabs, New draft, chat and Reviews switch from the keyboard", async ({ page, orso }) => {
+  const { origin, token, projectId, projectDir } = orso;
+  const branch = () => execFileSync("git", ["branch", "--show-current"], { cwd: projectDir, encoding: "utf8" }).trim();
   await page.goto(`${origin}/?t=${token}`);
   await page.goto(`${origin}/p/${projectId}/preview`);
   await expect(page.getByTestId("project-rail")).toBeVisible({ timeout: 60_000 });
@@ -11,11 +14,9 @@ test("a project's tabs, New task, chat and Reviews switch from the keyboard", as
   await page.keyboard.press("ControlOrMeta+2");
   await expect(page).toHaveURL(/\/p\/[^/]+\/content/);
 
-  // F2.2: Mod+N opens the New task dialog.
+  // F2.2: Mod+N starts a draft.
   await page.keyboard.press("ControlOrMeta+n");
-  await expect(page.getByRole("dialog", { name: "New task" })).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("dialog", { name: "New task" })).toHaveCount(0);
+  await expect(page.getByTestId("active-change")).toHaveText("New draft", { timeout: 30_000 });
 
   // F2.3: Mod+J hides the chat, then shows it again.
   await expect(page.getByTestId("agent-panel")).toBeVisible();
@@ -35,11 +36,9 @@ test("a project's tabs, New task, chat and Reviews switch from the keyboard", as
   await expect(page).toHaveURL(/\/p\/[^/]+\/review/);
   await expect(page.getByTestId("rail-tabs")).toHaveCount(0);
 
-  // F2.2 in Reviews: the same dialog opens there too, though Reviews has no New task button.
+  // F2.2 in Reviews: it starts one there too, though Reviews has no switcher.
   await page.keyboard.press("ControlOrMeta+n");
-  await expect(page.getByRole("dialog", { name: "New task" })).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("dialog", { name: "New task" })).toHaveCount(0);
+  await expect.poll(branch, { timeout: 30_000 }).toBe("content/new-draft-2");
 
   // F2.4 again: back to My work, on the tab it left.
   await page.keyboard.press("ControlOrMeta+Shift+r");
@@ -47,7 +46,7 @@ test("a project's tabs, New task, chat and Reviews switch from the keyboard", as
 });
 
 test("project shortcuts do nothing on the Projects page or App settings", async ({ page, orso }) => {
-  const { origin, token } = orso;
+  const { origin, token, projectDir } = orso;
   await page.goto(`${origin}/?t=${token}`);
   await expect(page.getByTestId("project-grid")).toBeVisible();
 
@@ -61,7 +60,6 @@ test("project shortcuts do nothing on the Projects page or App settings", async 
   });
   const keys = ["ControlOrMeta+n", "ControlOrMeta+j", "ControlOrMeta+Shift+r", "ControlOrMeta+1"];
   for (const key of keys) await page.keyboard.press(key);
-  await expect(page.getByRole("dialog", { name: "New task" })).toHaveCount(0);
   await expect(page.getByTestId("project-grid")).toBeVisible();
   await expect(page).toHaveURL(/\/(\?|$)/);
 
@@ -70,8 +68,9 @@ test("project shortcuts do nothing on the Projects page or App settings", async 
   await expect(page.getByTestId("app-settings-search")).toBeVisible();
   const settingsUrl = page.url();
   for (const key of keys) await page.keyboard.press(key);
-  await expect(page.getByRole("dialog", { name: "New task" })).toHaveCount(0);
   expect(page.url()).toBe(settingsUrl);
+  // No draft was started.
+  expect(execFileSync("git", ["branch", "--list", "content/*"], { cwd: projectDir, encoding: "utf8" })).toBe("");
   // None of the eight presses was cancelled, so the browser keeps its own meaning for them.
   expect(await page.evaluate(() => (window as unknown as { __cancelled: boolean[] }).__cancelled)).toEqual(
     Array(8).fill(false),
