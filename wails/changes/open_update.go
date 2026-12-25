@@ -197,7 +197,7 @@ func record(dir string, moves []refMove, main string) error {
 // untouched: the checkout is exactly its commit, new files included. Stricter than ensureClean,
 // since nobody asked for this change: a new entry not saved yet counts as unsaved.
 func untouched(dir string) bool {
-	status, err := git(dir, "status", "--porcelain")
+	status, err := git(dir, "status", "--porcelain", "--untracked-files=normal")
 	return err == nil && strings.TrimSpace(status) == ""
 }
 
