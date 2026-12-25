@@ -227,7 +227,8 @@ func otherWorktrees(dir, current string) (map[string]bool, error) {
 }
 
 // undoUpdates puts each draft back where it was before the update that made commit its tip. One
-// that changed since stays as it is, as do those in busy.
+// that changed since stays as it is, as do those in busy and one whose update is on GitHub: the
+// next share would only bring it back.
 func undoUpdates(dir string, drafts map[string]string, busy map[string]bool, leaveCheckout bool) (undone, kept []string, err error) {
 	undone, kept = []string{}, []string{}
 	l := platform.Lock(dir)
@@ -252,7 +253,7 @@ func undoUpdates(dir string, drafts map[string]string, busy map[string]bool, lea
 		}
 		delete(drafts, b)
 		from, to, _ := lastUpdate(dir, b)
-		if to == "" || to != commit || !TipIs(dir, b, to) || busy[b] || elsewhere[b] || current == "" ||
+		if to == "" || to != commit || !TipIs(dir, b, to) || isAncestor(dir, to, "refs/remotes/origin/"+b) || busy[b] || elsewhere[b] || current == "" ||
 			b == current && (leaveCheckout || !untouched(dir)) {
 			kept = append(kept, b)
 			continue
