@@ -16,7 +16,7 @@ import (
 func sharedChange(t *testing.T, work, title, file string) string {
 	c := must(Create(work, title))
 	commitFile(t, work, file, title+"\n", "checkpoint: "+file)
-	must(0, Push(work, c.Branch, nil))
+	must(0, Push(work, c.Branch, c.Branch, nil))
 	return c.Branch
 }
 

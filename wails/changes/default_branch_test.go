@@ -248,7 +248,7 @@ func TestCleanupOfAMergedTaskReturnsToTheUpdatedMaster(t *testing.T) {
 	work := masterClone(t, tmp)
 	c := must(Create(work, "New post: Ship"))
 	commitFile(t, work, "ship.md", "ship\n", "edit ship.md")
-	must(0, Push(work, c.Branch, nil))
+	must(0, Push(work, c.Branch, c.Branch, nil))
 	// Merged on GitHub: the remote master takes the branch.
 	push := teammate(t, tmp)
 	gitCLI(t, push, "fetch", "-q", "origin")

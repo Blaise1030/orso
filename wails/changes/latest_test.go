@@ -311,7 +311,7 @@ func TestGetLatestBringsSquashMergedWorkIntoTheOtherChanges(t *testing.T) {
 	work := latestClone(t, tmp)
 	published := changeWithEdit(t, work, "Published", "published.md", "one\n")
 	commitFile(t, work, "published.md", "one, edited\n", "checkpoint: edit")
-	must(0, Push(work, published, nil))
+	must(0, Push(work, published, published, nil))
 	open := changeWithEdit(t, work, "Open", "open.md", "two\n")
 	openBefore := rev(t, work, open)
 	remote := squashOnRemote(t, tmp, published)

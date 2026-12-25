@@ -367,12 +367,12 @@ func TestPushSendsAMarkedBranchAndRefusesAnUnmarkedOne(t *testing.T) {
 	work, remote, _ := workWithFeature(t, t.TempDir())
 	must(PickUp(work, "feature/x", nil))
 	edit(t, work, "more.md", "more\n")
-	must(0, Push(work, "feature/x", nil))
+	must(0, Push(work, "feature/x", "feature/x", nil))
 	if rev(t, remote, "refs/heads/feature/x") != rev(t, work, "feature/x") {
 		t.Fatal("not pushed")
 	}
 	gitCLI(t, work, "checkout", "-q", "-b", "fix/foo", "main")
-	if err := Push(work, "fix/foo", nil); code(err) != "BADREQ" || refExists(remote, "refs/heads/fix/foo") {
+	if err := Push(work, "fix/foo", "fix/foo", nil); code(err) != "BADREQ" || refExists(remote, "refs/heads/fix/foo") {
 		t.Fatal(err)
 	}
 }

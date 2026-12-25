@@ -15,6 +15,7 @@ import { ApiError } from "@/infrastructure";
 import { useAssistantStore } from "@/modules/assistant";
 import ProtectionHint from "./ProtectionHint.vue";
 import PrTitleSheet from "./PrTitleSheet.vue";
+import WorkflowChangesDialog from "./WorkflowChangesDialog.vue";
 import { getLatest } from "./getLatest";
 import { mergeState, PR_STATE_LABEL } from "./prStatus";
 import { useChangesStore } from "./store";
@@ -333,6 +334,7 @@ function openChanges() {
     @update:open="(o: boolean) => !o && (titleFor = null)"
     @confirm="onTitle"
   />
+  <WorkflowChangesDialog :project-id="projectId" />
   <ConnectGithubDialog
     v-if="connect"
     :open="true"
