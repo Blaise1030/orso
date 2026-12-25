@@ -198,6 +198,10 @@ func updateDrafts(dir, main string, ready map[string]bool, agentIn func() bool, 
 	if open == nil || inUse() { // asked again: the writer may have kept typing
 		return updated, nil
 	}
+	// merge moves whatever is checked out, so look once more right before it.
+	if now, err := currentBranch(dir); err != nil || now != current {
+		return updated, err
+	}
 	return updated, move([]refMove{*open}, func() error {
 		// Plain --ff-only would replace an ignored file (a local .env) that main now has.
 		_, err := git(dir, "merge", "--ff-only", "--no-overwrite-ignore", open.new)

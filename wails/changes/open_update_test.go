@@ -717,3 +717,26 @@ func TestCleanupKeepsWorkSavedWhileItWaits(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// The last moment a terminal can switch away: after the other drafts moved, before the open one.
+func TestOpeningNeverMovesMainToTheOpenDraft(t *testing.T) {
+	o := openable(t)
+	other := changeWithEdit(t, o.dir, "Other", "other.md", "other\n")
+	draft := changeWithEdit(t, o.dir, "Open", "open.md", "open\n")
+	tip := rev(t, o.dir, draft)
+	pushToRemoteMain(t, o.tmp, "news.md", "fresh\n")
+	gitCLI(t, o.dir, "fetch", "-q", "origin")
+	remote, local := rev(t, o.dir, "origin/main"), rev(t, o.dir, "main")
+	switched := false
+	agentIn := func() bool {
+		if isAncestorCLI(o.dir, remote, other) {
+			gitCLI(t, o.dir, "checkout", "-q", "main")
+			switched = true
+		}
+		return false
+	}
+	updated, _ := updateDrafts(o.dir, remote, map[string]bool{other: true, draft: true}, agentIn, time.Now().Add(time.Minute))
+	if !switched || len(updated) != 1 || updated[0].Branch != other || rev(t, o.dir, "main") != local || rev(t, o.dir, draft) != tip {
+		t.Fatal(switched, updated, rev(t, o.dir, "main"), local)
+	}
+}

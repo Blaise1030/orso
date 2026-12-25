@@ -298,13 +298,12 @@ func Cleanup(dir, branch string, pr PRMerge, env []string) (mainUpdated bool, er
 	if _, err := git(dir, "branch", "-D", branch); err != nil {
 		return false, err
 	}
-	unlock() // the push below waits on GitHub
 	// Best effort: delete the merged branch on GitHub too, but only while it is where we last
 	// saw it (a lease), so someone's newer push is never thrown away.
-	if remote {
-		if pushed, err := revParse(dir, "refs/remotes/origin/"+branch); err == nil {
-			_, _ = run(dir, env, "push", "--force-with-lease=refs/heads/"+branch+":"+pushed, "origin", ":refs/heads/"+branch)
-		}
+	pushed, seen := revParse(dir, "refs/remotes/origin/"+branch)
+	unlock() // the push waits on GitHub
+	if remote && seen == nil {
+		_, _ = run(dir, env, "push", "--force-with-lease=refs/heads/"+branch+":"+pushed, "origin", ":refs/heads/"+branch)
 	}
 	return fetched || !remote, nil
 }
