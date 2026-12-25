@@ -100,6 +100,14 @@ describe("drafts updated on opening", () => {
     expect(h.error).toHaveBeenCalledWith("offline");
   });
 
+  it("names the project when the writer has moved on, and leaves the note of the one they're in", async () => {
+    await setup(allBack);
+    await draftsUpdated("site", [A]);
+    await draftsUpdated("old", [B], "Old site");
+    expect(h.info.mock.calls.map((c) => c[1].description)).toEqual([undefined, "In Old site"]);
+    expect(h.info.mock.calls[0][1].id).not.toBe(h.info.mock.calls[1][1].id);
+  });
+
   it("undoes in its own project after the writer moved to another, without touching that one's views", async () => {
     const { undoDraftUpdate, reload, listChanges } = await setup(allBack);
     await draftsUpdated("site", [A]);

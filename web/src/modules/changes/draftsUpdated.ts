@@ -4,12 +4,14 @@ import { useDaemon } from "@/core/daemon";
 import type { DraftUpdate } from "@/core/types";
 import { useChangesStore } from "./store";
 
-const TOAST_ID = "changes-drafts-updated";
 /** Longer than a plain note: this is the only place to undo it. */
 const UNDO_MS = 15_000;
 
-/** Opening `projectId` brought the live site into `drafts`: say so, offer Undo and show the result. */
-export async function draftsUpdated(projectId: string, drafts: DraftUpdate[] | undefined) {
+/**
+ * Opening `projectId` brought the live site into `drafts`: say so, offer Undo and show the result.
+ * `elsewhere` names that project when the writer has moved to another one since.
+ */
+export async function draftsUpdated(projectId: string, drafts: DraftUpdate[] | undefined, elsewhere?: string) {
   if (!drafts?.length) return;
   const store = useChangesStore();
   const { api } = useDaemon();
@@ -25,7 +27,8 @@ export async function draftsUpdated(projectId: string, drafts: DraftUpdate[] | u
   }
 
   toast.info("Updated with the latest site changes", {
-    id: TOAST_ID,
+    id: `changes-drafts-updated-${projectId}`,
+    description: elsewhere && `In ${elsewhere}`,
     duration: UNDO_MS,
     actions: [{ label: "Undo", onClick: () => void undo() }],
   });

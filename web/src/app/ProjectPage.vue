@@ -121,7 +121,10 @@ let pullRun = 0;
 function pullMain(id: string, hold: boolean) {
   const run = ++pullRun;
   if (hold) pulling.value = true;
-  void daemon.api.pullMain(id).then((r) => void draftsUpdated(id, r.drafts)).catch(() => undefined).finally(() => {
+  void daemon.api.pullMain(id).then((r) => {
+    const elsewhere = id === props.id ? undefined : projects.projects.find((p) => p.id === id)?.name;
+    void draftsUpdated(id, r.drafts, elsewhere);
+  }).catch(() => undefined).finally(() => {
     if (run === pullRun) pulling.value = false;
   });
 }

@@ -364,6 +364,16 @@ describe("ProjectPage", () => {
     expect(w.find("[data-testid='workspace']").exists()).toBe(true);
   });
 
+  it("names the project whose drafts were updated after the writer moved to another", async () => {
+    let done!: (v: unknown) => void;
+    const pullMain = vi.fn((id: string) => (id === "a" ? new Promise((resolve) => (done = resolve)) : Promise.resolve({ updated: false })));
+    const w = await mountAt("/p/a/preview", { listProjects: vi.fn(async () => [project("a"), project("b")]), pullMain });
+    await w.setProps({ id: "b" });
+    done({ updated: true, drafts: [{ branch: "content/a", title: "A", commit: "a2" }] });
+    await flushPromises();
+    expect(h.toastInfo).toHaveBeenCalledWith("Updated with the latest site changes", expect.objectContaining({ description: "In Site a" }));
+  });
+
   it("keeps the workspace while it pulls the next project's main, when switching projects", async () => {
     const pullMain = vi.fn(async (id: string) => (id === "a" ? { updated: false } : new Promise<never>(() => {})));
     h.daemon = createFakeDaemon({ listProjects: vi.fn(async () => [project("a"), project("b")]), ...systemGit, pullMain });
