@@ -39,8 +39,8 @@ func (s *Service) updateDraftsOnOpen(id string, p platform.Project, deadline tim
 	if err != nil {
 		return nil
 	}
-	inReview := s.maybeInReview(p, draftsWithout(p.Dir, main), deadline)
-	// A Get latest or a push is running, and may be waiting on GitHub: don't wait for it.
+	// A Get latest or a push is running, and may be waiting on GitHub: don't wait for it. Held from
+	// here on, so no draft is shared between asking about it and moving it.
 	if !s.updates.TryLock() {
 		return nil
 	}
@@ -48,7 +48,8 @@ func (s *Service) updateDraftsOnOpen(id string, p platform.Project, deadline tim
 	if len(s.Conflicts.List(id)) > 0 {
 		return nil
 	}
-	updated, err := updateDrafts(p.Dir, main, inReview, s.anyRunning(id), deadline)
+	ready := s.notInReview(p, draftsWithout(p.Dir, main), deadline)
+	updated, err := updateDrafts(p.Dir, main, ready, s.anyRunning(id), deadline)
 	if err != nil {
 		log.Printf("orso: cannot update every draft of %s on opening it: %v", id, err)
 	}
@@ -68,24 +69,22 @@ func draftsWithout(dir, main string) []string {
 	return list
 }
 
-// maybeInReview: which of branches have, or may have, a pull request past the draft stage. New
-// commits on one could dismiss its approval, so Get latest is left to the writer. A branch never
-// pushed has none; for the others, no answer by deadline counts as yes.
-func (s *Service) maybeInReview(p platform.Project, branches []string, deadline time.Time) map[string]bool {
-	yes := map[string]bool{}
-	if p.Repo == "" {
-		return yes
-	}
+// notInReview: which of branches surely have no pull request past the draft stage. New commits on
+// one could dismiss its approval, so those are left to Get latest. A branch never pushed has none;
+// the others count only when GitHub says so by deadline.
+func (s *Service) notInReview(p platform.Project, branches []string, deadline time.Time) map[string]bool {
+	ready := map[string]bool{}
 	var pushed []string
 	for _, b := range branches {
-		if WasPushed(p.Dir, b) {
+		if p.Repo != "" && mayBeOnGitHub(p.Dir, b) {
 			pushed = append(pushed, b)
-			yes[b] = true
+		} else {
+			ready[b] = true
 		}
 	}
 	left := time.Until(deadline)
 	if len(pushed) == 0 || left <= 0 {
-		return yes
+		return ready
 	}
 	type answer struct {
 		refs []*PRRef
@@ -99,23 +98,30 @@ func (s *Service) maybeInReview(p platform.Project, branches []string, deadline 
 		return answer{refs, all}, nil
 	})
 	if !ok || err != nil || len(got.refs) != len(pushed) {
-		return yes
+		return ready
 	}
 	for i, b := range pushed {
 		if ref := got.refs[i]; ref == nil {
-			yes[b] = !got.all // nil is "no pull request" only when GitHub answered for every branch
+			ready[b] = got.all // nil is "no pull request" only when GitHub answered for every branch
 		} else {
 			// A merged pull request for other commits belongs to an earlier draft of that name.
-			yes[b] = ref.State != PRDraft && ref.State != PRClosed && (ref.State != PRMerged || PRMatches(p.Dir, b, ref.HeadSHA))
+			ready[b] = ref.State == PRDraft || ref.State == PRClosed || ref.State == PRMerged && !PRMatches(p.Dir, b, ref.HeadSHA)
 		}
 	}
-	return yes
+	return ready
 }
 
-// updateDrafts merges main into each draft that takes it cleanly, except those in skip. The
+// mayBeOnGitHub: b was pushed, as far as this clone knows. A single-branch clone keeps no
+// origin/<b>, and a prune drops it, but the upstream set by the push stays.
+func mayBeOnGitHub(dir, b string) bool {
+	upstream, _ := git(dir, "config", "--get", "branch."+b+".merge")
+	return WasPushed(dir, b) || strings.TrimSpace(upstream) == "refs/heads/"+b
+}
+
+// updateDrafts merges main into each draft that takes it cleanly, of those in ready. The
 // checked-out draft moves with its files, and only when nothing in it is unsaved and no agent
 // works in it (leaveCheckout). updated is right even with an error.
-func updateDrafts(dir, main string, skip map[string]bool, leaveCheckout bool, deadline time.Time) (updated []DraftUpdate, err error) {
+func updateDrafts(dir, main string, ready map[string]bool, leaveCheckout bool, deadline time.Time) (updated []DraftUpdate, err error) {
 	l := platform.Lock(dir)
 	l.Lock()
 	defer l.Unlock()
@@ -132,7 +138,7 @@ func updateDrafts(dir, main string, skip map[string]bool, leaveCheckout bool, de
 	var open *refMove
 	for _, b := range draftsWithout(dir, main) {
 		// Merging may wait on a commit-signing prompt, so the limit counts here too.
-		if skip[b] || elsewhere[b] || time.Now().After(deadline) {
+		if !ready[b] || elsewhere[b] || time.Now().After(deadline) {
 			continue
 		}
 		if b == current && (leaveCheckout || !untouched(dir)) {
