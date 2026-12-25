@@ -11,6 +11,7 @@ import { errorMessage } from "@orso/utils";
 import { cn } from "@/lib/utils";
 import ConfirmSwitchDialog from "./ConfirmSwitchDialog.vue";
 import DeleteChangeDialog from "./DeleteChangeDialog.vue";
+import RenameDraftDialog from "./RenameDraftDialog.vue";
 import type { Change } from "@/core/types";
 import type { TaskState } from "./prStatus";
 import { isContentTask, useChangesStore } from "./store";
@@ -38,6 +39,8 @@ const newDraftLabel = computed(() => (assistant.gitReady ? "New draft" : GIT_WAI
 const open = defineModel<boolean>("open", { default: false });
 /** The change awaiting delete confirmation. */
 const toDelete = ref<Change | null>(null);
+/** The draft being renamed. */
+const toRename = ref<Change | null>(null);
 
 async function refresh() {
   try {
@@ -86,6 +89,13 @@ function onDelete(branch: string) {
   toDelete.value = change;
 }
 
+function onRename(branch: string) {
+  const change = store.items.find((c) => c.branch === branch);
+  if (!change) return;
+  open.value = false;
+  toRename.value = change;
+}
+
 async function onNewDraft() {
   open.value = false;
   try {
@@ -110,6 +120,8 @@ interface ChangeRow extends CommandPaletteItem {
   branch?: string;
   /** A `content/*` task that can be deleted; never a task picked up from another branch. */
   deletable?: boolean;
+  /** A draft here: one only on GitHub is named by its pull request. */
+  renamable?: boolean;
   /** A task PR whose branch isn't local yet: picking it fetches it; nothing to delete. */
   remote?: boolean;
 }
@@ -144,6 +156,7 @@ const groups = computed<CommandPaletteGroup<ChangeRow>[]>(() => {
       prState: (c.branch === store.active?.branch && store.status ? store.status.state : c.prState) ?? noAnswer,
       branch: c.branch,
       remote: c.remote === true,
+      renamable: !c.remote,
       deletable: !c.remote && isContentTask(c.branch),
       disabled: busy,
       "data-testid": "change-item",
@@ -228,7 +241,7 @@ const groups = computed<CommandPaletteGroup<ChangeRow>[]>(() => {
       <slot name="aside" />
     </div>
     <div v-else data-testid="changes-menu-content">
-      <ChangeMenu :groups="groups" @delete="onDelete" />
+      <ChangeMenu :groups="groups" @rename="onRename" @delete="onDelete" />
     </div>
   </div>
   <!-- In the header on the live site: the segmented control itself, with the list as its own dropdown. -->
@@ -302,12 +315,14 @@ const groups = computed<CommandPaletteGroup<ChangeRow>[]>(() => {
   >
     <template #content>
       <div data-testid="changes-menu-content">
-        <ChangeMenu :groups="groups" @delete="onDelete" />
+        <ChangeMenu :groups="groups" @rename="onRename" @delete="onDelete" />
       </div>
     </template>
   </UModal>
 
   <ConfirmSwitchDialog />
+
+  <RenameDraftDialog v-model:change="toRename" />
 
   <DeleteChangeDialog v-model:change="toDelete" :project-id="projectId" />
 </template>

@@ -485,6 +485,9 @@ export function createApi(
       json<Change>("POST", `/api/changes/${enc(branch)}/switch`, {
         body: opts?.remote ? { project, remote: true } : { project },
       }),
+    /** Name a draft. `ifNew` renames only one still called "New draft"; the answer is the name it has. */
+    renameChange: (project: string, branch: string, title: string, opts?: { ifNew: boolean }) =>
+      json<Change>("PATCH", `/api/changes/${enc(branch)}`, { body: { project, title, ...opts } }),
     /** Check out the default branch (the live site) without deleting local change branches. */
     leaveChange: (project: string) =>
       json<{ branch: string }>("POST", "/api/changes/leave", { body: { project } }),

@@ -1,3 +1,9 @@
+/** What a draft is called after an entry: its title, else its readable slug. */
+export function entryName(fields: unknown, slug: string): string {
+  const title = (fields as Record<string, unknown> | null | undefined)?.title;
+  return typeof title === "string" && title.trim() ? title.trim() : humanize(slug);
+}
+
 /** An acronym (all capitals, two letters or more) keeps its case in sentence case. */
 const isAcronym = (word: string) => /^[A-Z]{2,}$/.test(word);
 

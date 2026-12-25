@@ -7,7 +7,7 @@ import { stringify } from "yaml";
 import { parseSettings, schemaProblems, type SettingsProblem } from "./settingsLint";
 import { errorMessage } from "@orso/utils";
 import { toast } from "@/lib/toast";
-import { onDraft } from "@/modules/changes";
+import { saveOnDraft } from "@/modules/changes";
 
 export interface SettingsConflict { reason: "stale_content" | "branch_changed"; message: string }
 
@@ -195,7 +195,7 @@ export const useSettingsStore = defineStore("settings", () => {
         project: projectId.value, ...(d.exists ? { hash: d.hash } : {}), source: submitted,
         ...(convertTo.value ? { file: convertTo.value } : {}),
       };
-      const next = await onDraft(update.project, "Site settings", d.branch, branch => daemon.api.saveSettings({ ...update, branch }));
+      const next = await saveOnDraft(update.project, "Site settings", d.branch, branch => daemon.api.saveSettings({ ...update, branch }));
       if (gen !== generation) return next;
       toast.dismiss(SAVE_TOAST);
       // Edits typed while the request was in flight stay in the draft, rebased on the saved file.

@@ -98,7 +98,8 @@ func BranchName(rawTitle string) (string, error) {
 }
 
 func branchExists(dir, name string) bool {
-	return ok(dir, "rev-parse", "--verify", "--quiet", "refs/heads/"+name)
+	// Exact, unlike rev-parse, which also takes "a~1".
+	return ok(dir, "show-ref", "--verify", "--quiet", "refs/heads/"+name)
 }
 
 // uniqueBranch picks base, or base-2, base-3, … until neither a local branch nor origin's copy
@@ -250,7 +251,7 @@ func CreateEnv(dir, rawTitle string, env []string) (*Change, error) {
 	}
 	title, _ := DisplayTitle(rawTitle)
 	// Best effort: the draft already exists, and without its name it reads as its branch.
-	if _, err := git(dir, "config", "branch."+branch+".orsoTitle", title); err != nil {
+	if err := storeTitle(dir, branch, title); err != nil {
 		return &Change{Branch: branch, Title: readableBranch(branch)}, nil
 	}
 	return &Change{Branch: branch, Title: title}, nil
@@ -274,6 +275,39 @@ func branchTitle(dir, branch string) string {
 		return t
 	}
 	return readableBranch(branch)
+}
+
+// maxTitle: a draft's name becomes its pull request's title, which GitHub caps at 256 characters.
+const maxTitle = 256
+
+// Rename stores title as the draft's name, on one line. ifNew leaves a draft that isn't called
+// "New draft" any more as it is. The branch keeps its name.
+func Rename(dir, branch, title string, ifNew bool) (*Change, error) {
+	title = strings.Join(strings.Fields(title), " ")
+	if title == "" {
+		return nil, platform.BadReq("Give the draft a name.")
+	}
+	if utf8.RuneCountInString(title) > maxTitle {
+		return nil, platform.BadReq("The name is too long: use at most 256 characters.")
+	}
+	l := platform.Lock(dir)
+	l.Lock()
+	defer l.Unlock()
+	change, err := Get(dir, branch)
+	if err != nil || ifNew && storedTitle(dir, branch) != newDraftTitle {
+		return change, err
+	}
+	if err := storeTitle(dir, branch, title); err != nil {
+		return nil, err
+	}
+	change.Title = title
+	return change, nil
+}
+
+// storeTitle: "--" keeps a name like "-5% sale" from being read as an option.
+func storeTitle(dir, branch, title string) error {
+	_, err := git(dir, "config", "--", "branch."+branch+".orsoTitle", title)
+	return err
 }
 
 // storedTitle is the name stored on branch, "" for a task from before names were stored.

@@ -142,6 +142,7 @@ var rustRoutes = []struct{ method, path string }{
 	{"POST", "/api/changes/conflicts/site/sync"},
 	{"POST", "/api/changes/conflicts/site/sync/c1/end"},
 	{"DELETE", "/api/changes/content-x"},
+	{"PATCH", "/api/changes/content-x"},
 	{"POST", "/api/changes/content-x/switch"},
 	{"POST", "/api/changes/content-x/share"},
 	{"GET", "/api/changes/content-x/status"},

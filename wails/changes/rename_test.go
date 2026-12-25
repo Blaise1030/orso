@@ -1,0 +1,119 @@
+package changes
+
+import (
+	"strings"
+	"testing"
+)
+
+const renameLaunch = "/api/changes/content%2Flaunch"
+
+// F4.4: a rename replaces the name the draft was started with, everywhere it is read, whatever its
+// pull request is called on GitHub. The branch keeps its name (F4.5).
+func TestRenameReplacesTheDraftsNameWhereverItIsRead(t *testing.T) {
+	p := newGHProject(t) // on content/launch, named "Launch"
+	p.gh.set("", fakePR{Number: 7, Title: "Launch party", Branch: "content/launch", SHA: rev(t, p.dir, "content/launch")})
+	before := allRefs(t, p.dir)
+
+	s, v := p.call("PATCH", renameLaunch, map[string]any{"project": "site", "title": "  Spring sale "})
+	if s != 200 || v["branch"] != "content/launch" || v["title"] != "Spring sale" {
+		t.Fatal(s, v)
+	}
+	if after := allRefs(t, p.dir); after != before {
+		t.Fatalf("a rename moved a branch:\n%s\n%s", before, after)
+	}
+	if _, row := listRow(t, p); row["branch"] != "content/launch" || row["title"] != "Spring sale" {
+		t.Fatal(row)
+	}
+	if _, v := p.call("GET", "/api/changes/active?project=site", nil); v["title"] != "Spring sale" {
+		t.Fatal(v)
+	}
+	if s, v := p.call("POST", renameLaunch+"/share", map[string]any{"project": "site"}); s != 200 || v["title"] != "Spring sale" {
+		t.Fatal(s, v)
+	}
+	must(Create(p.dir, "Other"))
+	if got := must(Switch(p.dir, "content/launch")); got.Title != "Spring sale" {
+		t.Fatal(got)
+	}
+}
+
+// F4.3: ifNew names a New draft once. It never replaces a name the writer gave, whichever window
+// that happened in, and answers with the name the draft has.
+func TestRenameIfNewNamesOnlyADraftStillCalledNewDraft(t *testing.T) {
+	p := newGHProject(t)
+	p.gh.signedIn = false
+	if s, v := p.call("POST", "/api/changes", map[string]any{"project": "site"}); s != 201 {
+		t.Fatal(s, v)
+	}
+	draft := "/api/changes/content%2Fnew-draft"
+	first := map[string]any{"project": "site", "title": "Introducing orso", "ifNew": true}
+	if s, v := p.call("PATCH", draft, first); s != 200 || v["title"] != "Introducing orso" {
+		t.Fatal(s, v)
+	}
+	if s, v := p.call("PATCH", draft, map[string]any{"project": "site", "title": "Site settings", "ifNew": true}); s != 200 || v["title"] != "Introducing orso" {
+		t.Fatal(s, v)
+	}
+	if s, v := p.call("PATCH", draft, map[string]any{"project": "site", "title": "Launch post"}); s != 200 || v["title"] != "Launch post" {
+		t.Fatal(s, v)
+	}
+	if s, v := p.call("PATCH", draft, first); s != 200 || v["title"] != "Launch post" {
+		t.Fatal(s, v)
+	}
+	if got := must(Get(p.dir, "content/new-draft")); got.Title != "Launch post" {
+		t.Fatal(got)
+	}
+}
+
+// What the writer types is the name: not an option for git, not cut at a line break, not stripped
+// of a "New post:" as the title a draft starts with is.
+func TestRenameKeepsWhatWasTyped(t *testing.T) {
+	p := newGHProject(t)
+	for typed, want := range map[string]string{
+		"-5% sale":               "-5% sale",
+		"New: spring colours":    "New: spring colours",
+		"Two\nlines":             "Two lines",
+		strings.Repeat("é", 256): strings.Repeat("é", 256),
+	} {
+		if s, v := p.call("PATCH", renameLaunch, map[string]any{"project": "site", "title": typed}); s != 200 || v["title"] != want {
+			t.Fatal(typed, s, v)
+		}
+		if _, row := listRow(t, p); row["title"] != want {
+			t.Fatal(typed, row)
+		}
+	}
+}
+
+func TestRenameRefusesWhatItCannotName(t *testing.T) {
+	p := newGHProject(t)
+	for _, c := range []struct {
+		name, path string
+		body       map[string]any
+		status     int
+	}{
+		{"no title", renameLaunch, map[string]any{"project": "site"}, 400},
+		{"blank title", renameLaunch, map[string]any{"project": "site", "title": " \n "}, 400},
+		{"too long", renameLaunch, map[string]any{"project": "site", "title": strings.Repeat("é", 257)}, 400},
+		{"no project", renameLaunch, map[string]any{"title": "A"}, 400},
+		{"unknown project", renameLaunch, map[string]any{"project": "nope", "title": "A"}, 404},
+		{"the live branch", "/api/changes/main", map[string]any{"project": "site", "title": "A"}, 400},
+		{"no such draft", "/api/changes/content%2Fgone", map[string]any{"project": "site", "title": "A"}, 404},
+		{"a commit, not a branch", "/api/changes/content%2Flaunch~0", map[string]any{"project": "site", "title": "A"}, 404},
+	} {
+		if s, v := p.call("PATCH", c.path, c.body); s != c.status || v["error"] == nil {
+			t.Errorf("%s: %d %v", c.name, s, v)
+		}
+	}
+	if _, row := listRow(t, p); row["title"] != "Launch" {
+		t.Fatal(row)
+	}
+}
+
+// A draft started with a name git would read as an option keeps that name too.
+func TestADraftStartedWithADashKeepsItsName(t *testing.T) {
+	work := cloneWithOrigin(t, t.TempDir())
+	if got := must(Create(work, "-5% sale")); got.Title != "-5% sale" {
+		t.Fatal(got)
+	}
+	if got := must(Get(work, "content/5-sale")); got.Title != "-5% sale" {
+		t.Fatal(got)
+	}
+}

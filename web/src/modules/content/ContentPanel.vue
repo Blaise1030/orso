@@ -29,7 +29,7 @@ import MediaLibrary from "./MediaLibrary.vue";
 import ContentNavNodes from "./ContentNavNodes.vue";
 import { filterEntries } from "./entryList";
 import { useEntryView } from "./entryView";
-import { humanize } from "./labels";
+import { entryName, humanize } from "./labels";
 import FrontmatterForm from "./FrontmatterForm.vue";
 import { diffDraft, sameValue } from "./draft";
 import { useContentHistoryStore } from "./history/store";
@@ -94,8 +94,7 @@ const openForm = () => {
 };
 /** The entry's saved title (a new entry's typed one), else its readable slug. */
 function draftName(): string {
-  const title = store.creating ? store.draftFields.title : store.entry?.fields?.title;
-  return typeof title === "string" && title.trim() ? title.trim() : humanize(store.creation?.slug ?? store.entry?.id ?? "untitled");
+  return entryName(store.creating ? store.draftFields : store.entry?.fields, store.creation?.slug ?? store.entry?.id ?? "untitled");
 }
 
 /**

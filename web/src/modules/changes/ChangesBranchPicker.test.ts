@@ -397,6 +397,86 @@ describe("ChangesBranchPicker", () => {
     });
   });
 
+  // F4.4: the writer renames a draft from its row.
+  describe("renaming a draft", () => {
+    const find = (id: string) => document.body.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+    const rowRename = (branch: string) =>
+      document.body.querySelector<HTMLElement>(`[data-testid="change-item"][data-branch="${branch}"] [data-testid="change-rename"]`);
+
+    function mountWithDrafts(renameChange = vi.fn(async (_p: string, branch: string, title: string) => ({ branch, title }))) {
+      const changes = [
+        { branch: "content/lw", title: "LW" },
+        { branch: "feature/x", title: "Feature" },
+        { branch: "content/theirs", title: "Theirs", remote: true, prState: "open" },
+      ];
+      return { ...mountPicker({ api: { listChanges: vi.fn(async () => ({ changes, defaultBranch: "main" })), renameChange } }), renameChange };
+    }
+
+    async function openRename(wrapper: ReturnType<typeof mount>) {
+      await openMenu(wrapper);
+      expect(rowRename("content/lw")).not.toBeNull();
+      rowRename("content/lw")!.click();
+      await flushPromises();
+    }
+
+    async function type(name: string) {
+      const input = find("rename-draft-input") as HTMLInputElement;
+      input.value = name;
+      input.dispatchEvent(new Event("input"));
+      await flushPromises();
+    }
+
+    it("offers it on every draft here, not on the Live site or one that is only on GitHub", async () => {
+      const { wrapper } = mountWithDrafts();
+      await openMenu(wrapper);
+      expect(rowRename("content/lw")).not.toBeNull();
+      expect(rowRename("feature/x")).not.toBeNull();
+      expect(rowRename("content/theirs")).toBeNull();
+      expect(find("live-site")?.querySelector('[data-testid="change-rename"]')).toBeNull();
+      wrapper.unmount();
+    });
+
+    it("asks for the name, prefilled, without switching to the draft, and shows the new one", async () => {
+      const { store, wrapper, renameChange } = mountWithDrafts();
+      const switchTo = vi.spyOn(store, "switchTo");
+      await openRename(wrapper);
+      expect((find("rename-draft-input") as HTMLInputElement).value).toBe("LW");
+      await type("   ");
+      expect(find("rename-draft-submit")?.hasAttribute("disabled")).toBe(true);
+      await type(" Launch post ");
+      find("rename-draft-submit")!.click();
+      await flushPromises();
+      expect(renameChange.mock.calls).toEqual([["site", "content/lw", "Launch post"]]);
+      expect(find("rename-draft")).toBeNull();
+      expect(store.active?.title).toBe("Launch post");
+      expect(switchTo).not.toHaveBeenCalled();
+      wrapper.unmount();
+    });
+
+    it("says why it was refused and keeps what was typed", async () => {
+      const { store, wrapper } = mountWithDrafts(vi.fn(async () => { throw new Error("disk full"); }));
+      await openRename(wrapper);
+      await type("Launch post");
+      find("rename-draft-submit")!.click();
+      await flushPromises();
+      expect(h.toastError).toHaveBeenCalledWith("disk full");
+      expect((find("rename-draft-input") as HTMLInputElement).value).toBe("Launch post");
+      expect(store.active?.title).toBe("LW");
+      wrapper.unmount();
+    });
+
+    it("cancel renames nothing", async () => {
+      const { wrapper, renameChange } = mountWithDrafts();
+      await openRename(wrapper);
+      await type("Launch post");
+      find("rename-draft-cancel")!.click();
+      await flushPromises();
+      expect(find("rename-draft")).toBeNull();
+      expect(renameChange).not.toHaveBeenCalled();
+      wrapper.unmount();
+    });
+  });
+
   describe("deleting a change", () => {
     const OPEN = { branch: "content/draft", title: "Draft", prState: "draft" as const };
 

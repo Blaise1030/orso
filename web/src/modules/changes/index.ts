@@ -15,7 +15,7 @@ export { default as TaskActions } from "./TaskActions.vue";
 export { draftsUpdated } from "./draftsUpdated";
 export { getLatest } from "./getLatest";
 export { newTaskOpen } from "./newTask";
-export { chatDraftName, onDraft } from "./onDraft";
+export { chatDraftName, onDraft, saveOnDraft } from "./onDraft";
 export { useChangesStore } from "./store";
 
 export const ChangesPage = () => import("./ChangesPage.vue");

@@ -6,7 +6,7 @@ import type { DesignDoc, DesignTokens } from "@/core/types";
 import { errorMessage } from "@orso/utils";
 import { cloneValue, sameValue } from "@/modules/content";
 import { toast } from "@/lib/toast";
-import { onDraft } from "@/modules/changes";
+import { saveOnDraft } from "@/modules/changes";
 
 export interface DesignConflict { reason: "stale_content" | "branch_changed"; message: string }
 
@@ -145,7 +145,7 @@ export const useDesignStore = defineStore("design", () => {
         project: projectId.value, ...(d.exists ? { hash: d.hash } : {}),
         tokens: cloneValue(draftTokens.value), body: draftBody.value,
       };
-      const next = await onDraft(update.project, "Design", d.branch, branch => daemon.api.saveDesign({ ...update, branch }));
+      const next = await saveOnDraft(update.project, "Design", d.branch, branch => daemon.api.saveDesign({ ...update, branch }));
       if (gen !== generation) return next;
       toast.dismiss(SAVE_TOAST);
       // Edits typed while the request was in flight stay in the draft, rebased on the saved file.
