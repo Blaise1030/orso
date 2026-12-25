@@ -1212,8 +1212,11 @@ func TestPrStatesRunConcurrentlyAndTimeOutPerBranch(t *testing.T) {
 		},
 	})
 	started := time.Now()
-	refs := statusAuth(t, base).PRStates("acme/site", []string{"content/a", "content/b", "content/c", "content/d", "content/hung"}, time.Second)
+	refs, answered := statusAuth(t, base).PRStates("acme/site", []string{"content/a", "content/b", "content/c", "content/d", "content/hung"}, time.Second)
 	took := time.Since(started)
+	if answered {
+		t.Fatal("a hung lookup counts as answered")
+	}
 	for i, r := range refs {
 		if (i < 4) != (r != nil) || (r != nil && r.State != PrDraft) {
 			t.Fatal(i, r)
@@ -1241,7 +1244,10 @@ func TestPrStatesCarryEachPRsTitleOpenDraftOrMerged(t *testing.T) {
 		},
 		"GET /repos/acme/site/pulls/4/reviews": ok(arr{}),
 	})
-	refs := statusAuth(t, base).PRStates("acme/site", []string{"content/open", "content/draft", "content/merged"}, time.Second)
+	refs, answered := statusAuth(t, base).PRStates("acme/site", []string{"content/open", "content/draft", "content/merged"}, time.Second)
+	if !answered {
+		t.Fatal("not answered")
+	}
 	for i, want := range []string{"Title of open", "Title of draft", "Title of merged"} {
 		if refs[i] == nil || refs[i].Title != want {
 			t.Fatal(i, refs[i])
@@ -1761,5 +1767,30 @@ func TestWorkerNameFromWranglerReadsTheQuotedName(t *testing.T) {
 	_ = os.WriteFile(filepath.Join(site, "wrangler.toml"), []byte("# name = \"x\"\nname = 'astro-marketing'\nmain = \"a\"\n"), 0o644)
 	if n, ok := ProjectWorkerName(dir, func(string) (string, error) { return site, nil }); !ok || n != "astro-marketing" {
 		t.Fatal(n)
+	}
+}
+
+func TestGetsThroughGhAreReusedWhileFreshAndForgottenAfterAWrite(t *testing.T) {
+	dir := t.TempDir()
+	auth := ghWithAPI(t, dir, "echo '[]'")
+	list := func() {
+		t.Helper()
+		if pulls, err := auth.OpenTaskPulls("acme/site", nil, "main"); err != nil || len(pulls) != 0 {
+			t.Fatal(pulls, err)
+		}
+	}
+	gets := func() int { return strings.Count(readFile(t, filepath.Join(dir, "gh.calls")), "--method GET") }
+	list()
+	list()
+	if n := gets(); n != 1 {
+		t.Fatalf("%d GETs for two lists", n)
+	}
+	var v any
+	if err := auth.apiJSON(http.MethodPost, "/repos/acme/site/pulls", map[string]any{}, &v); err != nil {
+		t.Fatal(err)
+	}
+	list()
+	if n := gets(); n != 2 {
+		t.Fatalf("%d GETs after a write", n)
 	}
 }

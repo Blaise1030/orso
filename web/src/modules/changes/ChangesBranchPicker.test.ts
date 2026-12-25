@@ -429,6 +429,25 @@ describe("ChangesBranchPicker", () => {
       wrapper.unmount();
     });
 
+    it("never calls a task not shared before GitHub has said so, and offers another try", async () => {
+      const { store, wrapper } = mountWithChanges();
+      await openMenu(wrapper);
+      const lw = () => document.body.querySelector<HTMLElement>('[data-branch="content/lw"] [data-testid="change-pr-state"]');
+      const retry = () => document.body.querySelector<HTMLElement>('[data-testid="changes-retry"]');
+      store.pullsState = "checking";
+      await flushPromises();
+      expect(lw()?.textContent?.trim()).toBe("Checking…");
+      expect(retry()).toBeNull();
+      store.pullsState = "failed";
+      await flushPromises();
+      expect(lw()?.textContent?.trim()).toBe("Unknown");
+      retry()!.click();
+      await flushPromises();
+      expect(store.pullsState).toBe("answered");
+      expect(lw()?.textContent?.trim()).toBe("Not shared");
+      wrapper.unmount();
+    });
+
     it("offers delete on change rows only, not on Live site", async () => {
       const { wrapper } = mountWithChanges();
       await openMenu(wrapper);

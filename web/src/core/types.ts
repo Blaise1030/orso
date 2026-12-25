@@ -128,6 +128,8 @@ export interface ChangeList {
   defaultBranch: string;
   /** `main` is known to be protected on GitHub: publishing waits for an approval. */
   mainProtected?: boolean;
+  /** GitHub was too slow or failed: PR states, remote tasks or `mainProtected` may be missing. Ask again. */
+  prsPending?: boolean;
 }
 
 export type PrState = "draft" | "open" | "approved" | "changes_requested" | "merged" | "closed";

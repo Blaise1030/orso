@@ -84,18 +84,19 @@ type PublishResult struct {
 // GitHub is what changes needs from src/github (GithubAuth). Errors are *platform.Error with
 // the GitHub codes (GITHUB_ERR…).
 type GitHub interface {
-	// HasToken: an OAuth session exists (GithubAuth::token().is_some()).
-	HasToken() bool
 	// SignedIn: anyone is signed in, the GitHub CLI included (status().user.is_some()).
 	SignedIn() bool
+	// SignInUnclear: not SignedIn, but only because the GitHub CLI failed or was too slow to say.
+	SignInUnclear() bool
 	// GitEnv authenticates git for GitHub remotes; errors when nobody is signed in.
 	GitEnv() ([]string, error)
 	// Identity is the signed-in person's commit identity, or orso's.
 	Identity() Identity
 	// OpenTaskPulls leaves out PRs headed by the default branch live.
 	OpenTaskPulls(repo string, labels []string, live string) ([]TaskPull, error)
-	// PRStates: each branch's PR, nil when it has none or GitHub didn't answer within perBranch.
-	PRStates(repo string, branches []string, perBranch time.Duration) []*PRRef
+	// PRStates: each branch's PR, nil when it has none or GitHub failed or didn't answer within
+	// perBranch; answered is false when that happened to any.
+	PRStates(repo string, branches []string, perBranch time.Duration) (refs []*PRRef, answered bool)
 	PRRef(repo, branch string) (*PRRef, error)
 	PRStatus(repo, branch string) (*PRStatus, error)
 	FindPR(repo, branch string) (*PullRequest, error)

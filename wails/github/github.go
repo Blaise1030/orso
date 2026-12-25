@@ -219,6 +219,7 @@ type pending struct {
 
 // cliState is what gh told us, cached until expires.
 type cliState struct {
+	unclear     bool // gh failed or timed out and no earlier login is known: neither in nor out
 	expires     time.Time
 	user        *User
 	gitIdentity *Identity // the machine's global git identity, if name and email are both set
@@ -368,14 +369,21 @@ func (a *Auth) cliState() cliState {
 			state = *a.cli
 			state.expires = time.Now().Add(cliStaleRetry)
 		} else {
-			state = cliState{expires: time.Now().Add(cliRetry)}
+			state = cliState{unclear: true, expires: time.Now().Add(cliRetry)}
 		}
 	}
 	a.cli = &state
 	return state
 }
 
+// SignInUnclear reports that nobody is known to be signed in only because gh failed or timed out;
+// it is asked again after cliRetry.
+func (a *Auth) SignInUnclear() bool {
+	return !a.HasToken() && a.cliState().unclear
+}
+
 func (a *Auth) dropCLI() {
+	a.cache.clear() // it may hold what that login could read
 	a.cliMu.Lock()
 	a.cli = nil
 	a.cliMu.Unlock()
@@ -1107,7 +1115,7 @@ func (a *Auth) getJSON(path string, v any) error {
 		return err
 	}
 	if token == "" {
-		return a.apiJSON(http.MethodGet, path, nil, v)
+		return a.cachedCLIGet(path, v)
 	}
 	body, err := a.cachedGet(token, path)
 	if newer, ok := a.newerToken(token, err); ok {
@@ -1119,6 +1127,27 @@ func (a *Auth) getJSON(path string, v any) error {
 	if json.Unmarshal(body, v) != nil {
 		return githubErr("unexpected response from GitHub")
 	}
+	return nil
+}
+
+// cachedCLIGet is getJSON through `gh`: a body is reused while fresh (gh gives no validators to
+// revalidate with), and concurrent identical calls share one request.
+func (a *Auth) cachedCLIGet(path string, v any) error {
+	url := a.api() + path
+	key := cacheKey("", url)
+	land := a.cache.flight(key)
+	defer land()
+	if l := a.cache.lookup(key); l.kind == fresh {
+		return json.Unmarshal(l.body, v)
+	}
+	var body json.RawMessage
+	if err := a.apiJSON(http.MethodGet, path, nil, &body); err != nil {
+		return err
+	}
+	if json.Unmarshal(body, v) != nil {
+		return githubErr("unexpected response from GitHub")
+	}
+	a.cache.store(key, url, body, "", "")
 	return nil
 }
 

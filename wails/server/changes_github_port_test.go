@@ -77,8 +77,8 @@ func TestRealGithubRoutesNameMasterAsTheLiveBranch(t *testing.T) {
 	}
 }
 
-// changesFakeGh is Rust fake_gh_with_merged_pr: a `gh` signed in as ada whose only pull request
-// is #7, merged, with head content/launch at the sha in <gh>.head.
+// changesFakeGh is Rust fake_gh_with_merged_pr: a `gh` signed in as ada with pull request #7,
+// merged, with head content/launch at the sha in <gh>.head, and #8, a teammate's open task.
 func changesFakeGh(t *testing.T, dir string) string {
 	t.Helper()
 	_ = os.MkdirAll(dir, 0o755)
@@ -88,7 +88,7 @@ case "$*" in
   "api user") printf '%s' '{"login":"ada","id":42,"name":"Ada","avatar_url":""}' ;;
   "auth git-credential"*) cat >/dev/null ;;
   *"/repos/acme/site/pulls"*)
-    printf '[{"number":7,"title":"t","html_url":"https://github.com/acme/site/pull/7","draft":false,"state":"closed","merged_at":"2026-10-04T00:00:00Z","head":{"ref":"content/launch","sha":"%s"}}]' "$(cat "$0.head")" ;;
+    printf '[{"number":7,"title":"t","html_url":"https://github.com/acme/site/pull/7","draft":false,"state":"closed","merged_at":"2026-10-04T00:00:00Z","head":{"ref":"content/launch","sha":"%s"}},{"number":8,"title":"Fix the typo","html_url":"https://github.com/acme/site/pull/8","draft":false,"state":"open","labels":[{"name":"orso"}],"head":{"ref":"fix/typo","sha":"f","repo":{"full_name":"acme/site"}}}]' "$(cat "$0.head")" ;;
   *) echo "unexpected: $*" >&2; exit 2 ;;
 esac
 `
@@ -129,6 +129,11 @@ func TestRealGithubHTTPCleanupAsksGithubThroughTheCLIAfterASquashMerge(t *testin
 	}
 	if err := os.WriteFile(gh+".head", []byte(changesGit(t, dir, "rev-parse", c.Branch)), 0o644); err != nil {
 		t.Fatal(err)
+	}
+	// The Tasks list asks through `gh` too: the local task's PR state, then the teammate's task.
+	if s, v := changesCall(t, d, "GET", "/api/changes?project="+info.ID, nil); s != 200 || !slices.Equal(changesBranches(v), []string{"content/launch", "fix/typo"}) ||
+		v["changes"].([]any)[0].(map[string]any)["prState"] != "merged" {
+		t.Fatal(s, v)
 	}
 	// Squash it on the remote, as Publish now does.
 	reviewer := filepath.Join(tmp, "reviewer")

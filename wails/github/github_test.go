@@ -255,6 +255,14 @@ func TestAFailingGhWithoutAPreviousLoginIsSignedOutAndRecheckedSoon(t *testing.T
 	if auth.Status().User != nil || cliLeft(auth) > cliRetry {
 		t.Fatal("want signed out, rechecked soon")
 	}
+	if !auth.SignInUnclear() {
+		t.Fatal("a failing gh says nothing about the login")
+	}
+	writeGh(t, dir, "exit 4")
+	expire(auth)
+	if auth.SignInUnclear() {
+		t.Fatal("logged out is clear")
+	}
 }
 
 func setPending(a *Auth, code string) {

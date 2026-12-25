@@ -229,8 +229,8 @@ func toChangesRef(r *github.PrRef) *changes.PRRef {
 	return &changes.PRRef{State: string(r.State), HeadSHA: r.HeadSHA, Title: r.Title}
 }
 
-func (g changesGitHub) HasToken() bool             { return g.a.HasToken() }
 func (g changesGitHub) SignedIn() bool             { return signedIn(g.a) }
+func (g changesGitHub) SignInUnclear() bool        { return g.a.SignInUnclear() }
 func (g changesGitHub) GitEnv() ([]string, error)  { return g.a.GitEnv() }
 func (g changesGitHub) Identity() changes.Identity { return changes.Identity(g.a.Identity()) }
 func (g changesGitHub) OpenTaskPulls(repo string, labels []string, live string) ([]changes.TaskPull, error) {
@@ -241,13 +241,13 @@ func (g changesGitHub) OpenTaskPulls(repo string, labels []string, live string) 
 	}
 	return out, err
 }
-func (g changesGitHub) PRStates(repo string, branches []string, perBranch time.Duration) []*changes.PRRef {
-	refs := g.a.PRStates(repo, branches, perBranch)
+func (g changesGitHub) PRStates(repo string, branches []string, perBranch time.Duration) ([]*changes.PRRef, bool) {
+	refs, answered := g.a.PRStates(repo, branches, perBranch)
 	out := make([]*changes.PRRef, len(refs))
 	for i, r := range refs {
 		out[i] = toChangesRef(r)
 	}
-	return out
+	return out, answered
 }
 func (g changesGitHub) PRRef(repo, branch string) (*changes.PRRef, error) {
 	r, err := g.a.PRRef(repo, branch)

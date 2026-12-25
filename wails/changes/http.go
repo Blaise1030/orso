@@ -19,6 +19,14 @@ import (
 // PR_STATE_TIMEOUT), so a slow GitHub can't hold up the changes menu. A var for tests.
 var prStateTimeout = 4 * time.Second
 
+var (
+	// listTimeout is how long the tasks list waits for GitHub: past it, the list goes out with
+	// prsPending and the app asks again, finding the answers that came in meanwhile cached.
+	listTimeout = time.Second
+	// pickUpTimeout: someone picked a remote task and waits for it, so a slow GitHub gets longer.
+	pickUpTimeout = 30 * time.Second
+)
+
 // ProtectionDocsPath is where the daemon serves the branch protection guide.
 const ProtectionDocsPath = "/api/docs/branch-protection"
 
@@ -296,17 +304,20 @@ func pickable(pulls []TaskPull, live string) []TaskPull {
 	return out
 }
 
-// taskPulls: open task PRs of a GitHub project, within prStateTimeout.
-func (s *Service) taskPulls(p platform.Project) ([]TaskPull, error) {
+// taskPulls: open task PRs of a GitHub project, within timeout.
+func (s *Service) taskPulls(p platform.Project, timeout time.Duration) ([]TaskPull, error) {
 	if p.Repo == "" {
 		return nil, platform.BadReq("this project is not on GitHub")
 	}
-	if !s.GitHub.HasToken() {
+	if !s.GitHub.SignedIn() {
+		if s.GitHub.SignInUnclear() {
+			return nil, githubErr("GitHub didn't answer in time")
+		}
 		return nil, platform.BadReq("sign in to GitHub to pick up a task")
 	}
 	labels := s.prLabels(p.Dir)
 	live := DefaultBranch(p.Dir)
-	pulls, err, ok := within(prStateTimeout, func() ([]TaskPull, error) { return s.GitHub.OpenTaskPulls(p.Repo, labels, live) })
+	pulls, err, ok := within(timeout, func() ([]TaskPull, error) { return s.GitHub.OpenTaskPulls(p.Repo, labels, live) })
 	if !ok {
 		return nil, githubErr("GitHub didn't answer in time")
 	}
@@ -325,11 +336,12 @@ func changeJSON(c Change) map[string]any {
 }
 
 // GET /api/changes?project= → {changes: [{branch, title, lastEdited, prState?, remote?}],
-// defaultBranch}. defaultBranch is the project's live branch (DefaultBranch: what the clone's
+// defaultBranch, mainProtected, prsPending?}. defaultBranch is the project's live branch (DefaultBranch: what the clone's
 // origin/HEAD names, else main).
 // prState is best effort (a GitHub project while signed in). After the local tasks, a remote
 // row for each open task PR whose head isn't a local task. When GitHub answers, a picked-up
-// non-content/* branch with no open task PR is unmarked and left out.
+// non-content/* branch with no open task PR is unmarked and left out. prsPending: GitHub was too
+// slow or failed, so prState, remote rows or mainProtected may be missing.
 func (s *Service) list(w http.ResponseWriter, r *http.Request) {
 	_, p, err := s.queryProject(r)
 	var changes []Change
@@ -345,8 +357,20 @@ func (s *Service) list(w http.ResponseWriter, r *http.Request) {
 		items[i] = changeJSON(c)
 	}
 	// Publish waits for an approval only when main is known to be protected (F6.2, F6.3).
-	mainProtected := false
-	if p.Repo != "" && s.GitHub.HasToken() {
+	mainProtected, prsPending := false, false
+	signedIn := false
+	if p.Repo != "" {
+		// The GitHub CLI's sign-in is checked with GitHub, so this can be slow too.
+		in, err, answered := within(listTimeout, func() (bool, error) {
+			in := s.GitHub.SignedIn()
+			if !in && s.GitHub.SignInUnclear() {
+				return false, errors.New("unclear")
+			}
+			return in, nil
+		})
+		signedIn, prsPending = in, !answered || err != nil
+	}
+	if signedIn {
 		branches := make([]string, len(changes))
 		for i, c := range changes {
 			branches[i] = c.Branch
@@ -356,18 +380,21 @@ func (s *Service) list(w http.ResponseWriter, r *http.Request) {
 			err   error
 		}
 		pullsCh := make(chan pullsResult, 1)
-		go func() { pulls, err := s.taskPulls(p); pullsCh <- pullsResult{pulls, err} }()
-		protCh := make(chan bool, 1)
+		go func() { pulls, err := s.taskPulls(p, listTimeout); pullsCh <- pullsResult{pulls, err} }()
+		type protResult struct{ protected, answered bool }
+		protCh := make(chan protResult, 1)
 		go func() {
-			v, _, ok := within(prStateTimeout, func() (BranchProtection, error) { return s.protection(p.Repo, DefaultBranch(p.Dir)), nil })
-			protCh <- ok && v == Protected
+			v, _, ok := within(listTimeout, func() (BranchProtection, error) { return s.protection(p.Repo, DefaultBranch(p.Dir)), nil })
+			protCh <- protResult{ok && v == Protected, ok}
 		}()
-		states := s.GitHub.PRStates(p.Repo, branches, prStateTimeout)
+		states, answered := s.GitHub.PRStates(p.Repo, branches, listTimeout)
 		if len(states) != len(changes) {
 			states = make([]*PRRef, len(changes))
 		}
 		pr := <-pullsCh
-		mainProtected = <-protCh
+		prot := <-protCh
+		mainProtected = prot.protected
+		prsPending = !answered || pr.err != nil || !prot.answered
 		if pr.err == nil {
 			// GitHub answered: a picked-up branch with no open task PR is no longer a task.
 			var keptC []Change
@@ -417,7 +444,11 @@ func (s *Service) list(w http.ResponseWriter, r *http.Request) {
 	if items == nil {
 		items = []map[string]any{}
 	}
-	platform.Reply(w, http.StatusOK, map[string]any{"changes": items, "defaultBranch": DefaultBranch(p.Dir), "mainProtected": mainProtected}, nil)
+	body := map[string]any{"changes": items, "defaultBranch": DefaultBranch(p.Dir), "mainProtected": mainProtected}
+	if prsPending {
+		body["prsPending"] = true
+	}
+	platform.Reply(w, http.StatusOK, body, nil)
 }
 
 // GET /api/changes/active?project= → {branch, title}, or 404 on main.
@@ -449,10 +480,10 @@ func prTitle(st *PRRef, matches bool) string {
 // titleByPR retitles c after its PR when it has no stored name, as GET /api/changes does; GitHub
 // failing keeps c's title.
 func (s *Service) titleByPR(p platform.Project, c *Change) {
-	if p.Repo == "" || !s.GitHub.HasToken() || storedTitle(p.Dir, c.Branch) != "" {
+	if p.Repo == "" || !s.GitHub.SignedIn() || storedTitle(p.Dir, c.Branch) != "" {
 		return
 	}
-	if st := s.GitHub.PRStates(p.Repo, []string{c.Branch}, prStateTimeout); len(st) == 1 {
+	if st, _ := s.GitHub.PRStates(p.Repo, []string{c.Branch}, prStateTimeout); len(st) == 1 {
 		if t := prTitle(st[0], st[0] != nil && PRMatches(p.Dir, c.Branch, st[0].HeadSHA)); t != "" {
 			c.Title = t
 		}
@@ -491,7 +522,7 @@ func (s *Service) pickUp(id string, p platform.Project, branch string) (*Change,
 	if !validBranchName(branch) || IsDefaultBranch(branch, DefaultBranch(p.Dir)) {
 		return nil, platform.BadReq("not a task branch: " + branch)
 	}
-	pulls, err := s.taskPulls(p)
+	pulls, err := s.taskPulls(p, pickUpTimeout)
 	if err != nil {
 		msg := err.Error()
 		var e *platform.Error
@@ -1292,15 +1323,15 @@ func (s *Service) discard(w http.ResponseWriter, r *http.Request) {
 // signedOut is the GitHub seam when none is wired: nobody is signed in.
 type signedOut struct{}
 
-func (signedOut) HasToken() bool            { return false }
 func (signedOut) SignedIn() bool            { return false }
+func (signedOut) SignInUnclear() bool       { return false }
 func (signedOut) GitEnv() ([]string, error) { return nil, notSignedIn() }
 func (signedOut) Identity() Identity        { return Identity{Name: "orso", Email: "orso@localhost"} }
 func (signedOut) OpenTaskPulls(string, []string, string) ([]TaskPull, error) {
 	return nil, notSignedIn()
 }
-func (signedOut) PRStates(_ string, b []string, _ time.Duration) []*PRRef {
-	return make([]*PRRef, len(b))
+func (signedOut) PRStates(_ string, b []string, _ time.Duration) ([]*PRRef, bool) {
+	return make([]*PRRef, len(b)), true
 }
 func (signedOut) PRRef(string, string) (*PRRef, error)        { return nil, notSignedIn() }
 func (signedOut) PRStatus(string, string) (*PRStatus, error)  { return nil, notSignedIn() }
