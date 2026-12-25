@@ -1,6 +1,6 @@
 # Connect a local site to GitHub
 
-- Status: approved (2026-12-20). F1 is being replaced by [Orso creates the GitHub repository](2026-12-25-create-github-repo.md) (draft)
+- Status: approved (2026-12-20). F1 is amended by [Orso creates the GitHub repository](2026-12-25-create-github-repo.md) (2026-12-25)
 - Tracker: #489
 - Areas: `wails/github`, `wails/projects`, `wails/changes`, `wails/gitshim`, `wails/assistant` (guide text), `web/src/modules/projects`, `web/src/modules/github`, `web/src/modules/changes`, `e2e/specs/projects/`, `e2e/specs/changes/`, `e2e/fixtures/githubStub.ts`
 - Cost: unknown · model claude-opus-5-5 · review claude-opus-5-5 · generated 2026-12-19, revised 2026-12-20 (twice: the second time for Create on GitHub, see Open questions)

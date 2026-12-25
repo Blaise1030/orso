@@ -1,6 +1,6 @@
 # Orso creates the GitHub repository
 
-- Status: draft
+- Status: approved (2026-12-25)
 - Tracker: follows #489 (closed); amends F1 of [Connect a local site to GitHub](2026-12-19-github-connect.md) ("the older spec"): its F1.2–F1.4 become the fallback in F1.6 here; its F1.1 (only a site with no repository offers Connect to GitHub) and F1.6 (signed out, sign-in comes first) stay
 - Areas: `wails/github`, `web/src/modules/projects`, `web/src/modules/github`, `web/src/core` (types, api), `templates/astro-starter/.github/`, `e2e/specs/projects/`, `e2e/fixtures/githubStub.ts`, `docs/github-setup.md`, `docs/conventions/testing.md`, `site/src/content/helpDocs`
 - Cost: unknown · model claude-opus-5-6 · review claude-opus-5-6 · generated 2026-12-25
@@ -37,7 +37,7 @@ Two more problems, found while writing this spec, would break the new flow for t
 
 | Sign-in | Create a repository | Upload a workflow file | When GitHub refuses |
 |---|---|---|---|
-| orso's app | after the writer approves | after the writer approves, if question 1 is yes | **Approve on GitHub** |
+| orso's app | after the writer approves | after the writer approves | **Approve on GitHub** |
 | An organisation's own GitHub App | after its admin adds the permission and the writer approves | the same | "Ask whoever set up orso's GitHub access", plus the link when there is one |
 | `gh`, or a custom OAuth App | yes, with the `repo` scope | only with the `workflow` scope | GitHub's own message; no Approve button |
 
@@ -84,8 +84,10 @@ Two more problems, found while writing this spec, would break the new flow for t
 
 - F4.1: Given the writer approved **Workflows: write**, when an Astro starter site is uploaded, then the push succeeds.
 - F4.2: Given they haven't, when GitHub refuses the push, then the message says "orso needs your permission to upload this site's deploy workflow", with **Retry**, and **Approve on GitHub** when orso has that link. The link to the repository is kept.
+- F4.3: Given a draft with changes under `.github/workflows/` that aren't on GitHub yet, when the writer clicks Share or Publish, then nothing is pushed until they confirm a dialog that names the files and says they can use the repository's secrets.
+- F4.4: Given such a draft was shared before, when finishing a combine would push it automatically, then it isn't pushed, and the writer can still click Share, which asks as in F4.3.
 
-- F4.3: Given a draft that changes a file under `.github/workflows/`, when the writer clicks Share, then orso asks first, naming the files and saying they can use the repository's secrets. Without this, a workflow edited by the assistant could run with those secrets as soon as the draft is shared.
+Without F4.3 and F4.4, a workflow edited by the assistant could run with those secrets as soon as the draft reaches GitHub.
 
 F4.1 can only be proven against real GitHub, by hand, after the app has both permissions. Do it before any code that depends on it merges.
 
@@ -103,6 +105,10 @@ func (a *Auth) CreateRepo(name string, private bool) (RepoInfo, error)
 // wails/projects (CHANGED) — POST /api/projects/{id}/github
 // A push refused over a workflow file answers reason "workflow_not_allowed" instead of "push_failed".
 // The link is kept in both cases.
+
+// wails/changes (CHANGED) — POST /api/changes/{branch}/share and /publish {…, allowWorkflows?: bool}
+// Without allowWorkflows, a draft as in F4.3 answers 409 reason "workflow_changes" with the paths in
+// details, and nothing is pushed. The check sits in pushAfterCombining, which every draft push uses.
 ```
 
 ```ts
@@ -114,7 +120,9 @@ createGithubRepo(name: string, isPrivate: boolean): Promise<RepoInfo>
 
 `docs/github-setup.md` lists each new permission, and says that organisations with their own app must add it.
 
-Order: F0, then F3 and F4 (or the removal, question 1), then F1, then F2.
+F0 uses a throwaway GitHub App. orso's own app gets its permissions only when the release with F1–F4 is out: GitHub emails everyone who installed the app as soon as they are added, and the F4.3 check must already be in people's hands.
+
+Order: F0, then F1, then F2. F2 waits for F3 and F4.2, so ticking the box by default never leads to a red deploy or an unexplained refusal.
 
 **Cost to know about:** everyone already signed in through orso's app must approve the new permission. Until they do, their first new site with the ticked box ends in F2.5.
 
@@ -136,20 +144,12 @@ Rejected:
 
 ## Open questions
 
-1. **Keep the Astro starter's `deploy.yml`, or remove it?** Uploading it through orso's app needs **Workflows: write**.
-
-   | | Keep it, add the permission | Remove it from the starter |
-   |---|---|---|
-   | Writers get | Automatic deploys and preview links once someone adds two Cloudflare secrets | Neither, until hosting setup is designed |
-   | Work | F3 and F4 | Drop F3 and F4; edit the starter's docs and tests |
-   | Risk | orso can push workflow changes to every repository it can reach. A stolen token, or a draft the assistant edited, could run code that reads those repositories' secrets. F4.3 covers the draft, not the token | None added. Astro sites that already exist still can't be uploaded through the app |
-
-   → Recommended: keep it. It is how orso's help says to go live (`publish-to-cloudflare.md`), and previews depend on it. Add both permissions together, so writers approve once.
-
-2. **When a GitHub step fails, may the New site dialog stay open with Retry and Open site (F2.5)?** The first idea was to open the site and show a message there. → Recommended: yes; nothing is lost and there is less to build.
+- None.
 
 Decided by the owner on 2026-12-25:
-- orso's app gets **Repository creation: write**.
+- orso's app gets **Repository creation: write**, never Administration.
+- The Astro starter keeps `deploy.yml`, and orso's app also gets **Workflows: write**. It is how orso's help says to go live, and previews depend on it. Accepted risk: a stolen orso token could change workflows in every repository the app can reach, and those can read the repositories' secrets. Rejected: removing the file.
+- When a GitHub step fails, the New site dialog stays open with Retry and Open site (F2.5).
 - The checkbox starts ticked when signed in and is hidden when signed out.
 - Creating the site also uploads it. The older spec asked for a separate confirm because the site might go live; a new repository has no hosting secrets, so the ticked box and its text replace that confirm here.
 
