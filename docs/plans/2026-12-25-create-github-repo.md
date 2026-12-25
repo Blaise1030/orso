@@ -7,17 +7,16 @@
 
 ```mermaid
 graph LR
-  S0[S0 prove GitHub allows it, by hand] --> P{{Owner adds the permissions}}
-  S4[S4 no failed first deploy] --> A{{Release A}}
-  S5[S5 ask before pushing workflow changes] --> A
-  A --> P
-  P --> S1[S1 create from Connect to GitHub]
+  S0[S0 prove GitHub allows it, done] --> S1[S1 create from Connect to GitHub]
+  S4[S4 no failed first deploy, merged] --> S3
   S1 --> S2[S2 explain a refused workflow file]
   S2 --> S3[S3 create with a new site]
-  S3 --> B{{Release B}}
+  S3 --> R{{Release}}
+  S5[S5 ask before pushing workflow changes] --> R
+  P{{Owner adds the permissions}} --> R
 ```
 
-S0, S4 and S5 start now. S1–S3 don't merge until orso's app has the permissions, so no release can contain a button that leads to nothing to approve, and no feature switch is needed. If S0 shows that GitHub needs Administration too, S1–S3 are dropped and S4 and S5 still stand. S1 is the walking skeleton.
+One release, changed on 2026-12-25: the owner confirmed that nobody uses the app yet, so there is no one to protect with an earlier release or a wait. Before that, S4 and S5 were to ship first. The permissions still have to be on `orso-integration` before the release that has the new buttons. S1 is the walking skeleton.
 
 Branches: `feat/create-github-repo-<issue>-<short>`, each from `main` after the slices it depends on have merged. Every slice that changes what writers see runs `finding-help-docs-drift` and updates the articles it flags.
 
@@ -46,7 +45,7 @@ Branches: `feat/create-github-repo-<issue>-<short>`, each from `main` after the 
 ## Slice 1: Writer creates a repository from Connect to GitHub
 
 - Tracker: #621
-- Depends on: S0, Release A, and the owner adding the permissions
+- Depends on: S0
 - Flow: writer opens Connect to GitHub on a local site → Create repository → confirms → sees the site on GitHub
 - Acceptance criteria:
   - F1.1: Given a signed-in writer, when the dialog opens, then it shows a repository name filled in with the project's id, a **Private** checkbox that is ticked, and **Create repository**. The list of existing repositories stays below.
@@ -82,7 +81,7 @@ Branches: `feat/create-github-repo-<issue>-<short>`, each from `main` after the 
 ## Slice 3: Writer creates a site that is already on GitHub
 
 - Tracker: #623
-- Depends on: S1, S2 (and S4, already released)
+- Depends on: S1, S2 (and S4, merged)
 - Flow: signed-in writer picks a template → names the site → Create project → sees the site open, already on GitHub
 - Acceptance criteria:
   - F2.1: Given a signed-in writer, when the New site dialog opens, then it shows "Also create a private GitHub repository", ticked, and says that the site is uploaded there.
@@ -134,12 +133,11 @@ Branches: `feat/create-github-repo-<issue>-<short>`, each from `main` after the 
 ## Deployment
 
 - Tracker: #626
-- Done by the owner. Steps 1–2 come before S1–S3 merge
+- Done by the owner
 
-1. [ ] Release A, with S4 and S5.
-2. [ ] After S0 has passed and a few days for updates: add **Repository creation: write** and **Workflows: write** to `orso-integration`, in one save. Not Administration.
-3. [ ] Release B, with S1, S2 and S3.
-4. [ ] Check: approve on your own account, create an Astro site with the box ticked, and see it on GitHub with a passing run. To undo, remove the two permissions; that takes effect immediately.
+1. [ ] Add **Repository creation: write** and **Workflows: write** to `orso-integration`, in one save. Not Administration. Approve them on your own account.
+2. [ ] Release, once S1, S2, S3 and S5 are merged.
+3. [ ] Check: create an Astro site with the box ticked, and see it on GitHub with a passing run. To undo, remove the two permissions; that takes effect immediately.
 
 ## Criteria coverage
 

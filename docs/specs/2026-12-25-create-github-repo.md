@@ -139,11 +139,7 @@ createGithubRepo(name: string, isPrivate: boolean): Promise<RepoInfo>
 
 F0 uses a throwaway GitHub App, so nobody is emailed about a permission that may not be enough.
 
-It ships in two releases, with orso's own app changed in between:
-
-1. **Release A:** F3, F4.3 and F4.4. They are useful on their own, and they put the workflow check in people's hands before the permission exists.
-2. **The owner adds both permissions** to `orso-integration`. GitHub emails everyone who installed it. Allow a few days first, because the Mac app looks for updates once a day and v0.1.40 and older never update themselves. Someone on an older version who approves early has no workflow check until they update.
-3. **Release B:** F1, F2, F4.2 and F4.5.
+It ships in one release, after the owner has added both permissions to `orso-integration`. An earlier version of this spec put F3 and F4.3 in a release of their own, days before the permissions, to protect people on older versions. On 2026-12-25 the owner confirmed that nobody uses the app yet.
 
 **Cost to know about:** everyone already signed in through orso's app must approve the new permission. Until they do, their first new site with the ticked box ends in F2.5.
 
