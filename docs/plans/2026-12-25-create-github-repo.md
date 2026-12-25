@@ -1,8 +1,8 @@
 # Orso creates the GitHub repository: slice plan
 
-- Status: draft
+- Status: approved (2026-12-25)
 - Spec: docs/specs/2026-12-25-create-github-repo.md
-- Parent: filled in when tracked
+- Parent: #619
 - Cost: unknown · model claude-opus-5-6 · review claude-opus-5-6 · generated 2026-12-25
 
 ```mermaid
@@ -23,6 +23,7 @@ Branches: `feat/create-github-repo-<issue>-<short>`, each from `main` after the 
 
 ## Slice 0: Prove that GitHub lets orso create and upload
 
+- Tracker: #620
 - Depends on: none
 - Flow: owner signs in to a throwaway GitHub App → runs one script → sees each check pass or fail
 - Acceptance criteria:
@@ -44,6 +45,7 @@ Branches: `feat/create-github-repo-<issue>-<short>`, each from `main` after the 
 
 ## Slice 1: Writer creates a repository from Connect to GitHub
 
+- Tracker: #621
 - Depends on: S0, Release A, and the owner adding the permissions
 - Flow: writer opens Connect to GitHub on a local site → Create repository → confirms → sees the site on GitHub
 - Acceptance criteria:
@@ -64,6 +66,7 @@ Branches: `feat/create-github-repo-<issue>-<short>`, each from `main` after the 
 
 ## Slice 2: Writer learns why GitHub refused a site with a workflow file
 
+- Tracker: #622
 - Depends on: S1
 - Flow: writer connects an Astro site before approving → sees why the upload was refused → approves → Retry → sees it on GitHub
 - Acceptance criteria:
@@ -78,6 +81,7 @@ Branches: `feat/create-github-repo-<issue>-<short>`, each from `main` after the 
 
 ## Slice 3: Writer creates a site that is already on GitHub
 
+- Tracker: #623
 - Depends on: S1, S2 (and S4, already released)
 - Flow: signed-in writer picks a template → names the site → Create project → sees the site open, already on GitHub
 - Acceptance criteria:
@@ -98,6 +102,7 @@ Branches: `feat/create-github-repo-<issue>-<short>`, each from `main` after the 
 
 ## Slice 4: A new Astro site doesn't report a failed deploy
 
+- Tracker: #624
 - Depends on: none
 - Flow: writer uploads a new Astro site → GitHub shows a passing run that says Cloudflare isn't set up
 - Acceptance criteria:
@@ -113,6 +118,7 @@ Branches: `feat/create-github-repo-<issue>-<short>`, each from `main` after the 
 
 ## Slice 5: Writer is asked before a workflow change reaches GitHub
 
+- Tracker: #625
 - Depends on: none
 - Flow: writer clicks Share on a draft that changes a workflow → sees which files and why it matters → confirms → the draft is shared
 - Acceptance criteria:
@@ -127,6 +133,7 @@ Branches: `feat/create-github-repo-<issue>-<short>`, each from `main` after the 
 
 ## Deployment
 
+- Tracker: #626
 - Done by the owner. Steps 1–2 come before S1–S3 merge
 
 1. [ ] Release A, with S4 and S5.

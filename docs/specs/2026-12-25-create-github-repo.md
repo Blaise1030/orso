@@ -1,7 +1,7 @@
 # Orso creates the GitHub repository
 
 - Status: approved (2026-12-25)
-- Tracker: follows #489 (closed); amends F1 of [Connect a local site to GitHub](2026-12-19-github-connect.md) ("the older spec"): its F1.2–F1.4 become the fallback in F1.6 here; its F1.1 (only a site with no repository offers Connect to GitHub) and F1.6 (signed out, sign-in comes first) stay
+- Tracker: #619, follows #489 (closed); amends F1 of [Connect a local site to GitHub](2026-12-19-github-connect.md) ("the older spec"): its F1.2–F1.4 become the fallback in F1.6 here; its F1.1 (only a site with no repository offers Connect to GitHub) and F1.6 (signed out, sign-in comes first) stay
 - Areas: `wails/github`, `web/src/modules/projects`, `web/src/modules/github`, `web/src/core` (types, api), `templates/astro-starter/.github/`, `e2e/specs/projects/`, `e2e/fixtures/githubStub.ts`, `docs/github-setup.md`, `docs/conventions/testing.md`, `site/src/content/helpDocs`
 - Cost: unknown · model claude-opus-5-6 · review claude-opus-5-6 · generated 2026-12-25
 
