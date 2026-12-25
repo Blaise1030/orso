@@ -76,8 +76,10 @@ func IsAllowed(args []string) bool {
 	rest := args[start+1:]
 	switch args[start] {
 	case "status", "diff", "log", "show", "ls-files", "rev-parse", "blame", "describe",
-		"add", "commit", "rm", "mv", "restore", "fetch", "merge":
+		"add", "commit", "rm", "mv", "restore", "merge":
 		return true
+	case "fetch":
+		return fetchIsPlain(rest)
 	case "branch":
 		return branchIsListOnly(rest)
 	case "remote":
@@ -196,6 +198,26 @@ func branchIsListOnly(args []string) bool {
 		// A non-flag argument would create or name a branch.
 		if !strings.HasPrefix(s, "-") {
 			return false
+		}
+	}
+	return true
+}
+
+// fetchIsPlain: `fetch [origin [<branch>…]]` with these exact options. Git accepts shortened option
+// names, so options are listed rather than refused by name; a refspec with `:` would write local refs.
+func fetchIsPlain(args []string) bool {
+	remote := false
+	for _, a := range args {
+		switch {
+		case slices.Contains([]string{"-q", "--quiet", "-v", "--verbose", "-p", "--prune", "-t", "--tags",
+			"-n", "--no-tags", "--all", "--dry-run", "--progress", "--no-progress"}, a):
+		case strings.HasPrefix(a, "-"), strings.Contains(a, ":"):
+			return false
+		case !remote:
+			if a != "origin" {
+				return false
+			}
+			remote = true
 		}
 	}
 	return true

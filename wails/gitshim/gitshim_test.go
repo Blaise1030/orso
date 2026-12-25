@@ -130,6 +130,43 @@ func TestAllowlistDeniesDangerousGit(t *testing.T) {
 	}
 }
 
+func TestFetchIsOnlyAPlainFetchFromOrigin(t *testing.T) {
+	for _, allowed := range [][]string{
+		{"fetch"},
+		{"fetch", "origin"},
+		{"fetch", "origin", "main", "content/new-page"},
+		{"fetch", "-q", "--prune", "origin"},
+		{"fetch", "origin", "--no-tags", "main"},
+		{"-C", "/tmp", "fetch", "origin", "main"},
+	} {
+		if !IsAllowed(allowed) {
+			t.Errorf("%q must be allowed", allowed)
+		}
+	}
+	for _, denied := range [][]string{
+		{"fetch", "--upload-pack=x", "origin"},
+		{"fetch", "--upload-pack", "x", "origin"},
+		{"fetch", "--upload-p=x", "origin"}, // git accepts shortened names
+		{"fetch", "origin", "main", "--upload-pack=x"},
+		{"fetch", "--recurse-submodules", "origin"},
+		{"fetch", "--multiple", "origin", "other"},
+		{"fetch", "--stdin", "origin"},
+		{"fetch", "-qf", "origin"},
+		{"fetch", "."},
+		{"fetch", "other"},
+		{"fetch", ""},
+		{"fetch", "https://example.com/x.git"},
+		{"fetch", "--", "."},
+		{"fetch", "origin", "HEAD:refs/remotes/origin/main"},
+		{"fetch", "origin", "+main:main"},
+		{"-C", "/tmp", "fetch", "--upload-pack=x", "origin"},
+	} {
+		if IsAllowed(denied) {
+			t.Errorf("%q must be denied", denied)
+		}
+	}
+}
+
 func TestResolveSystemGitIsAPathOrBareName(t *testing.T) {
 	if s := ResolveSystemGit(); s != "git" && !strings.Contains(s, "/") {
 		t.Fatal(s)
