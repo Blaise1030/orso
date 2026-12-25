@@ -36,7 +36,7 @@ There are three kinds of node:
 | `type`       | What it is                                                        |
 | ------------ | ----------------------------------------------------------------- |
 | `collection` | Many files in `path` matching `pattern` (the default)              |
-| `file`       | One single file at `path`, opened straight in the editor           |
+| `file`       | One data or text file at `path`, opened straight in the editor. For one Markdown page, see [Content](/help/orso-yml-content/#content-collections-files-and-groups) |
 | `group`      | A heading in the Content sidebar that nests other nodes in `items` (or `content`) |
 
 A collection needs a `name` (unique across the whole list, groups included) and a `path`. `kind` is worked out from `pattern` when you leave it out. It is one of:
@@ -49,10 +49,10 @@ A collection needs a `name` (unique across the whole list, groups included) and 
 | `yaml`     | YAML data                                | `*.yml` or `*.yaml`   |
 | `toml`     | TOML data                                | `*.toml`              |
 | `datagrid` | A CSV table                              | `*.csv`               |
-| `code`     | Any text file, edited as code            | `*.` and the file's extension; set `kind` yourself |
-| `raw`      | Any text file, edited as plain text      | `*.` and the file's extension; set `kind` yourself |
+| `code`     | Any text file, edited as plain text      | `*.` and the file's extension; set `kind` yourself |
+| `raw`      | The same as `code`                       | `*.` and the file's extension; set `kind` yourself |
 
-A JSON, YAML, TOML or CSV collection can also name a single file as its pattern, such as `pattern: "team.json"`. Each field needs a `name` and a `type` such as `string`, `text`, `number`, `boolean`, `date`, `select`, `image`, `reference`, `array` or `object`. A field named `body` with type `rich-text` is the Markdown body. The optional `view` chooses the columns of the entry list, the column that opens an entry (`primary`), and the first sort and search.
+A JSON, YAML, TOML or CSV collection can also name a single file as its pattern, such as `pattern: "team.json"`. Each field needs a `name` and a `type` such as `string`, `text`, `number`, `boolean`, `date`, `select`, `image`, `reference`, `array` or `object`. A field named `body` with type `rich-text` is the Markdown body. The optional `view` chooses the fields the entry list can be sorted and filtered by, the field shown as an entry's name (`primary`), and how the list is first sorted.
 
 A group has a `name`, an optional `label`, and its nodes under `items`, the name Pages CMS uses, or `content`. Use one of the two. A group has no `path` or `fields`, and groups can nest inside groups. In the Content sidebar the label is a heading that folds its collections away when you click it.
 
@@ -70,7 +70,7 @@ Defining a structure does not create any files. Add entries afterwards in the Co
 
 ## A list in one file
 
-Some sites keep many items in one file, such as a team list in `team.json`. Add `list: true` to a JSON, YAML or CSV file, and orso treats the file as a list of items, each with the fields you give. A CSV file (`datagrid`) is always a list.
+Some sites keep many items in one file, such as a team list in `team.json`. Add `list: true` and the file's `kind` to a JSON, YAML or CSV file, and orso treats the file as a list of items, each with the fields you give. A CSV file (`datagrid`) is always a list.
 
 ```yaml
 content:
@@ -78,6 +78,7 @@ content:
     label: Team
     type: file
     path: src/data/team.json
+    kind: json
     list: true
     fields:
       - { name: name, type: string, required: true }
@@ -134,7 +135,7 @@ Add `list: true` to any field and writers can add, remove and reorder as many as
 - `collapsible` shows each item as a card that opens and closes. `collapsed: true` starts them closed; `summary` is the text on each card, with `{index}` for its position (from 1) and `{fields.name}` for one of its fields. New items open so they can be filled in.
 - Drag an item by its handle to move it, or focus the handle and press Alt+Up or Alt+Down.
 
-`list` is the same as `type: array` with the field as `items`; orso reads both, and `min`, `max` and `collapsible` work on an `array` field too. Turning on **Repeatable** in Settings writes the `array` form; a field already written with `list` keeps it.
+`list` is the same as `type: array` with the field as `items`; orso reads both, and `min`, `max` and `collapsible` work on an `array` field too.
 
 ## Choices and references
 
@@ -167,9 +168,9 @@ fields:
       - { name: canonical, type: string, readonly: true }
 ```
 
-The entry form shows the field greyed out, whatever its type. On an `object`, a list or a block, every field inside it is read-only too, and `readonly: true` works the same on a field that uses a component. If a save tries to change a read-only value anyway, orso refuses it with "date is read-only" (naming the field) and leaves the file as it was. The value can still be changed by editing the file directly.
+The entry form shows the field greyed out, whatever its type. On an `object`, a list or a block, every field inside it is read-only too, and `readonly: true` works the same on a field that uses a component. With `list` or `multiple`, only the saved items are locked: writers can still add new ones. Use `type: array` to lock the whole list. If a save tries to change a read-only value anyway, orso refuses it with "date is read-only" (naming the field) and leaves the file as it was. The value can still be changed by editing the file directly.
 
-A read-only value can be set when an entry is created, or in a list item or block that is new. After that, a list item that holds a read-only value can't be removed or moved, and neither can an item above it, because the items below would shift up a place. A block that holds one can't be switched to another type. Items below the last one holding a read-only value, and blocks whose read-only fields are empty, can still be removed or switched.
+In a new entry, list item or block, a read-only field starts with its `default`, or the usual starting value for its type, and the form doesn't let writers change it. A list item that holds a read-only value can't be removed or moved, and neither can an item above it, because the items below would shift up a place. A block that holds one can't be switched to another type. Items below the last one holding a read-only value, and blocks whose read-only fields are empty, can still be removed or switched.
 
 ## Icons and the create button
 
@@ -236,15 +237,15 @@ commit:
   allowCustomMessage: true
 ```
 
-Templates can use `{action}`, `{path}`, `{filename}`, `{name}` (the collection), and for a rename `{oldPath}`, `{newPath}`, `{oldFilename}` and `{newFilename}`. An action without a template keeps orso's own message.
+Templates can use `{action}`, `{path}`, `{filename}`, `{name}` (the collection), `{owner}`, `{repo}`, `{branch}`, `{userName}` and `{userEmail}`, and for a rename `{oldPath}`, `{newPath}`, `{oldFilename}` and `{newFilename}`. An action without a template keeps orso's own message.
 
-`allowCustomMessage: true` adds a **Commit message (optional)** box next to **Save**, so writers can word a save themselves. It is off by default.
+`allowCustomMessage: true` adds a **Commit message (optional)** box above **Save**, so writers can word a save themselves. It is off by default.
 
 You can also put `commit` on one collection or file in `content`. Its settings override the matching top-level ones for that node only.
 
 ## Edit the structure in Settings
 
-You do not have to write this YAML by hand. Open **Settings** for the project and use the **Content** section: add collections, files and groups, edit their fields and list view, and manage reusable definitions on the **Components** tab. The same form sets the filename template, exclude list, subfolders, format, frontmatter delimiters, list mode, create/rename/delete, the sidebar icon, the create button's label, and a preview link such as `/blog/{slug}/`. Saving writes `content` and `components` back to `orso.yml`, and the Content tab reloads. Prefer typing? Switch the settings to the YAML view and edit the file there.
+You do not have to write this YAML by hand. Open **Settings** for the project. In the **Form** view, the **Content** section adds collections, files and groups and edits their fields and entry list, and the **Components** section holds reusable definitions. The same form sets the filename template, exclude list, subfolders, format, frontmatter delimiters, list mode, create/rename/delete, the sidebar icon, the create button's label, and a preview link such as `/blog/{slug}/`. Saving writes `content` and `components` back to `orso.yml`, and the Content tab reloads. Prefer typing? Switch the settings to the YAML view and edit the file there.
 
 **Keep unknown keys** (`contentMerge`, on by default) leaves keys that are not in the schema in the file when you save. Turn it off to rewrite each entry from the schema only.
 

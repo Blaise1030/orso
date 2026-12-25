@@ -28,7 +28,7 @@ Every key is in [orso.yml: content](/help/orso-yml-content/). Without `content`,
 
 orso picks the dev command from your `package.json`. Add `dev`, `install` or `root` only when the defaults don't fit, such as with pnpm or a site in a subfolder. See [Configure orso.yml](/help/configure-orso-yml/).
 
-orso previews your site at the root of its own address, so links that start with `/` work as written. If your live site itself needs a `base` (for example a site served from a subpath), keep it. The preview still opens at `/`.
+orso previews your site at the root of its own address, so links that start with `/` work as written. If your live site itself needs a `base` (for example a site served from a subpath), keep it. The preview still opens at `/`, so type the base path in the preview's address bar.
 
 You don't add a script for the preview tools. orso adds its preview bridge to every page it previews, which lets you pick elements, see page errors and use the address bar.
 
@@ -38,7 +38,7 @@ Put a `DESIGN.md` at the repo root. It holds your colours, fonts and spacing in 
 
 ## 4. Check it
 
-Run the dev server, then open the repo in orso. The preview should load, and the Content tab should list your collections. If it doesn't, see [The preview is blank or broken](/help/preview-not-loading/).
+Open the repo in orso. It installs your packages and starts the dev server itself. The preview should load, and the Content tab should list your collections. If it doesn't, see [The preview is blank or broken](/help/preview-not-loading/).
 
 ## Coming from an older orso?
 

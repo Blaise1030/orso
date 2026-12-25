@@ -19,6 +19,6 @@ orso never changes this for you. A repo admin sets it up once on GitHub.
 
 ## orso's hint
 
-After **Share preview** (see [Share a preview](/help/share-a-preview/)), orso checks whether `main` requires a pull request. If it doesn't, a dot appears on the task's button at the bottom of the window, and the hint, **Protect main so merges need review**, sits at the bottom of its menu. The hint only appears for repo admins, and disappears once the rule is in place.
+After **Share preview** (see [Share a preview](/help/share-a-preview/)), orso checks whether `main` requires a pull request. If it doesn't, a dot appears on the task's button at the bottom of the window, and the hint, **Protect main so merges need review**, sits at the bottom of its menu. Anyone who shares sees the hint, but only a repo admin can add the rule. Once the rule is in place, the hint goes away the next time you share.
 
 To hide the hint for that project for good, close it with the ✕ in its corner. Other projects still show it.

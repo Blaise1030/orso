@@ -18,7 +18,7 @@ An empty value, such as `install: ""`, means the default.
 
 ## `root`
 
-Set `root` when your site is in a subfolder, as in a monorepo. orso runs the `dev` command in this folder, and reads the paths in `content` from inside it.
+Set `root` when your site is in a subfolder, as in a monorepo. orso runs the `dev` command in this folder, and reads each `path` in `content` from inside it.
 
 ```yaml
 root: site
@@ -34,18 +34,18 @@ root: site
 
 ## `installDir`
 
-Set `installDir` when your packages are installed in a different folder from `root`. In a monorepo that is often the repo root, where the lockfile is.
+`installDir` doesn't follow `root`: without it, the install command runs at the repo root. That suits a monorepo with its lockfile there. When your site's folder has its own lockfile, set `installDir` to that folder too.
 
 ```yaml
-root: apps/web
-installDir: .
+root: site
+installDir: site
 ```
 
 `installDir` must be a relative path to a folder that exists inside the repo.
 
 ## `install`
 
-orso runs the install command in `installDir` before it starts your site, and again when your packages change, such as after you sync with the live site.
+orso runs the install command in `installDir` before it first starts your site, and again when `package.json`, the lockfile or `orso.yml` changes, such as after you sync with the live site.
 
 ```yaml
 install: pnpm install --frozen-lockfile
@@ -80,4 +80,4 @@ dev: pnpm --filter site dev --port {port} --host {host}
 
 ## When something is wrong
 
-If `root`, `installDir` or `dev` is wrong, **Settings** shows the problem at that key, and a banner says the dev server won't start until it is fixed. The message names the file and the key, such as `orso.yml: dev must contain {port}`.
+If `root`, `installDir` or `dev` is wrong, **Settings** shows the problem at that key, and a banner says the dev server won't start until it is fixed. The preview names the file and the key, such as `orso.yml: dev must contain {port}`.

@@ -14,13 +14,13 @@ The **Content** tab lists your site's content collections, such as blog posts.
 3. Make your edits.
 4. Choose **Save**. Edits aren't saved automatically, and the preview updates after you save. Choose **Discard** to throw your edits away.
 
-To see the page while you edit, choose **Show preview beside the editor**.
+To see the page while you edit, choose **Show preview beside the editor**. The button is there when the collection has a [`preview` path](/help/make-collections-editable/) in `orso.yml`.
 
 ![A blog post open in the Content tab: the body in the rich-text editor, and its fields, such as slug, title, date and cover image, on the right](../../../assets/helpDocs/edit-blog-posts-and-collections/content-entry.png)
 
 To find an entry, type in **Filter content**. The **Sort and filter** button under it changes the order and shows only entries with the values you pick, such as drafts.
 
-If you're on the live site, orso asks you to create a task first. See [Edit your first page](/help/edit-your-first-page/).
+If you're on the live site, saving starts a task named after the entry and keeps your edits there. See [Edit your first page](/help/edit-your-first-page/).
 
 ## Fields
 
@@ -36,12 +36,12 @@ Required fields are marked, and orso tells you if a value doesn't fit the schema
 
 ## The body
 
-The body is Markdown, edited in a rich-text editor. Use it for headings, lists, links, quotes, code and images. Headings become the "On this page" links on help articles and the table of contents on blog posts.
+The body is Markdown, edited in a rich-text editor. Use it for headings, lists, links, quotes, code and images. Select text to format it, or type `/` to add a block. MDX files, and Markdown the editor can't represent, such as HTML, open as raw text instead.
 
 ## Create or delete an entry
 
-Choose **New entry** under the collection to add one. To delete one, open it and choose **Delete**, the bin icon at the top. The entry's ID is its file name, and it becomes part of the page's URL, so choose a short, readable one.
+Choose **New entry** under the collection to add one. To delete one, open it and choose **Delete**, the bin icon at the top. An entry's **Slug** is its file name, and it becomes part of the page's URL, so choose a short, readable one. An entry that others refer to can't be deleted until you remove those references.
 
 ## Read-only collections
 
-A collection marked read-only can be viewed but not edited in the Content tab, and you can ask the assistant to edit its files. A collection is read-only when its entry in `content` in `orso.yml` has no `fields`, uses a file format orso can't edit, or has a required field of a type orso doesn't support. See [Make your content collections editable](/help/make-collections-editable/).
+A collection marked read-only can be viewed but not edited in the Content tab, and you can ask the assistant to edit its files. A single file (`type: file` in `orso.yml`) is read-only when it's Markdown or MDX, or when orso doesn't know its format. A collection is read-only when it has a required field with `type: unsupported`. See [Make your content collections editable](/help/make-collections-editable/).

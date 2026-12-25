@@ -4,7 +4,7 @@ description: Choose the folders uploaded files are saved in, and which types eac
 category: existing-site
 order: 9
 ---
-By default, orso saves an image you upload next to its entry, in `src/assets/<collection>/<entry>/`, and links it with a path relative to the entry. Astro then optimises it when it builds your site.
+By default, orso saves an image you upload next to its entry, in `src/assets/<collection>/<entry>/`, and links it with a path relative to the entry. On an Astro site, Astro then optimises it when it builds your site.
 
 Set `media` in `orso.yml` to save uploads in shared folders instead, the way Pages CMS does.
 
@@ -43,7 +43,7 @@ media:
     rename: false
 ```
 
-- `categories` limits types (`image`, `document`, `video`, `audio`, `compressed`, `code`, `font`, `spreadsheet`). `extensions` (for example `[pdf, png]`) overrides them. With neither set, only images are accepted.
+- `categories` limits types (`image`, `document`, `video`, `audio`, `compressed`, `code`, `font`, `spreadsheet`). `extensions` (for example `[pdf, png]`) overrides them. With neither set, only images are accepted. Images you upload must be PNG, JPEG, WebP or GIF, whatever the library allows.
 - `rename`: `false` keeps the original name (the default), `safe` (or `true`) makes it URL-safe, `random` gives a unique name.
 
 A file field picks a library with `options.media`, or hides browse/upload with `false`:
@@ -59,7 +59,7 @@ A file field picks a library with `options.media`, or hides browse/upload with `
     media: false
 ```
 
-Fields without `options.media` use the first library. Image fields always upload to the first library; on an image field, `options.media: false` only hides **Choose existing**.
+Fields without `options.media` use the first library. Image fields always upload to the first library; on an image field, `options.media: false` only hides the **Choose existing** button under the upload box.
 
 ## What happens when you upload
 
@@ -80,6 +80,6 @@ With `media` set, **Media** appears at the top of the Content sidebar. It shows 
 
 ## Reuse a file
 
-An image field has **Choose existing** under its upload box. Pick a file from the media folder, describe it, and choose **Insert**: the field stores its link, such as `/uploads/team.png`, and nothing is uploaded again. The image dialog in the body editor has the same **Choose existing** option. A file field can upload or choose from its library the same way.
+An image field has **Choose existing** under its upload box. Pick a file from the media folder, describe it, and choose **Insert**: the field stores its link, such as `/uploads/team.png`, and nothing is uploaded again. The image dialog in the body editor has the same **Choose existing** option. A file field can upload or choose from its library too. It uploads the file as soon as you pick it, so start a task first.
 
 Without `media`, nothing changes: uploads keep going to the entry's asset folder. See [Add images](/help/add-images/) for how to upload, and [Configure orso.yml](/help/configure-orso-yml/) for the other settings.

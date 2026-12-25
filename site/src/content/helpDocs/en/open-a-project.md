@@ -4,7 +4,7 @@ description: Open a site already on your Mac, or clone one from GitHub, from the
 category: existing-site
 order: 3.5
 ---
-The Projects screen is where orso starts. Under the orso logo are three buttons: **Open project…**, **New project…** and **Clone…**. Below them are your **Recent projects**; choose **Open** on one to go back to it.
+The Projects screen is where orso starts. Under the orso logo are three buttons: **Open project…**, **New project…** and **Clone…**. Below them are your **Recent projects**, the five you added last; choose **Open** on one to go back to it. To open an older one, press ⌘K and type its name.
 
 ## Open a folder on your Mac
 
@@ -15,17 +15,21 @@ Use **Open project…** when the site is already a Git repository on your Mac.
 
 orso opens the site where it is. It doesn't move or copy the folder. orso won't open your home folder, the disk's root, or its own projects folder.
 
-To stop using it, open the project's **⋯** menu and choose **Remove from orso**. orso forgets the project, and the folder and its files stay where they are.
+To stop using it, open the project's **⋮** menu and choose **Remove from orso**. orso forgets the project, and the folder and its files stay where they are.
 
 ## Clone a site from GitHub
 
 1. [Connect GitHub](/help/sign-in-with-github/) first.
 2. Choose **Clone…**. Type the repo as `owner/name` or paste its GitHub address, then choose **Clone**. Or pick it from **Your repositories**.
 
-orso clones it into your projects folder. Deleting a cloned project from its **⋯** menu removes its files from your Mac, so push anything you want to keep first.
+orso clones it into your projects folder. Deleting a cloned project from its **⋮** menu removes its files from your Mac, so push anything you want to keep first.
+
+## If orso asks to set up the project
+
+A site without an `orso.yml` shows **Set up this project?** when you open or clone it. Choose **Set up**: orso adds an `orso.yml`, its schema file and some agent skills to the site, then starts the preview.
 
 ## Which GitHub repo a project uses
 
 orso reads the GitHub repo from the project's `origin` remote each time it opens the project. If you add or change `origin` outside orso, for example with `git remote add origin …`, orso uses the new repo without a restart.
 
-A project with no `origin` works on your Mac only until you put it on GitHub: choose **Connect to GitHub** in its **⋯** menu, or **Share preview** in a task, which opens the same dialog. A project whose `origin` isn't a GitHub repo can be edited, but you can't share a preview or publish from orso. See [Is my site compatible?](/help/is-my-site-compatible/).
+A project with no `origin` works on your Mac only until you put it on GitHub: choose **Connect to GitHub** in its **⋮** menu, or **Share preview** in a task, which opens the same dialog. A project whose `origin` isn't a GitHub repo can be edited, but you can't share a preview or publish from orso. See [Is my site compatible?](/help/is-my-site-compatible/).

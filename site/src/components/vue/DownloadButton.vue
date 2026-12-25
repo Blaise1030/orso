@@ -158,9 +158,6 @@ const items = computed<DropdownMenuItem[][]>(() => [
     <template #body>
       <div class="space-y-4 text-small text-muted">
         <p>{{ props.labels.macSteps }}</p>
-        <code class="block rounded-md border border-line bg-sand px-3 py-2 font-mono text-small break-all text-ink select-all">
-          xattr -dr com.apple.quarantine /Applications/orso.app
-        </code>
         <p>{{ props.labels.macCost }}</p>
       </div>
     </template>

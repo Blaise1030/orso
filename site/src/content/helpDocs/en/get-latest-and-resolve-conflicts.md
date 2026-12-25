@@ -11,7 +11,7 @@ When other people publish to the same site, your task can fall behind the live s
 
 Move the pointer to the bottom edge of the window and choose the task's name to open its menu, then **Sync with live site**. On the live site it's the sync icon button in the same place. orso brings in everything published to the live site since you started your task. Most of the time this happens without any questions. The button isn't shown on a task you picked up from a pull request on a branch orso didn't start; see [Pick up a teammate's task](/help/edit-your-first-page/#pick-up-a-teammates-task).
 
-If the button is greyed out and says **Already up to date**, there is nothing new to bring in.
+If it's greyed out and says **Up to date with live site** (**Already up to date** on the live site), there is nothing new to bring in.
 
 Sync before you [share a preview](/help/share-a-preview/), and before you [publish](/help/publish-your-changes/), so you are testing your task against the current site.
 
@@ -23,13 +23,13 @@ If someone else edited the same part of a page you did, orso opens a chat with y
 
 The same happens when you choose **Share preview**, **Update preview** or **Publish** and a teammate has pushed to the same task since you last did.
 
-If the assistant can't finish, choose **Pick the changes myself** to decide by hand, or **Combine again** to let the assistant try once more. While the assistant is combining, you can't pick changes yourself.
+If the assistant can't finish, choose **Pick the changes myself** to decide by hand, or **Combine again** to let the assistant try once more. These appear once the assistant's combine has ended. To stop one that is still running, choose **End sync** at the top of the chat.
 
-Combining keeps going across a restart. If you quit orso, or your Mac restarts, part-way through, orso opens the combine where you left it, with the choices you'd already made.
+If you quit orso, or your Mac restarts, while the assistant is combining, orso keeps the combine and opens its chat again. If the assistant doesn't carry on by itself, tell it to continue. A combine ends by itself after an hour. If you were picking the changes yourself, your choices are kept: open the combine's chat again and choose **Pick the changes myself**.
 
 ### After combining a shared task
 
-If the task was already shared, orso pushes the combined task to its pull request as soon as the combine finishes, and says **Combined and shared.** The preview updates as usual.
+If the task was already shared, orso pushes the combined task to its pull request as soon as the combine finishes. If you picked the changes yourself, it says **Combined and shared.** The preview updates as usual.
 
 orso never publishes after a combine, even when **Publish** started it. Check the preview, then choose **Publish** again.
 

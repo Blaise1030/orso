@@ -12,7 +12,7 @@ An existing site works in orso once it meets a few requirements. orso needs no c
 | Requirement | Why |
 | --- | --- |
 | The site is a Git repository whose `origin` is on GitHub, and you have write access | orso pushes and opens pull requests. A site without a GitHub `origin` still opens, but only on your Mac: you can't share or publish it from orso |
-| The default branch is `main` | Changes, sync and publishing all work against `main` |
+| A site with no GitHub `origin` has a `main` branch. A site cloned from GitHub can use another default branch, such as `master` | Changes, sync and publishing all work against the default branch |
 | A `dev` script in `package.json` that starts the dev server, or a `dev` command in `orso.yml` | orso starts the dev server for the live preview |
 
 ## Needed for each feature
@@ -21,18 +21,18 @@ An existing site works in orso once it meets a few requirements. orso needs no c
 | --- | --- |
 | Nothing: orso adds its preview bridge to every page it previews | Picking elements, page errors and the address bar |
 | `content` in `orso.yml` ([how](/help/orso-yml-content/)) | The Content tab, with editable entries |
-| A `DESIGN.md` at the repo root | The Design tab |
-| A deploy that records GitHub deployments with an `environment_url` | Preview and **Open live site** links |
+| A `DESIGN.md` at the repo root (**Create design** in the Design tab adds one) | Design settings in the Design tab |
+| A deploy that records GitHub deployments with an `environment_url` | **Open deployed preview** links, and the preview and live site in Reviews |
 | An `orso.yml` ([how](/help/configure-orso-yml/)), if you use pnpm or yarn or the site isn't at the repo root | The right install and dev commands |
 
 ## Optional
 
-- `prLabels` in `orso.yml` sets the labels on pull requests orso opens, and open pull requests with those labels show in the Tasks menu. The default is `[orso]`. Use `[]` for none.
+- `prLabels` in `orso.yml` sets the labels on pull requests orso opens, and open pull requests with those labels show in the **Drafts** list. The default is `[orso]`. Use `[]` for none.
 - Push access to create an `orso-review-assets` branch lets orso attach screenshots to review comments. orso deletes the branch when no open task needs it, and you can delete it at any time.
 
 ## The dev command
 
-When `dev` is not set in `orso.yml`, orso picks the command from your `package.json`: Next.js and Nuxt sites get their own, and any other site gets `npm run dev -- --port {port} --host {host} --ignore-lock`. Set `dev` only when that doesn't fit. See [orso.yml: project settings](/help/orso-yml-project/).
+When `dev` is not set in `orso.yml`, orso picks the command from your `package.json`: Next.js and Nuxt sites get their own, and any other site gets `npm run dev -- --port {port} --host {host} --ignore-lock`. Set `dev` when that doesn't fit: `--ignore-lock` is an Astro option, so SvelteKit, 11ty and other Vite sites need their own `dev` without it. See [orso.yml: project settings](/help/orso-yml-project/).
 
 ## Next step
 

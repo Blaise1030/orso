@@ -30,7 +30,7 @@ The assistant works best when it knows what to change, where, and what "done" lo
 Sometimes the assistant needs a decision before it carries on, such as which page to change. Its question takes the place of the message box, one question at a time:
 
 - When there is one answer to pick, picking it moves on to the next question (or sends, on the last one).
-- When you can tick several, or type your own in **Something else…**, choose **Next**, or **Send** on the last question.
+- When the answer is **Yes** or **No**, or you can tick several, or type your own in **Something else…**, choose **Next**, or **Send** on the last question.
 - Choose **Back** to change an earlier answer, or **Skip** to decline and let the assistant carry on without your answer.
 
 ## Example requests

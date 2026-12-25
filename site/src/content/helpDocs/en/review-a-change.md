@@ -9,7 +9,7 @@ Reviews happen on the task's pull request, so reviewers can use orso or GitHub. 
 
 ## Find tasks to review
 
-Switch to **Reviews** at the top of the rail. The number on it shows how many tasks are waiting for you.
+Switch to **Reviews** at the top left of the window. The number on it shows how many tasks are waiting for you.
 
 The inbox lists open tasks with their author, status and checks. Use the filters to narrow it down, such as tasks that need your review or tasks made by you, and the search box to find a task by title or person.
 
@@ -39,4 +39,4 @@ For this to work, you need push access to the repo.
 
 ## As the author
 
-Read each comment and fix what's needed, yourself or with the assistant. Choose **Update preview** to send your latest work to the pull request, then choose **Ask for review** so your reviewer knows it's ready for another look.
+Read each comment and fix what's needed, yourself or with the assistant. Choose **Update preview** to send your latest work to the pull request, then tell your reviewer it's ready for another look: orso has no button for that. The task shows as needing their review again, but stays **Sent back** until they approve it.

@@ -15,7 +15,7 @@ Plugins are experimental, so they are off by default and the **Plugins** tab is 
 2. Choose **Experimental**.
 3. Turn on **Plugins**.
 
-The **Plugins** tab appears in the rail straight away. Turn the switch off to hide it again. The choice is saved on this computer.
+**Plugins** appears in the project's tab menu, at the top left, straight away. Turn the switch off to hide it again. The choice is saved on this computer.
 
 ## Connect a plugin
 
@@ -32,7 +32,7 @@ Some plugins are from partners. They are marked **Partner**, and may offer a lin
 1. Choose **Disconnect** on the plugin.
 2. Choose **Keep files** to leave its files in your project, or **Remove files** to delete them.
 
-The plugin's files are committed with your project, so teammates may be using them. Check before you remove them.
+The plugin's files are part of your project, so teammates may be using them. Check before you remove them.
 
 ## No plugins showing
 
