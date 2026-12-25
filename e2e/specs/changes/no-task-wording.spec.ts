@@ -5,7 +5,7 @@ import path from "node:path";
 import type { Page } from "@playwright/test";
 
 import { startChange } from "../../fixtures/daemon";
-import { expect, openPrMenu, openTab, openTasks, sharePreview, expectShared, test, unfold } from "../../fixtures/orso";
+import { expect, openPrMenu, openTab, openTaskMenu, openTasks, sharePreview, expectShared, test, unfold } from "../../fixtures/orso";
 
 const ORSO_YML = `content:
   - name: posts
@@ -63,7 +63,7 @@ test("nothing a writer opens says task, and a draft post keeps its Draft badge",
   git(projectDir, ["commit", "-q", "-m", "Launch"]);
   await page.reload();
   await expect(page.getByTestId("active-change")).toHaveText("Launch week", { timeout: 60_000 });
-  await openPrMenu(page);
+  await openTaskMenu(page);
   await expect(page.getByRole("menu")).toContainText("Switch draft…");
   await expectNoTask(page);
   await page.keyboard.press("Escape");
