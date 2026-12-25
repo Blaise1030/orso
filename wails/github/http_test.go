@@ -393,3 +393,96 @@ func (a app) post(t *testing.T, uri, body string) (int, map[string]any) {
 	_ = json.Unmarshal(w.Body.Bytes(), &out)
 	return w.Code, out
 }
+
+// createApp answers POST /user/repos with status and body, and records what was sent.
+func createApp(t *testing.T, status int, body string) (app, *[]map[string]any) {
+	sent := &[]map[string]any{}
+	base := mockAPI(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != "/user/repos" {
+			http.NotFound(w, r)
+			return
+		}
+		var got map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&got)
+		*sent = append(*sent, got)
+		w.WriteHeader(status)
+		_, _ = w.Write([]byte(body))
+	}))
+	return newApp(statusAuth(t, base)), sent
+}
+
+// F1.4: the repository is empty (auto_init false), under the account, and private as asked.
+func TestCreateRepoMakesAnEmptyRepoUnderTheAccount(t *testing.T) {
+	a, sent := createApp(t, 201, `{"full_name":"ada/site","private":true,"default_branch":"main","permissions":{"push":true}}`)
+	status, body := a.post(t, "/api/github/repos", `{"name":"site","private":true}`)
+	if status != http.StatusCreated || jsonOf(body) != `{"canPush":true,"defaultBranch":"main","fullName":"ada/site","private":true,"pushedAt":null}` {
+		t.Fatal(status, body)
+	}
+	a.post(t, "/api/github/repos", `{"name":"site","private":false}`)
+	if jsonOf(*sent) != `[{"auto_init":false,"name":"site","private":true},{"auto_init":false,"name":"site","private":false}]` {
+		t.Fatal(jsonOf(*sent))
+	}
+}
+
+// F1.2: a name GitHub (or Connect, afterwards) wouldn't take is refused before any request. So is
+// a body that doesn't say private, which would otherwise make the site public.
+func TestCreateRepoRefusesABadRequestWithoutCallingGitHub(t *testing.T) {
+	a, sent := createApp(t, 201, `{}`)
+	for _, body := range []string{
+		`{"name":"../x","private":true}`, `{"name":"my site","private":true}`, `{"name":"site.git","private":true}`,
+		`{"name":"","private":true}`, `{"private":true}`, `{"name":"site"}`, `nope`,
+	} {
+		if status, out := a.post(t, "/api/github/repos", body); status != http.StatusBadRequest {
+			t.Error(body, status, out)
+		}
+	}
+	if len(*sent) != 0 {
+		t.Fatal("GitHub was called", *sent)
+	}
+}
+
+// F1.5, F1.6: the two refusals the dialog explains get a reason; every other one is GITHUB_ERR
+// with GitHub's own message.
+func TestCreateRepoRefusals(t *testing.T) {
+	for _, c := range []struct {
+		name, body, code, reason, message string
+		github, want                      int
+	}{
+		{
+			name: "name taken", github: 422, want: 409, code: "CONFLICT", reason: "name_taken", message: "site",
+			body: `{"message":"Repository creation failed.","errors":[{"resource":"Repository","code":"custom","field":"name","message":"name already exists on this account"}]}`,
+		},
+		{
+			name: "another 422", github: 422, want: 502, code: "GITHUB_ERR", message: "name is reserved",
+			body: `{"message":"Repository creation failed.","errors":[{"resource":"Repository","code":"custom","field":"name","message":"name is reserved"}]}`,
+		},
+		{
+			name: "app not approved or not installed", github: 403, want: 403, code: "SANDBOX", reason: "create_not_allowed", message: "permission",
+			body: `{"message":"Resource not accessible by integration"}`,
+		},
+		{
+			name: "rate limit", github: 403, want: 502, code: "GITHUB_ERR", message: "API rate limit exceeded",
+			body: `{"message":"API rate limit exceeded for user ID 42."}`,
+		},
+		{name: "no JSON", github: 500, want: 502, code: "GITHUB_ERR", message: "500", body: `<html>`},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			a, _ := createApp(t, c.github, c.body)
+			status, body := a.post(t, "/api/github/repos", `{"name":"site","private":true}`)
+			e, _ := body["error"].(map[string]any)
+			reason, _ := e["reason"].(string)
+			message, _ := e["message"].(string)
+			if status != c.want || e["code"] != c.code || reason != c.reason || !strings.Contains(message, c.message) {
+				t.Fatal(status, body)
+			}
+		})
+	}
+}
+
+func TestCreateRepoSignedOutAsksForSignIn(t *testing.T) {
+	status, body := newApp(Open(testCfg(), t.TempDir())).post(t, "/api/github/repos", `{"name":"site","private":true}`)
+	e, _ := body["error"].(map[string]any)
+	if status != http.StatusBadRequest || e["reason"] != "github_sign_in" {
+		t.Fatal(status, body)
+	}
+}

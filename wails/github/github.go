@@ -1085,6 +1085,54 @@ func (a *Auth) CanPush(repo string) (bool, error) {
 	return r.Permissions != nil && r.Permissions.Push, nil
 }
 
+// CreateRepo makes an empty repo (no README, so the site's own history is its first commit)
+// under the signed-in account.
+func (a *Auth) CreateRepo(name string, private bool) (RepoInfo, error) {
+	// The names ValidateRepo takes: Connect has to accept the repository afterwards.
+	if !validPart(name) || strings.HasSuffix(strings.ToLower(name), ".git") {
+		return RepoInfo{}, platform.BadReq(fmt.Sprintf("not a GitHub repository name: %q", name))
+	}
+	status, out, err := a.apiRaw(http.MethodPost, "/user/repos", map[string]any{"name": name, "private": private, "auto_init": false})
+	if err != nil {
+		return RepoInfo{}, err
+	}
+	if !success(status) {
+		return RepoInfo{}, createRefused(name, status, out)
+	}
+	var r apiRepo
+	if json.Unmarshal(out, &r) != nil || r.FullName == "" {
+		return RepoInfo{}, githubErr("unexpected response from GitHub")
+	}
+	return r.info(), nil
+}
+
+// createRefused is GitHub's refusal to create the repository name. Only the app's missing
+// permission is create_not_allowed: a 403 is also how GitHub answers a rate limit.
+func createRefused(name string, status int, body []byte) error {
+	var v struct {
+		Message string `json:"message"`
+		Errors  []struct {
+			Field   string `json:"field"`
+			Message string `json:"message"`
+		} `json:"errors"`
+	}
+	_ = json.Unmarshal(body, &v)
+	if status == http.StatusForbidden && v.Message == "Resource not accessible by integration" {
+		return platform.Sandbox("orso needs your permission to create repositories.").WithReason("create_not_allowed")
+	}
+	msg := v.Message
+	for _, e := range v.Errors {
+		if status == http.StatusUnprocessableEntity && e.Field == "name" && strings.Contains(e.Message, "already exists") {
+			return platform.Conflict("You already have a repository named " + name + ".").WithReason("name_taken")
+		}
+		msg += " " + e.Message
+	}
+	if msg = strings.TrimSpace(msg); msg == "" {
+		msg = statusText(status)
+	}
+	return githubErr("GitHub couldn't create the repository: " + firstRunes(msg, 300))
+}
+
 // MainHead is the commit GitHub's live branch (the project's default branch) currently points at.
 func (a *Auth) MainHead(repo, live string) (string, error) {
 	var b struct {

@@ -22,6 +22,7 @@ func Register(mux *http.ServeMux, auth *Auth, projects IdentityApplier) {
 	mux.HandleFunc("POST /api/github/device/poll", h.devicePoll)
 	mux.HandleFunc("POST /api/github/signout", h.signOut)
 	mux.HandleFunc("GET /api/github/repos", h.repos)
+	mux.HandleFunc("POST /api/github/repos", h.createRepo)
 }
 
 type handlers struct {
@@ -84,4 +85,22 @@ func (h handlers) repos(w http.ResponseWriter, r *http.Request) {
 		ApplyCurrent(h.auth, h.projects)
 	}
 	platform.Reply(w, http.StatusOK, map[string]any{"repos": repos}, err)
+}
+
+// POST /api/github/repos {name, private} → 201 RepoInfo: a new, empty repo under the account.
+func (h handlers) createRepo(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Name    string `json:"name"`
+		Private *bool  `json:"private"`
+	}
+	err := platform.DecodeBody(r, &req, `{"name": string, "private": bool}`)
+	if err == nil && req.Private == nil {
+		err = platform.BadReq("missing field `private`")
+	}
+	if err != nil {
+		platform.Reply(w, 0, nil, err)
+		return
+	}
+	repo, err := h.auth.CreateRepo(req.Name, *req.Private)
+	platform.Reply(w, http.StatusCreated, repo, err)
 }
