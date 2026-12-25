@@ -1,5 +1,21 @@
 # Changelog
 
+## v0.1.42
+
+[compare changes](https://github.com/Blaise1030/CMS/compare/nightly...v0.1.42)
+
+### Features
+
+- **ui:** Join the docked chat with the header and frame the page ([#613](https://github.com/Blaise1030/CMS/pull/613))
+
+### Performance
+
+- **site:** Lighter hero paintings, cached build files and a current social card ([#617](https://github.com/Blaise1030/CMS/pull/617))
+
+### Fixes
+
+- **changes:** Show shared tasks with a GitHub CLI sign-in, and when GitHub is slow ([#616](https://github.com/Blaise1030/CMS/pull/616))
+
 ## v0.1.41
 
 [compare changes](https://github.com/Blaise1030/CMS/compare/nightly...v0.1.41)
