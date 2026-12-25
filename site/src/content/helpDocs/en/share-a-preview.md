@@ -12,8 +12,8 @@ If the site isn't on GitHub yet, **Share preview** opens **Connect to GitHub** i
 ## What happens
 
 1. orso pushes your task's branch to GitHub.
-2. It opens a draft pull request into `main`, the live site's branch, with the task's title. From then on the task shows the pull request's title, so renaming the pull request on GitHub renames the task in orso.
-3. If your site uses the template's deploy workflow ([set it up](/help/publish-to-cloudflare/)), the pull request gets its own deployed preview. Once the deploy finishes, **Open deployed preview** appears in the task's menu.
+2. It opens a draft pull request into `main`, the live site's branch, with the task's title. Renaming the pull request on GitHub doesn't rename the task in orso.
+3. If your site uses the Astro template's deploy workflow ([set it up](/help/publish-to-cloudflare/)), the pull request gets its own deployed preview. Once the deploy finishes, **Open deployed preview** appears in the task's menu.
 
 Send the preview link to anyone who needs to see the task. They don't need orso to open it.
 
@@ -21,11 +21,11 @@ Send the preview link to anyone who needs to see the task. They don't need orso 
 
 You can keep editing after you share. Once a task is shared, the menu item reads **Update preview**. Choose it to push your latest work to the same pull request, and the preview updates.
 
-## Ask for review
+## Send for review
 
-A new pull request starts as a draft. When you are finished, open the task's menu and choose **Ask for review**. The task then shows up in your reviewers' **Reviews** inbox. See [Review a task](/help/review-a-change/).
+A new pull request starts as a draft. When you are finished, open the task's menu and choose **Send for review**. The task then shows up in your reviewers' **Reviews** inbox. See [Review a task](/help/review-a-change/).
 
-Changed your mind? Choose **Back to draft** in the same menu.
+Changed your mind? orso can't undo this. Choose **View on GitHub** and convert the pull request back to a draft there.
 
 ## Labels
 

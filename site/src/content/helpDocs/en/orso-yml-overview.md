@@ -5,17 +5,17 @@ category: orso-yml
 order: 1
 ---
 
-`orso.yml` tells orso how to run your site and what your editors can change. It sits at the root of your repository, next to `.git`. Every key is optional: a repo with no `orso.yml` gets the defaults.
+`orso.yml` tells orso how to run your site and what your editors can change. It sits at the root of your repository, next to `.git`. Every key is optional, and a key you leave out gets its default. The file itself is not: until the project has one, it shows **Needs setup** and orso doesn't start your site.
 
 Older projects keep the same settings in `orso.json`. orso reads `orso.json` only when there is no `orso.yml`, and once `orso.yml` exists it ignores `orso.json`. A new project always gets `orso.yml`.
 
-The file stays at the repo root even when your site is in a subfolder. In that case, set `root` to the folder that holds the site's `package.json`. Paths in `content` are then read from inside that folder. `installDir` and the `input` folder of `media` are still read from the repo root.
+The file stays at the repo root even when your site is in a subfolder. In that case, set `root` to the folder that holds the site's `package.json`. Each `path` in `content` is then read from inside that folder. `installDir`, the `input` folder of `media` and [some translation folders](/help/orso-yml-localization/#one-file-per-language) are still read from the repo root.
 
 ## Edit it
 
 Open **Settings** in the project's left-hand rail. You can edit the file two ways, and switch between them at any time:
 
-- **Form** shows every key with a short help line and its default. Fill in a field and orso writes the YAML for you.
+- **Form** shows the main keys, with a short help line and the default where there is one. Fill in a field and orso writes the YAML for you.
 - **YAML** shows the file as text, with comments and layout kept as you wrote them.
 
 Choose **Save** to write the file. Like any other edit, it is saved on a task. If you are on the live site, orso asks you to create a task first and keeps your edits.
@@ -23,7 +23,7 @@ Choose **Save** to write the file. Like any other edit, it is saved on a task. I
 orso checks the file as you type:
 
 - A problem is marked at its key, in the form and in the YAML view. The header counts them, such as **2 problems**.
-- **Save** stays off until the problems are fixed.
+- **Save** stays off until the problems are fixed. Some checks, such as whether a folder exists, run only when you choose **Save**.
 - If the file on disk has an error that stops your site, a banner says the dev server won't start until it is fixed. A bad `mergeMethod` or `prLabels` value doesn't stop the site: orso uses the default until you fix it.
 
 Keys orso doesn't know are kept when you save, and orso ignores them. The exception is a few small objects, such as `commit`, `settings.commit`, `operations`, `create`, the object forms of `filename` and `view.node`, and a field's `pattern`, `list` and `collapsible`: there the form flags an unknown key as a problem.
@@ -39,6 +39,7 @@ This file shows a blog in a `site` folder, with translated posts, one settings f
 ```yaml
 # yaml-language-server: $schema=./schemas/orso.schema.json
 root: site
+installDir: site
 install: pnpm install
 dev: pnpm dev --port {port} --host {host}
 
@@ -90,7 +91,7 @@ commit:
     delete: "Delete {path}"
 ```
 
-The first line is a comment that points editors such as VS Code at orso's schema, so they complete key names and flag bad values as you type. orso writes it when it sets up a repo. Keep it if you edit the file by hand.
+The first line is a comment that points editors such as VS Code at orso's schema, so they complete key names and flag bad values as you type. orso writes it, and the schema file, when it sets up a repo that has no `orso.yml`. Keep it if you edit the file by hand.
 
 ## Top-level keys
 
@@ -102,7 +103,7 @@ The first line is a comment that points editors such as VS Code at orso's schema
 | `install` | The command that installs your site's packages | [Project](/help/orso-yml-project/) |
 | `dev` | The command that starts your site's dev server | [Project](/help/orso-yml-project/) |
 | `mergeMethod` | How **Publish** merges a task: `squash` or `merge` | [Settings](/help/orso-yml-settings/) |
-| `prLabels` | Labels on the pull requests orso opens, and which pull requests the Tasks menu lists | [Settings](/help/orso-yml-settings/) |
+| `prLabels` | Labels on the pull requests orso opens, and which pull requests the **Drafts** list and **Reviews** show | [Settings](/help/orso-yml-settings/) |
 | `content` | The collections, single files and sidebar groups in the Content tab | [Content](/help/orso-yml-content/) and [Fields](/help/orso-yml-fields/) |
 | `components` | Field groups you define once and reuse by name | [Components](/help/orso-yml-components/) |
 | `contentMerge` | Whether saves keep keys your fields don't describe | [Settings](/help/orso-yml-settings/) |
@@ -111,7 +112,7 @@ The first line is a comment that points editors such as VS Code at orso's schema
 | `settings` | The Pages CMS spelling of `commit` and `contentMerge` | [Settings](/help/orso-yml-settings/) |
 | `commit` | Commit message templates for content saves | [Settings](/help/orso-yml-settings/) |
 
-Most projects only need `content` and `media`. Add `root`, `install` and `dev` when your site is in a subfolder or doesn't use npm.
+Most projects only need `content` and `media`. Add `root` and `installDir` when your site is in a subfolder, and `install` and `dev` when it doesn't use npm.
 
 ## Coming from Pages CMS
 

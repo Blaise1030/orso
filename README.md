@@ -25,15 +25,13 @@ Free and open source under the [MIT licence](LICENSE).
 2. Open the DMG and drag orso to Applications.
 3. Open orso from Applications.
 
-orso isn't notarized by Apple yet, so macOS blocks it the first time you open it. Open
-**System Settings → Privacy & Security**, click **Open Anyway**, then open orso again. You only
-need to do this once.
+The app is signed and notarized by Apple. It downloads new versions itself and asks before installing them.
 
 The app runs everything locally: its daemon only listens on `127.0.0.1`.
 
 ## Getting started
 
-1. **Create or open a project.** Choose **New project**, then start from the built-in Astro
+1. **Create or open a project.** Choose **New project**, then start from the built-in
    Astro starter template or pick an existing repo from GitHub. Sign in to GitHub when asked.
 2. **Look around.** The left rail has the project tabs:
    - **Preview**: your site running live, with the page you are on.

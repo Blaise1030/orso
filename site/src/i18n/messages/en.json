@@ -63,7 +63,7 @@
     "allReleases": "All releases on GitHub",
     "thanksTitle": "Thanks for downloading Orso",
     "thanksDescription": "Your download should start in a moment.",
-    "macSteps": "Open the DMG and drag Orso to Applications. Orso isn't notarized by Apple yet, so macOS blocks it the first time: open System Settings → Privacy & Security and click Open Anyway, or run this once:",
+    "macSteps": "Open the DMG and drag Orso to Applications. Then open it from there. Orso is notarized by Apple.",
     "macCost": "Notarizing costs $99 a year. If Orso is useful to you, sponsoring helps cover it.",
     "sponsor": "Sponsor on GitHub",
     "later": "Maybe later",
@@ -266,7 +266,7 @@
       "items": {
         "sites": {
           "question": "Which sites does it work with, and what does it add to my repo?",
-          "answer": "Sites in a GitHub repo with a main branch and a dev script. New sites start from one of Orso's templates: Astro, Next.js, Nuxt, 11ty, SvelteKit, Remix or TanStack Start. For an existing site, Orso adds no code: its settings live in one orso.yml file, which a setup skill writes on a branch for you to review."
+          "answer": "Sites in a GitHub repo with a dev script. New sites start from one of Orso's templates: Astro, Next.js, Nuxt, 11ty, SvelteKit, Remix or TanStack Start. For an existing site, Orso adds no code: its settings live in one orso.yml file, which a setup skill writes on a branch for you to review."
         },
         "live": {
           "question": "Who decides what goes live?",
@@ -278,7 +278,7 @@
         },
         "agent": {
           "question": "Which AI agent do I need?",
-          "answer": "Claude Code, Cursor, Codex or OpenCode. Use your existing Claude Code subscription, or a ChatGPT or Cursor plan your team already pays for. OpenCode runs free models after a free sign-in."
+          "answer": "Claude Code, Cursor, Codex or OpenCode. Use your existing Claude Code subscription, or a ChatGPT or Cursor plan your team already pays for. OpenCode runs free models without an account."
         },
         "requirements": {
           "question": "What does my team need to run it?",
@@ -562,7 +562,7 @@
           },
           "limits": {
             "title": "What Orso can't do yet",
-            "body": "Orso is a Mac app: there is no Windows or Linux version. It isn't notarized by Apple yet, so macOS asks you to allow it the first time you open it. It works only with Astro sites in a GitHub repo with a main branch, and an existing site needs Orso's Astro integration added first."
+            "body": "Orso is a Mac app: there is no Windows or Linux version. Sharing and publishing need the site in a GitHub repo, and an existing site needs an orso.yml file before Orso can run it."
           }
         },
         "sources": {
@@ -674,7 +674,7 @@
           },
           "limits": {
             "title": "What Orso can't do yet",
-            "body": "Orso is a Mac app: there is no Windows or Linux version. It isn't notarized by Apple yet, so macOS asks you to allow it the first time you open it. It works only with Astro sites in a GitHub repo with a main branch, and an existing site needs Orso's Astro integration added first."
+            "body": "Orso is a Mac app: there is no Windows or Linux version. Sharing and publishing need the site in a GitHub repo, and an existing site needs an orso.yml file before Orso can run it."
           }
         },
         "sources": {
@@ -784,7 +784,7 @@
           },
           "limits": {
             "title": "What Orso can't do yet",
-            "body": "Orso is a Mac app: there is no Windows or Linux version. It isn't notarized by Apple yet, so macOS asks you to allow it the first time you open it. It works only with Astro sites in a GitHub repo with a main branch, and an existing site needs Orso's Astro integration added first."
+            "body": "Orso is a Mac app: there is no Windows or Linux version. Sharing and publishing need the site in a GitHub repo, and an existing site needs an orso.yml file before Orso can run it."
           }
         },
         "sources": {

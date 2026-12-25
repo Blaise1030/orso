@@ -19,15 +19,15 @@ fields:
 
 | Key | What it does |
 |---|---|
-| `name` | The key the value is stored under in the file. A field without a `name` is skipped. A field named `body` is the Markdown body, not a frontmatter key. |
+| `name` | The key the value is stored under in the file. A field without a `name` is skipped. A field named `body` is the Markdown body, not a frontmatter key. The form never shows a field with that name, even in a data file or inside an `object`. |
 | `type` | The kind of input. See the types below. Set `type` or `component`, never both. |
-| `component` | The name of a reusable definition in the top-level `components`, used instead of `type`. A `label` or `required` here overrides the component's own. |
-| `label` | The text shown above the input. Defaults to the field name. |
+| `component` | The name of a reusable definition in the top-level `components`, used instead of `type`. A `label` or `required` here overrides the component's own, and `required: false` works only here, not in the component. `readonly`, `hidden`, `list` and `localized` work here too; other keys belong in the component. |
+| `label` | The text shown above the input. Defaults to the field name, made readable. A top-level `title` shows as **Display title**. |
 | `description` | Help text shown under the label. |
-| `required` | Left out, the value must be in the file but may be empty. `true` also refuses an empty value. `false` makes the field optional. |
+| `required` | Left out, the value must be in the file but may be empty. `true` also refuses an empty text; on a list, it refuses empty items but not an empty list, so set `min: 1` for that. `false` makes the field optional. |
 | `pattern` | A regular expression a text value must match before orso saves it. Write it as a string, or as `{ regex, message }` to show your own message. An optional field left empty is not checked. Lookahead, lookbehind and backreferences are not supported. |
 | `hidden` | `true` leaves the field out of the form. Its value stays in the file when the entry is saved. |
-| `readonly` | `true` shows the field greyed out, with every field inside it. A save that changes it is refused. |
+| `readonly` | `true` shows the field greyed out, with every field inside it. A save that changes it is refused. With `list` or `multiple`, only the saved items are locked and writers can add more; use `type: array` to lock the whole list. |
 | `default` | The value a new entry or a new list item starts with. The entry list also shows it for entries that leave the field out. orso never writes it into existing entries. |
 | `list` | `true` lets writers add, remove and reorder several values. See [Lists](#lists). |
 | `localized` | `true` stores one value per language. See [Localization](/help/orso-yml-localization/). |
@@ -68,7 +68,7 @@ fields:
 
 - `min` and `max` are the fewest and most items. A save outside them is refused.
 - `default` is the list a new entry starts with.
-- `collapsible` shows each item as a card that opens and closes. `collapsed: true` starts the cards closed. `summary` is the text on each card, with `{index}` for its position (from 1) and `{fields.name}` for one of its fields.
+- `collapsible: true` shows each item as a card that opens and closes. Write it as an object to set more. `collapsed: true` starts the cards closed. `summary` is the text on each card, with `{index}` for its position (from 1) and `{fields.name}` for one of its fields. Use `{value}` for an item that isn't an object.
 
 `list` is the same as `type: array` with the field as `items`.
 
@@ -94,7 +94,7 @@ fields:
 
 ### `rich-text`
 
-The Markdown body of a `markdown` or `mdx` entry, edited in the body editor under the form. Only a field named `body` can use it. orso refuses `rich-text` on any other field.
+The Markdown body of a `markdown` or `mdx` entry, edited in the entry's **Content** tab, beside **Form**. Only a field named `body` can use it. orso refuses `rich-text` on any other field.
 
 ```yaml
 fields:
@@ -130,7 +130,7 @@ fields:
 
 ### `literal`
 
-A fixed value that writers see but can't change. It is the first item of `values`, and a new entry starts with it.
+A fixed value that writers see but can't change. It is the first item of `values`, and a new entry starts with it, unless the field sets `required: false`. Write it as text: put a number in quotes.
 
 ```yaml
 fields:
@@ -139,7 +139,7 @@ fields:
 
 ### `enum`
 
-A dropdown of the choices in `values`. The chosen value is saved as text. An optional field also offers **Not set**. Add `multiple: true` to let writers choose several; the value is then saved as a list.
+A dropdown of the choices in `values`. The chosen value is saved as text, so put numbers, `true` and `false` in quotes in `values`. A new entry starts with the first value, unless the field sets `required: false`; then the dropdown also offers **Not set**. Add `multiple: true` to let writers choose several; the value is then saved as a list.
 
 ```yaml
 fields:
@@ -157,7 +157,7 @@ fields:
 
 ### `array`
 
-A list of values. `items` is the field each item uses. `min`, `max` and `collapsible` work as on `list`. A list of `string` items is edited as tags, and a list of `enum` items as one dropdown where you pick several.
+A list of values. `items` is the field each item uses. `min`, `max` and `collapsible` work as on `list`. A list of `string` or `text` items is edited as tags, where a comma starts a new tag, and a list of `enum` or `select` items as one dropdown where you pick several. Neither shows cards, so `collapsible` does nothing there.
 
 ```yaml
 fields:
@@ -204,11 +204,11 @@ fields:
           - { name: url, type: string }
 ```
 
-Each shape needs a name, no two shapes may share one, and no shape may have a field named like the discriminator. If one of these rules is broken, orso shows the field read-only with the reason, and the rest of the entry stays editable.
+Each shape needs a name. A shape in `blocks` without one is an error, and the Content tab shows it instead of your content. No two shapes may share a name, and no shape may have a field named like the discriminator. If one of these two rules is broken, orso shows the field read-only with the reason, and the rest of the entry stays editable.
 
 ### `reference`
 
-A dropdown of the entries in another collection, named by `collection`. The entry's id is saved, which is its file name without the extension. Add `multiple: true` to choose several. If orso can't list that collection, the field is a text box for the id.
+A dropdown of the entries in another collection, named by `collection`. The entry's id is saved, which is its file name without the extension. Add `multiple: true` to choose several. A save that names an entry that doesn't exist is refused. If orso can't list that collection, the field is a text box for the id.
 
 ```yaml
 fields:
@@ -229,7 +229,7 @@ fields:
 
 ### `block`
 
-A list of sections that each take one of several shapes, such as a page built from a hero, a quote and a gallery. List the shapes in `blocks`, each with a `name`, an optional `label` and its `fields`. Each item is saved as an object whose `type` is the shape's name. `min`, `max` and `collapsible` work as on `list`.
+A list of sections that each take one of several shapes, such as a page built from a hero, a quote and a gallery. List the shapes in `blocks`, each with a `name`, an optional `label` and its `fields`. Each item is saved as an object whose `type` is the shape's name, so don't name a field in a shape `type`. `min`, `max` and `collapsible` work as on `list`.
 
 ```yaml
 fields:
@@ -294,7 +294,7 @@ orso keeps a field whose `type` it doesn't know. The value stays in the file, an
 orso reads a config written for Pages CMS:
 
 - `list` on a field, as above. It is the same as `type: array` with the field as `items`.
-- `options` holding a type's settings: `values` and `multiple` for `select`, `collection` and `multiple` for `reference`, and `format` for `code` (the same as `language`). `options.media` picks a library for `image` and `file`.
+- `options` holding a type's settings: `values` and `multiple` for `select`, `collection` and `multiple` for `reference`, and `format` for `code` (the same as `language`). `options.media` picks a library for `file`, and `false` turns off **Choose existing** for `image` and `file`.
 
 When a field sets both the flat key and the `options` key, the flat key wins.
 

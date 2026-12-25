@@ -7,7 +7,7 @@ order: 5
 
 `media` sets where uploaded files are saved and the link written into your content. It works like `media` in Pages CMS. For how to upload, browse and reuse files in the app, see [Media](/help/media/).
 
-Without `media`, orso saves an image next to its entry, in `src/assets/<collection>/<entry>/`, and links it with a path relative to the entry.
+Without `media`, orso saves an image in `src/assets/<collection>/<entry>/` inside your site's folder, and links it with a path relative to the entry.
 
 ## Three ways to write `media`
 

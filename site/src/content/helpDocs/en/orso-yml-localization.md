@@ -63,7 +63,7 @@ With `scheme: files`, each language has its own copy of the entry. `path` says h
 |---|---|
 | `path.type` | `filename` (the default): the language is in the file name. `folder`: each language has its own folder. |
 | `path.position` | Where the language goes. For `filename`: `suffix` (the default) or `prefix`. For `folder`: `collection` (the default), `root`, `parent` or `custom`. |
-| `path.separator` | For `filename`, what joins the language and the name. Defaults to `.`. It can't contain `/`. |
+| `path.separator` | For `filename`, what joins the language and the name. Defaults to `.`. It can't be empty or contain `/` or `\`. |
 | `path.default` | `omit` (the default): the default language's file has the plain name. `explicit`: it carries its language code too. |
 | `path.template` | For `position: custom`, the folder of each language's files. It must contain `{locale}`. |
 
@@ -91,6 +91,8 @@ content:
         template: "src/content/{locale}/blog"
         default: explicit
 ```
+
+With `position: root` or `custom`, the folder is read from the repo root, even when `root` is set. For a site in `site`, write `template: "site/src/content/{locale}/blog"`.
 
 The entry list shows each entry once, whatever languages it has.
 
@@ -124,7 +126,7 @@ price: 12
 - orso refuses `localized` in a collection whose `scheme` is not `fields`.
 - The Markdown body can't be localized inside one file. Use `scheme: files` to translate bodies.
 - A localized field must have a value in every language before you can save, unless it sets `required: false`. With `required: true`, an empty value counts as missing too.
-- A field that still holds one plain value, from before you marked it `localized`, opens as the default language's value. orso stores it as a map when you save.
+- A field that still holds one plain value, from before you marked it `localized`, opens as the default language's value. orso stores it as a map when you edit that field and save.
 
 ## Rename, delete and file paths
 

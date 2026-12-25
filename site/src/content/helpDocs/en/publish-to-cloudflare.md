@@ -1,11 +1,11 @@
 ---
 title: Publish your site to Cloudflare
-description: Connect the template's deploy workflow to your Cloudflare account.
+description: Connect the Astro template's deploy workflow to your Cloudflare account.
 category: new-site
 order: 3
 ---
 
-The template deploys to Cloudflare Workers with GitHub Actions. Every push to `main` goes live, and every pull request gets its own preview link.
+The Astro template deploys to Cloudflare Workers with GitHub Actions. The other templates don't come with a deploy workflow; see [Using another host](#using-another-host). Every push to `main` goes live, and every pull request gets its own preview link.
 
 You only set this up once per site.
 
@@ -29,11 +29,11 @@ If you renamed the Worker, for example by changing `name` in `wrangler.toml`, se
 
 ## 3. Deploy
 
-[Publish a task](/help/publish-your-changes/), or re-run the **Deploy Cloudflare Workers** workflow from the repo's **Actions** tab. When it finishes, **Open live site** in orso takes you to your site.
+[Publish a task](/help/publish-your-changes/), or re-run the **Deploy Cloudflare Workers** workflow from the repo's **Actions** tab. When it finishes, your site's address is on the repo's **Deployments** page on GitHub.
 
 ## How orso finds your links
 
-The workflow records each deploy as a GitHub deployment with its URL. orso reads those deployments to show **Open live site** and each task's preview link. If the links are missing, check that the workflow ran successfully. To use your own domain, see [Connect a custom domain](/help/connect-a-custom-domain/).
+The workflow records each deploy as a GitHub deployment with its URL. orso reads those deployments to show each task's preview link, and the live site next to the preview in **Reviews**. If the links are missing, check that the workflow ran successfully. To use your own domain, see [Connect a custom domain](/help/connect-a-custom-domain/).
 
 ## Using another host
 

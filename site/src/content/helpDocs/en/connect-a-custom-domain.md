@@ -16,6 +16,8 @@ Cloudflare creates the DNS record and certificate for you. It can take a few min
 
 ## Update the site address
 
-Set your site's public address so links, the sitemap and social cards use the new domain. In the template, that is the `url` in `src/site.ts`. You can ask the assistant to "change the site URL to https://www.example.com".
+Set your site's public address so links, the sitemap and social cards use the new domain. In the Astro template, that is the `url` in `src/site.ts`. You can ask the assistant to "change the site URL to https://www.example.com".
 
-[Publish the task](/help/publish-your-changes/), and **Open live site** will use the new address after the next deploy.
+To have orso show the new address too, add a variable called `PUBLIC_SITE_URL` with the same address in your GitHub repo's **Settings → Secrets and variables → Actions**. The template's workflow reports it as the live site, and it overrides `url` in the build. Without it, orso keeps using the `workers.dev` address.
+
+[Publish the task](/help/publish-your-changes/). The new address is used from the next deploy.

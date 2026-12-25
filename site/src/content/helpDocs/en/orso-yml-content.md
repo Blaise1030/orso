@@ -31,10 +31,12 @@ content:
 | `type`       | What it is |
 | ------------ | ---------- |
 | `collection` | Many files in the folder `path` that match `pattern`. This is the default. |
-| `file`       | The one file at `path`. Choosing it in the sidebar opens it straight in the editor. |
+| `file`       | The one file at `path`. Choosing it in the sidebar opens it straight in the editor. Markdown and MDX files don't work here (see below). |
 | `group`      | A heading in the Content sidebar over other nodes. It has no files of its own. |
 
 A single file can't be created, renamed or deleted from the Content tab. It can only be edited.
+
+For a single Markdown or MDX page, use a collection with `singleton: true` whose `name` is the file name: `name: about` opens `about.md` in `path`.
 
 A group lists its nodes under `items`, the name Pages CMS uses, or under `content`. Use one of the two. A group may set only `name`, `label`, `icon` and `items` (or `content`). Groups can nest inside groups. Clicking a group's heading folds its nodes away.
 
@@ -54,7 +56,7 @@ content:
 | Key | Type | Default | What it does |
 | --- | ---- | ------- | ------------ |
 | `name` | string | required | Id of the node, used in links. Must be unique across the whole list, groups included. |
-| `label` | string | `name` | Text in the Content sidebar. |
+| `label` | string | `name`, made readable | Text in the Content sidebar. `blog-posts` shows as **Blog posts**. |
 | `type` | `collection`, `file` or `group` | `collection` | What the node is (see above). |
 | `path` | string | required | The folder (collection) or file (file). A group must not have one. |
 | `pattern` | string | from `kind` | Which files in `path` are entries, such as `*.md`. Collections only. |
@@ -63,7 +65,7 @@ content:
 | `delimiters` | string or pair of strings | `---` | Markers around the frontmatter. A string opens and closes; `["<open>", "<close>"]` sets each. |
 | `subfolders` | boolean | `false` (`true` for a tree) | List files in nested folders too. |
 | `exclude` | list of strings | none | File names, or paths inside the collection, to leave out, such as `README.md`. |
-| `list` | boolean | `false` | The file holds a list of items. JSON, YAML and CSV only. |
+| `list` | boolean | `false` | The file holds a list of items. JSON, YAML and CSV only, and you must write out `kind` or `format`. |
 | `singleton` | boolean | `false` | Treat a collection as one entry, named after the collection. |
 | `filename` | string or object | none | How new entries are named (see below). |
 | `view` | object | none | Names, sorting, filters, search and layout of the entry list (see below). |
@@ -72,10 +74,10 @@ content:
 | `create` | object | none | `create.label` is the text of the new-entry button. |
 | `fields` | list | none | The fields of each entry. See [Fields](/help/orso-yml-fields/). |
 | `i18n` | `true` or object | none | Translate the collection. See [Localization](/help/orso-yml-localization/). |
-| `preview` | string | none | The site page an entry is shown on, such as `/blog/{slug}/`. |
+| `preview` | string | none | The site page an entry is shown on, such as `/blog/{slug}/`. `{slug}` is the entry's id; `{primary}`, `{year}`, `{month}`, `{day}` and top-level fields such as `{title}` work too. |
 | `commit` | object | top-level `commit` | Commit messages for this node only. See [Settings](/help/orso-yml-settings/). |
 
-A field named `body` with type `rich-text` is the Markdown body of a `markdown` or `mdx` entry. It is kept out of the frontmatter.
+A field named `body` with type `rich-text` is the Markdown body of a `markdown` or `mdx` entry. It is kept out of the frontmatter and edited in the entry's **Content** tab.
 
 ## File formats
 
@@ -89,8 +91,10 @@ When you leave out `kind`, orso works it out from the extension in `pattern`, or
 | `yaml` | YAML data | `.yml` or `.yaml` | `*.yml` |
 | `toml` | TOML data | `.toml` | `*.toml` |
 | `datagrid` | A CSV table, always a list | `.csv` | `*.csv` |
-| `code` | Any text file, edited as code | set it yourself | `*.txt` |
-| `raw` | Any text file, edited as plain text | set it yourself | `*.txt` |
+| `code` | Any text file, edited as plain text | set it yourself | `*.txt` |
+| `raw` | The same as `code` | set it yourself | `*.txt` |
+
+Every value in a CSV file is text. Give its fields a text type such as `string`, `date` or `select`: orso refuses to save a `number` or `boolean` field read from CSV.
 
 `pattern` must fit the `kind`:
 
@@ -111,6 +115,7 @@ content:
   - name: team
     type: file
     path: src/data/team.yml
+    kind: yaml
     list: true
     fields:
       - { name: name, type: string }
@@ -119,22 +124,26 @@ content:
 
 ## Filenames
 
-An entry's id is its file name without the extension. With `subfolders` on, the id includes the folders, such as `2026/hello`. Without `filename`, writers type the name of a new entry, which starts as `untitled`. Names use lowercase letters, digits and single hyphens, up to 100 characters.
+An entry's id is its file name without the extension. With `subfolders` on, the id includes the folders, such as `2026/hello`. Without `filename`, writers type the name of a new Markdown, MDX or YAML entry in the **Slug** box, which starts as `untitled`. Names use lowercase letters, digits and single hyphens, up to 100 characters.
 
-`filename` names new entries from a template instead. A string is the template, and writers don't see or edit the name. An object sets when the name is shown too.
+The form has no **Slug** box for JSON, TOML, CSV, `code` and `raw` entries, for files with `list: true`, or when the collection has a field named `slug`. New entries there are named `untitled`, `untitled-2` and so on, and can't be renamed in the form, so give those collections a `filename`.
+
+`filename` names new entries from a template instead. A string is the template, and writers can't edit the name. An object also sets when they can.
 
 | Key | Type | Default | What it does |
 | --- | ---- | ------- | ------------ |
 | `template` | string | required | The file name, built from the tokens below. |
-| `field` | `false`, `create` or `true` | `false` | `false` hides the name and fills it from the template. `create` shows the template's name while creating, for writers to change. `true` shows it while creating and editing. |
+| `field` | `false`, `create` or `true` | `false` | `false` fills the name from the template, and writers can't change it. `create` lets them change it while creating. `true` lets them change it while creating and editing. |
 
 Tokens in the template:
 
 - `{primary}` or `{slug}`: the `view.primary` field, or else the first of `title`, `name` and `label` that has a value, made URL-safe.
-- `{year}`, `{month}`, `{day}`, `{hour}`, `{minute}`, `{second}`: the time the entry is created.
+- `{year}`, `{month}`, `{day}`, `{hour}`, `{minute}`, `{second}`: the time the entry is created, in UTC when `field` is `false`.
 - `{fields.title}`, or just `{title}`: the value of that field, made URL-safe.
 
-The extension from `pattern` is added for you, so leave it out. A template with `/` puts the entry in folders, which needs `subfolders` on. A `/` at the start names the entry from the collection's folder, whichever folder **New entry** was used from. When the name is hidden, entries can't be renamed.
+The extension from `pattern` is added for you, so leave it out. A template with `/` puts the entry in folders, which needs `subfolders` on. A `/` at the start names the entry from the collection's folder, whichever folder **New entry** was used from. With `field: false`, entries can't be renamed.
+
+With `create` or `true`, the **Slug** box is filled once, when the new entry opens. It doesn't follow the title as it is typed, so `{primary}` starts as `untitled`.
 
 ```yaml
 content:
@@ -154,9 +163,9 @@ content:
 | --- | ---- | ------- | ------------ |
 | `layout` | `list` or `tree` | `list` | `tree` shows nested folders, which you can fold. |
 | `fields` | list of strings | none | Fields you can sort and filter the list by. Without it, you can sort by entry name only. Dotted paths such as `author.name` reach into objects. |
-| `primary` | string | `title` if listed in `fields`, else the entry name | The field shown as the entry's name in the list. |
-| `sort` | list of strings | `fields` | Fields offered under **Sort by** in the **Sort and filter** menu. |
-| `search` | list of strings | `fields` plus the entry name | What the search box matches. |
+| `primary` | string | `title` if listed in `fields`, else the entry name | The field shown as the entry's name in the list. A tree shows file names instead. |
+| `sort` | list of strings | `fields` | Which of `fields` are offered under **Sort by** in the **Sort and filter** menu. |
+| `search` | list of strings | `fields` plus the entry name | What the **Filter content** box matches. Needs `fields`; without it, only entry names match. |
 | `default.sort` | string | `primary` | The field the list is sorted by when it opens. |
 | `default.order` | `asc` or `desc` | `asc` | The order it is sorted in. |
 | `node` | string or object | none | Tree only: the file that stands for its folder, such as `index.md`. |
@@ -164,7 +173,7 @@ content:
 | `node.hideDirs` | `nodes`, `others` or `all` | none | Tree only: folders to leave out. `nodes` hides folders that have the node file and shows that file as an entry. `others` hides folders without one. `all` hides every folder. |
 | `foldersFirst` | boolean | `false` | Tree only: list folders before entries. |
 
-Without `fields`, the list is sorted by entry name, A to Z. A tree has no **Sort and filter** menu.
+Without `fields`, the list is sorted by entry name, A to Z unless `default.order` is `desc`. A tree has no **Sort and filter** menu.
 
 ```yaml
 content:
@@ -177,7 +186,7 @@ content:
       default: { sort: date, order: desc }
 ```
 
-A tree lists entries from nested folders unless you set `subfolders: false`. It sorts folders and entries by name. With `node`, choosing a folder opens its node file. Each folder row has its own button for a new entry inside that folder.
+A tree lists entries from nested folders unless you set `subfolders: false`. It sorts folders and entries by name. With `node`, choosing a folder opens its node file. Nothing else inside a folder left out by `hideDirs` is listed. Each folder row has its own button for a new entry inside that folder.
 
 ```yaml
 content:
@@ -216,7 +225,7 @@ content:
 
 | Key | Type | Default | What it does |
 | --- | ---- | ------- | ------------ |
-| `icon` | string | a folder (collection) or a file (file) | A [Hugeicons](https://hugeicons.com/icons) name shown next to the node in the sidebar. Works on collections, files and groups. |
+| `icon` | string | a folder (collection), a file (file) or none (group) | A [Hugeicons](https://hugeicons.com/icons) name shown next to the node in the sidebar. Works on collections, files and groups. |
 | `create.label` | string | `New entry` | Text of the new-entry button of a collection. |
 
 Write the icon name in PascalCase, as Pages CMS does: `News01`, `Image01`, `Calendar03`. The kebab-case name (`news-01`) works too. A name Hugeicons doesn't have shows the default icon.
@@ -236,7 +245,7 @@ content:
 You can let writers see content without changing it:
 
 - Turn off `create`, `rename` and `delete` in `operations` to stop entries being added, renamed or removed. Writers can still edit them.
-- Add `readonly: true` to a field to show it greyed out. orso refuses a save that changes it. See [Fields](/help/orso-yml-fields/).
+- Add `readonly: true` to a field to show it greyed out. orso refuses a save that changes it. With `list` or `multiple`, writers can still add items. See [Fields](/help/orso-yml-fields/).
 - A field whose `type` orso doesn't know keeps its value and shows read-only. The rest of the entry stays editable.
 - A field with `type: unsupported` makes the whole collection read-only, unless the field sets `required: false`.
 

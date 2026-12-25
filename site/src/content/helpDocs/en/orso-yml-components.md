@@ -38,6 +38,7 @@ A field uses a component with `component` instead of `type`. The field's `name` 
 | `readonly` | boolean | `false` | Shows the field, and every field inside it, read-only. |
 | `list` | `true` or object | none | Lets writers add several, each one a copy of the component. |
 | `hidden` | boolean | `false` | Leaves the field out of the form and keeps its value. |
+| `localized` | boolean | `false` | Stores one value per language, in a collection with `i18n.scheme: fields`. See [Localization](/help/orso-yml-localization/#every-language-in-one-file). |
 
 ```yaml
 components:
@@ -75,6 +76,6 @@ orso checks these when it loads `orso.yml` and when you save settings. If one fa
 - A component must not use itself, directly or in a circle. `a` using `b` using `a` is refused as a component cycle.
 - Each value in `components` must be an object field definition.
 
-You can also manage components in the app: open **Settings** for the project and go to the **Components** tab of the **Content** section. Saving writes `components` back to `orso.yml`.
+You can also manage components in the app: open **Settings** for the project and go to **Components** in the **Form** view. If the file has no components yet, choose the **Components** button to add the section. **Save** writes `components` back to `orso.yml`.
 
 For where components are used, see [Content](/help/orso-yml-content/).

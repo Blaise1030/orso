@@ -24,7 +24,7 @@ content:
 ## Rules
 
 - `pattern` picks the files. Use `*.md`, `*.mdx` or `*.json`, or another format listed in [orso.yml: content](/help/orso-yml-content/).
-- For a single settings file, use `type: file` with the file's `path`.
+- For a single settings file, use `type: file` with the file's `path`. It can be JSON, YAML, TOML or CSV. A single Markdown file opens read-only.
 - To edit entries kept in nested folders, such as docs grouped by section, give the collection a tree layout (below).
 
 ## Collections with folders

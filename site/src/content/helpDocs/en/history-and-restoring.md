@@ -17,14 +17,14 @@ Each blog post, help article or other content entry keeps its own history.
 
 1. Open the entry in the **Content** tab.
 2. Choose the **History** tab at the top right of the entry. Versions are listed newest first.
-3. Choose a version to see how it differs from what you have now.
+3. Choose a version to see how it differs from the last saved version.
 4. Choose **Restore this version** to put the entry back to that version.
 
 Restoring only fills the editor with the old version. Save to keep it. If you have unsaved edits, orso asks before replacing them. You can't restore while you're on the live site: start a task first.
 
 ## Undo what the assistant did
 
-Each time the assistant saves, the chat shows a checkpoint line with the files it touched. Choose **Restore** on a checkpoint and confirm to put the task back to how it was at that point. Anything saved after it is discarded, so check you've picked the right one.
+Each time the assistant saves, the chat shows a checkpoint line, such as **Saved 2 files**; hover over it to see which files. Choose **Restore** on a checkpoint and confirm to put the task back to how it was at that point. Anything saved after it is discarded, so check you've picked the right one.
 
 ## Restore versus undo
 

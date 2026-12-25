@@ -9,7 +9,7 @@ The **Design** tab holds settings that apply to the whole site, such as colours,
 
 ## Change a setting
 
-1. Open the **Design** tab.
+1. Open the **Design** tab. If your project has no `DESIGN.md` yet, choose **Create design**.
 2. Change a colour, font or other value.
 3. Choose **Save**. This saves `DESIGN.md`, but your site doesn't change yet.
 4. Choose **Apply to site**. orso asks the assistant to update your site's styles to match `DESIGN.md`.

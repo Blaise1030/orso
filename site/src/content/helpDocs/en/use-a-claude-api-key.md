@@ -5,7 +5,7 @@ category: assistant
 order: 5
 ---
 
-You don't need a Claude subscription to use the Claude Code assistant. Claude Code can run on an Anthropic API key from the [Claude Console](https://console.anthropic.com/), and you pay for what you use.
+You don't need a Claude subscription to use the Claude Code assistant. Claude Code can run on an Anthropic API key from the [Claude Console](https://platform.claude.com/), and you pay for what you use.
 
 orso starts Claude Code for you, so it doesn't see keys you export in Terminal (for example in `~/.zshrc`). Put the key in Claude Code's own settings file instead. Claude Code reads that file however it's started.
 
@@ -31,7 +31,7 @@ This keeps the key out of plain-text files.
 
    If the file already has settings, add the line inside the existing `{ }`.
 
-3. In orso, open **Settings → Assistant** and choose **Check again**.
+3. In orso, open **Settings → Assistant** and choose **Recheck**, the round arrow at the top of the list.
 
 ## Or put the key in the settings file
 
@@ -51,6 +51,6 @@ The same `env` block works for Claude through your cloud provider or your compan
 
 ## Go back to your subscription
 
-Remove `apiKeyHelper` or `ANTHROPIC_API_KEY` from `~/.claude/settings.json`, then choose **Check again** in orso.
+Remove `apiKeyHelper` or `ANTHROPIC_API_KEY` from `~/.claude/settings.json`, then choose **Recheck** in **Settings → Assistant**.
 
 If the assistant still won't start, see [The assistant won't start](/help/assistant-wont-start/).

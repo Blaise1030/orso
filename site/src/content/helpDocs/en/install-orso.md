@@ -11,7 +11,7 @@ Orso is a Mac app. It needs macOS 13 or later, on Apple Silicon or Intel.
 
 1. [Download the DMG](/#get-orso) for your Mac: Apple Silicon or Intel.
 2. Open the DMG and drag Orso to Applications.
-3. Open Orso from Applications.
+3. Open Orso from Applications. The first time, macOS may ask whether to open an app downloaded from the internet: choose **Open**.
 
 Every release is also on [GitHub](https://github.com/Blaise1030/orso/releases/latest).
 
@@ -31,7 +31,7 @@ If the notice says **Download update** instead, Orso can't install the new versi
 
 Version 0.1.40 and older can't update themselves. Install the newest version by hand once.
 
-To see which version you have, open **Settings** and look under **About**. Include this number when you [report a problem](/help/report-a-problem/).
+To see which version you have, choose **orso → Settings…** in the menu bar (⌘,) and look under **About**. Include this number when you [report a problem](/help/report-a-problem/).
 
 ## Next step
 

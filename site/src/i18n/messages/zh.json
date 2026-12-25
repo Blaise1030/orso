@@ -58,7 +58,7 @@
     "allReleases": "在 GitHub 上查看所有版本",
     "thanksTitle": "感谢下载 Orso",
     "thanksDescription": "下载即将开始。",
-    "macSteps": "打开 DMG，将 Orso 拖到 Applications 文件夹。Orso 尚未通过 Apple 公证，因此 macOS 会在首次打开时阻止它：请打开 System Settings → Privacy & Security 并点击 Open Anyway，或运行一次以下命令：",
+    "macSteps": "打开 DMG，将 Orso 拖到 Applications 文件夹。然后从那里打开它。Orso 已通过 Apple 公证。",
     "macCost": "公证每年需要 $99。如果 Orso 对你有帮助，赞助能帮忙分担这笔费用。",
     "sponsor": "在 GitHub 上赞助",
     "later": "以后再说"

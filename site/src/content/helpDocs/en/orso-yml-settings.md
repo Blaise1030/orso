@@ -42,7 +42,7 @@ A template can use these placeholders:
 | `{name}` | The collection's `name` |
 | `{owner}`, `{repo}` | The GitHub owner and repository |
 | `{branch}` | The task's branch |
-| `{userName}`, `{userEmail}` | Your name and email from GitHub |
+| `{userName}`, `{userEmail}` | The name and email orso commits with |
 
 A placeholder orso doesn't know becomes empty. If a template comes out empty, orso uses its own message.
 
@@ -102,6 +102,8 @@ If you set both `contentMerge` and `settings.content.merge`, they must match, or
 - `squash` adds the whole task to your main branch as one commit.
 - `merge` keeps each saved step as its own commit, joined by a merge commit.
 
+If your GitHub repository doesn't allow squash merging, orso publishes with a merge commit instead and tells you.
+
 ```yaml
 mergeMethod: merge
 ```
@@ -112,7 +114,7 @@ An empty value means the default. A value other than `squash` or `merge` is mark
 
 | Key | Type | Default | What it does |
 | --- | --- | --- | --- |
-| `prLabels` | list of strings | `[orso]` | Labels added to the pull requests orso opens, and the labels that put a pull request in the Tasks menu. `[]` adds none |
+| `prLabels` | list of strings | `[orso]` | Labels added to the pull requests orso opens, and the labels that put a pull request in the **Drafts** list and **Reviews**. `[]` adds none |
 
 ```yaml
 prLabels:
@@ -122,4 +124,4 @@ prLabels:
 
 Each label can be up to 50 characters. **Settings** won't save a longer label. When orso adds labels, it skips blank ones, repeats and any over 50 characters, so a bad label never stops a pull request.
 
-The same labels decide which open pull requests the Tasks menu lists for anyone to pick up, drafts included (letter case doesn't matter). A pull request on a `content/` branch is listed even without a label, and pull requests from forks never are. See [Pick up a teammate's task](/help/edit-your-first-page/#pick-up-a-teammates-task).
+The same labels decide which open pull requests the **Drafts** list offers for anyone to pick up, drafts included (letter case doesn't matter). A pull request on a `content/` branch is listed even without a label, and pull requests from forks never are. **Reviews** uses the same labels and the `content/` rule, but leaves out drafts and includes forks. See [Pick up a teammate's task](/help/edit-your-first-page/#pick-up-a-teammates-task).

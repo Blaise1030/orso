@@ -58,7 +58,7 @@
     "allReleases": "Semua keluaran di GitHub",
     "thanksTitle": "Terima kasih kerana memuat turun Orso",
     "thanksDescription": "Muat turun anda akan bermula sebentar lagi.",
-    "macSteps": "Buka DMG dan seret Orso ke Applications. Orso belum dinotarikan oleh Apple, jadi macOS akan menyekatnya pada kali pertama: buka System Settings → Privacy & Security dan klik Open Anyway, atau jalankan arahan ini sekali:",
+    "macSteps": "Buka DMG dan seret Orso ke Applications. Kemudian buka Orso dari situ. Orso telah dinotarikan oleh Apple.",
     "macCost": "Notarisasi berharga $99 setahun. Jika Orso berguna untuk anda, tajaan membantu menampung kosnya.",
     "sponsor": "Taja di GitHub",
     "later": "Mungkin lain kali"
