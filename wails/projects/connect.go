@@ -1,6 +1,7 @@
 package projects
 
 import (
+	"errors"
 	"path/filepath"
 	"strings"
 
@@ -67,11 +68,16 @@ func (r *Registry) Connect(id, repo, url string, env []string) (Info, bool, erro
 		info, _ := r.Info(id)
 		return info, false, nil
 	}
-	// A failed upload keeps origin (the link) and says push_failed, so the dialog offers Retry.
+	// A failed upload keeps origin (the link) and says push_failed, or workflow_not_allowed when the
+	// writer must approve orso's permission first, so the dialog offers Retry.
 	if _, err := platform.Git(p.Dir, "", nil, "rev-parse", "--verify", "--quiet", "refs/heads/main"); err != nil {
 		return Info{}, false, platform.GitErr("This site has no main branch to upload.").WithReason("push_failed")
 	}
 	if err := git(p.Dir, env, cloneTimeout, "push", "-u", "origin", "main"); err != nil {
+		var e *platform.Error
+		if errors.As(err, &e) && e.Reason == "workflow_not_allowed" {
+			return Info{}, false, err
+		}
 		return Info{}, false, platform.GitErr(err.Error()).WithReason("push_failed")
 	}
 	if err := git(p.Dir, nil, 0, "remote", "set-head", "origin", "main"); err != nil {

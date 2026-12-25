@@ -673,3 +673,61 @@ describe("TaskActions on a draft that changes a workflow", () => {
     expect(shareChange).toHaveBeenCalledTimes(1);
   });
 });
+
+// Orso creates the GitHub repository, F4.5 (docs/specs/2026-12-25-create-github-repo.md).
+describe("TaskActions when GitHub refuses the draft's workflow file", () => {
+  const MESSAGE = "orso needs your permission to upload this site's deploy workflow.";
+  const URL = "https://github.com/apps/projectorso/installations/new";
+  const refuse = () =>
+    vi.fn(async () => {
+      throw new ApiError("GIT_ERR", MESSAGE, 500, { reason: "workflow_not_allowed" });
+    });
+  const status = (manageAccessUrl?: string) =>
+    vi.fn(async () => ({ configured: true, deviceFlow: true, source: "oauth", user: { login: "ada", id: 1, name: null, avatarUrl: "" }, manageAccessUrl }));
+  /** Clicks `item` in the task's menu and returns the one error toast it leaves. */
+  async function clickFor(item: string, api: Record<string, unknown>) {
+    const { wrapper } = await mountActions(task, pr("draft"), { api });
+    vi.mocked(toast.error).mockClear();
+    await (await openMenu(wrapper)).get(`[data-testid="${item}"]`).trigger("click");
+    await flushPromises();
+    expect(toast.error).toHaveBeenCalledTimes(1);
+    return vi.mocked(toast.error).mock.calls[0]!;
+  }
+
+  it.each([
+    ["Share", "share-preview", "shareChange"],
+    ["Publish", "publish-change", "publishChange"],
+  ])("%s asks for the permission, with Approve on GitHub", async (_, item, call) => {
+    const [message, options] = await clickFor(item, { [call]: refuse(), githubStatus: status(URL) });
+    expect(message).toBe(MESSAGE);
+    // It stays until closed: approving happens on another page.
+    expect(options).toMatchObject({ duration: 0, description: expect.stringContaining("then try again") });
+    expect(options?.actions?.map((a) => a.label)).toEqual(["Approve on GitHub"]);
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    options!.actions![0]!.onClick();
+    expect(open).toHaveBeenCalledWith(URL, "_blank", "noopener,noreferrer");
+    open.mockRestore();
+  });
+
+  it.each([
+    ["Share", "share-preview", "shareChange"],
+    ["Publish", "publish-change", "publishChange"],
+  ])("%s says who to ask when there is no link to approve it", async (_, item, call) => {
+    const [message, options] = await clickFor(item, { [call]: refuse(), githubStatus: status() });
+    expect(message).toBe(MESSAGE);
+    expect(options).toMatchObject({ description: expect.stringContaining("Ask whoever set up orso's GitHub access") });
+    expect(options?.actions).toBeUndefined();
+  });
+
+  it("Send for review explains it too, and asks nobody for a review", async () => {
+    const markReadyForReview = vi.fn();
+    const { wrapper } = await mountActions(task, null, { api: { shareChange: refuse(), githubStatus: status(URL), markReadyForReview, changeHasEdits: vi.fn(async () => true) } });
+    vi.mocked(toast.error).mockClear();
+    await (await openMenu(wrapper)).get('[data-testid="ready-for-review"]').trigger("click");
+    await flushPromises();
+    await new DOMWrapper(document.body).get('[data-testid="pr-title-submit"]').trigger("click");
+    await flushPromises();
+    expect(vi.mocked(toast.error).mock.calls.map(([m, o]) => [m, o?.actions?.[0]?.label])).toEqual([[MESSAGE, "Approve on GitHub"]]);
+    expect(markReadyForReview).not.toHaveBeenCalled();
+  });
+});

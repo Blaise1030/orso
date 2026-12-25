@@ -110,3 +110,37 @@ func IsSigned(t *testing.T, repo, rev string) bool {
 	}
 	return strings.Contains(string(out), "\ngpgsig ")
 }
+
+// RefusePush makes every `git push` fail with stderr, as GitHub refusing it, until the test ends or
+// allow is called. Other commands, and git run by the test itself, reach the system git.
+func RefusePush(t testing.TB, stderr string) (allow func()) {
+	t.Helper()
+	f := New(t)
+	said := filepath.Join(t.TempDir(), "stderr")
+	system, err := os.ReadFile(f.Launcher)
+	if err != nil {
+		t.Fatal(err)
+	}
+	script := strings.Replace(string(system), "#!/bin/sh\n",
+		fmt.Sprintf("#!/bin/sh\ncase \" $* \" in *\" push \"*) if [ -e '%s' ]; then cat '%s' >&2; exit 1; fi ;; esac\n", said, said), 1)
+	for path, content := range map[string]string{said: stderr, f.Launcher: script} {
+		if err := os.WriteFile(path, []byte(content), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	Use(t, platform.ManagedGit(f.Launcher))
+	return func() { _ = os.Remove(said) }
+}
+
+// Refused is git's stderr when GitHub refuses to update ref, for the reason in brackets.
+func Refused(ref, reason string) string {
+	return "To https://github.com/ada/site.git\n ! [remote rejected] " + ref + " (" + reason + ")\n" +
+		"error: failed to push some refs to 'https://github.com/ada/site.git'\n"
+}
+
+// GitHub's words for a push with a workflow file the sign-in may not send: through a GitHub App (recorded
+// from github.com on 2026-12-25), and through an OAuth App or gh (not recorded: as GitHub users report it).
+const (
+	WorkflowRefusal      = "refusing to allow a GitHub App to create or update workflow `.github/workflows/deploy.yml` without `workflows` permission"
+	OAuthWorkflowRefusal = "refusing to allow an OAuth App to create or update workflow `.github/workflows/deploy.yml` without `workflow` scope"
+)

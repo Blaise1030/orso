@@ -5,6 +5,7 @@ import { GIT_WAITING } from "@/core/api";
 import { ApiError } from "@/infrastructure";
 import { useAssistantStore } from "@/modules/assistant";
 import { useChangesStore } from "./store";
+import { explainWorkflowRefusal } from "./workflowRefused";
 
 /**
  * When the active task can be published, why not, and the publish action itself.
@@ -63,7 +64,7 @@ export function usePublish(
     } catch (e) {
       if (onNeedsUpload && e instanceof ApiError && e.reason === "needs_upload") onNeedsUpload();
       else if (e instanceof ApiError && e.reason === "merge_refused") refused(e);
-      else toast.error(errorMessage(e));
+      else if (!(await explainWorkflowRefusal(e))) toast.error(errorMessage(e));
     }
   }
 

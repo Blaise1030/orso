@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -96,6 +97,24 @@ type GitFailure struct {
 
 func (f *GitFailure) Error() string {
 	return fmt.Sprintf("git %s failed (%v): %s", f.Args[0], f.Err, f.Stderr)
+}
+
+// workflowRefusal is git's line for a push GitHub refused over a workflow file, with GitHub's sentence as
+// the whole reason. git translates the words in square brackets; file names can't start the line.
+var workflowRefusal = regexp.MustCompile("(?m)^ ?! \\[[^]]+\\] \\S+ -> \\S+ \\((refusing to allow an? (.+) to create or update workflow `.+` without `workflows?` (?:permission|scope))\\)$")
+
+// WorkflowRefused is the error for a push whose stderr says GitHub refused it over a workflow file, else
+// nil. A GitHub App sign-in answers reason workflow_not_allowed: the writer can approve the permission.
+// Any other sign-in (gh, an OAuth App) has nothing to approve, so it gets GitHub's own words.
+func WorkflowRefused(stderr string) *Error {
+	m := workflowRefusal.FindStringSubmatch(stderr)
+	switch {
+	case m == nil:
+		return nil
+	case m[2] == "GitHub App":
+		return GitErr("orso needs your permission to upload this site's deploy workflow.").WithReason("workflow_not_allowed")
+	}
+	return GitErr("GitHub says: " + m[1])
 }
 
 // Run is Git with the failure reported as GIT_ERR.

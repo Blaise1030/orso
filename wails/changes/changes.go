@@ -28,6 +28,10 @@ var allowCheckout = []string{"ORSO_ALLOW_CHECKOUT=1"}
 func run(dir string, env []string, args ...string) (string, error) {
 	out, err := platform.Git(dir, "", env, args...)
 	if f, ok := err.(*platform.GitFailure); ok {
+		// First: GitHub's words for it contain "permission", which reads as no push access below.
+		if refused := platform.WorkflowRefused(f.Stderr); refused != nil {
+			return "", refused
+		}
 		lower := strings.ToLower(f.Stderr)
 		switch {
 		case strings.Contains(lower, "permission") || strings.Contains(lower, "denied") || strings.Contains(lower, "403"):

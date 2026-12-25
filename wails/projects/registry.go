@@ -911,6 +911,9 @@ func git(dir string, env []string, timeout time.Duration, args ...string) error 
 		if ctx.Err() != nil {
 			return platform.GitErr("git " + args[0] + " timed out")
 		}
+		if refused := platform.WorkflowRefused(stderr.String()); refused != nil {
+			return refused
+		}
 		return platform.GitErr(fmt.Sprintf("git %s failed (%v): %s", args[0], err, tail(stderr.String())))
 	}
 	return nil
