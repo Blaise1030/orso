@@ -27,6 +27,7 @@ import {
   type Change,
   type ChangeList,
   type ChangesUpdate,
+  type DraftUpdate,
   type ConflictCandidate,
   type ConflictChoice,
   type ConflictSession,
@@ -485,9 +486,12 @@ export function createApi(
     /** Check out the default branch (the live site) without deleting local change branches. */
     leaveChange: (project: string) =>
       json<{ branch: string }>("POST", "/api/changes/leave", { body: { project } }),
-    /** Fast-forward the local live branch to GitHub's without a checkout; `reason` says why it didn't move. */
+    /** On opening a project: fast-forward the local live branch to GitHub's without a checkout (`reason` says why it didn't move), then bring it into the drafts that take it cleanly (`drafts`). */
     pullMain: (project: string) =>
-      json<{ updated: boolean; reason?: string }>("POST", "/api/changes/pull-main", { body: { project } }),
+      json<{ updated: boolean; reason?: string; drafts?: DraftUpdate[] }>("POST", "/api/changes/pull-main", { body: { project } }),
+    /** Take back what `pullMain` did to `drafts` (branch → its `commit`); one that changed since is `kept`. */
+    undoDraftUpdate: (project: string, drafts: Record<string, string>) =>
+      json<{ undone: string[]; kept: string[] }>("POST", "/api/changes/undo-update", { body: { project, drafts } }),
     updateChanges: (project: string) =>
       json<ChangesUpdate>("POST", "/api/changes/update", { body: { project } }),
     /** Whether Get latest would change anything (remote `main`, or a draft behind it). */

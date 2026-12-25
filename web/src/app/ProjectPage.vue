@@ -10,7 +10,7 @@ import Workspace from "@/app/Workspace.vue";
 import { useDaemon } from "@/core/daemon";
 import UButton from "@nuxt/ui/components/Button.vue";
 import UTooltip from "@nuxt/ui/components/Tooltip.vue";
-import { ChangesBranchPicker, GetLatestButton, NewChangeDialog, TaskActions, newTaskOpen, useChangesStore } from "@/modules/changes";
+import { ChangesBranchPicker, GetLatestButton, NewChangeDialog, TaskActions, draftsUpdated, newTaskOpen, useChangesStore } from "@/modules/changes";
 import { GitWaiting, ProjectSetupPrompt, useProjectsStore } from "@/modules/projects";
 import { useAssistantStore } from "@/modules/assistant";
 import { FeedbackButton } from "@/modules/settings";
@@ -112,7 +112,8 @@ function loadChanges(id: string) {
 }
 watch(() => props.id, loadChanges, { immediate: true });
 /**
- * GitHub's main comes in before the preview first opens (F1.1); any failure opens on local main,
+ * GitHub's main comes in before the preview first opens (F1.1), and into the drafts that take it
+ * cleanly (#605); any failure opens on local main,
  * quietly (F1.3). Switching projects pulls too, but keeps the mounted workspace.
  */
 const pulling = ref(true);
@@ -120,7 +121,7 @@ let pullRun = 0;
 function pullMain(id: string, hold: boolean) {
   const run = ++pullRun;
   if (hold) pulling.value = true;
-  void daemon.api.pullMain(id).catch(() => undefined).finally(() => {
+  void daemon.api.pullMain(id).then((r) => void draftsUpdated(id, r.drafts)).catch(() => undefined).finally(() => {
     if (run === pullRun) pulling.value = false;
   });
 }

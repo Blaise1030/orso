@@ -12,9 +12,9 @@ import { newTaskOpen, useChangesStore } from "@/modules/changes";
 import { useAgentOutboxStore } from "@/modules/chat";
 import { routes } from "@/router";
 
-const h = vi.hoisted(() => ({ daemon: null as unknown as FakeDaemon, toastError: vi.fn(), openChat: vi.fn(), toggleChat: vi.fn(), toggleFloating: vi.fn() }));
+const h = vi.hoisted(() => ({ daemon: null as unknown as FakeDaemon, toastError: vi.fn(), toastInfo: vi.fn(), openChat: vi.fn(), toggleChat: vi.fn(), toggleFloating: vi.fn() }));
 vi.mock("@/core/daemon", () => ({ useDaemon: () => h.daemon }));
-vi.mock("@/lib/toast", () => ({ toast: { error: h.toastError, dismiss: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { error: h.toastError, info: h.toastInfo, dismiss: vi.fn() } }));
 
 import CoachMarks from "./CoachMarks.vue";
 import ProjectPage from "./ProjectPage.vue";
@@ -100,6 +100,7 @@ beforeEach(() => {
   // These cover the docked chat; floating is the default.
   localStorage.setItem("orso.chat.panelLayout", "sidebar");
   h.toastError.mockClear();
+  h.toastInfo.mockClear();
   h.openChat.mockClear();
   h.toggleChat.mockClear();
   h.toggleFloating.mockClear();
@@ -354,6 +355,13 @@ describe("ProjectPage", () => {
     const w = await mountAt("/p/a/preview", { pullMain });
     expect(w.find("[data-testid='workspace']").exists()).toBe(true);
     expect(h.toastError).not.toHaveBeenCalled();
+  });
+
+  it("says so when opening the project updated its drafts (#605)", async () => {
+    const pullMain = vi.fn(async () => ({ updated: true, drafts: [{ branch: "content/a", title: "A", commit: "a2" }] }));
+    const w = await mountAt("/p/a/preview", { pullMain });
+    expect(h.toastInfo).toHaveBeenCalledWith("Updated with the latest site changes", expect.objectContaining({ actions: [expect.objectContaining({ label: "Undo" })] }));
+    expect(w.find("[data-testid='workspace']").exists()).toBe(true);
   });
 
   it("keeps the workspace while it pulls the next project's main, when switching projects", async () => {
