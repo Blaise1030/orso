@@ -102,6 +102,62 @@ describe("projects store", () => {
     expect(listProjects).toHaveBeenCalledTimes(2);
   });
 
+  it("keeps a devserver.status event that arrives while an older list is still loading", async () => {
+    let answer!: (list: Project[]) => void;
+    const listProjects = vi.fn(() => new Promise<Project[]>((r) => { answer = r; }));
+    const store = setup({ listProjects });
+    const loading = store.load();
+    h.daemon.emit({ type: "devserver.status", projectId: "a", state: "ready", port: 4001 });
+    answer([project("a", { devserver: "starting" }), project("b", { devserver: "starting" })]);
+    await loading;
+    expect(store.projects.map((p) => [p.devserver, p.port])).toEqual([["ready", 4001], ["starting", 4000]]);
+
+    // A list asked for after the event is newer than it.
+    const again = store.load();
+    answer([project("a", { devserver: "crashed" })]);
+    await again;
+    expect(store.projects[0]!.devserver).toBe("crashed");
+  });
+
+  it("reloads the list when the event socket first opens: earlier events were missed", async () => {
+    let state: Project["devserver"] = "starting";
+    h.daemon = createFakeDaemon({ listProjects: async () => [project("a", { devserver: state })] });
+    h.daemon.status.value = "connecting";
+    setActivePinia(createPinia());
+    const store = useProjectsStore();
+    await store.load();
+    state = "ready";
+    h.daemon.status.value = "open";
+    await vi.waitFor(() => expect(store.projects[0]!.devserver).toBe("ready"));
+  });
+
+  it("ignores an older list that answers after a newer one", async () => {
+    const answers: ((list: Project[]) => void)[] = [];
+    const store = setup({ listProjects: () => new Promise<Project[]>((r) => answers.push(r)) });
+    const older = store.load();
+    const newer = store.load();
+    answers[1]!([project("a", { devserver: "ready" })]);
+    await newer;
+    answers[0]!([project("a", { devserver: "starting" })]);
+    await older;
+    expect(store.projects[0]!.devserver).toBe("ready");
+  });
+
+  it("shows no error from an older load that fails while a newer one is on its way", async () => {
+    const calls: { ok: (list: Project[]) => void; fail: (e: Error) => void }[] = [];
+    const store = setup({ listProjects: () => new Promise<Project[]>((ok, fail) => calls.push({ ok, fail })) });
+    const older = store.load();
+    const newer = store.load();
+    calls[0]!.fail(new Error("boom"));
+    await older;
+    expect(store.error).toBeNull();
+    expect(store.loading).toBe(true);
+    calls[1]!.ok([project("a")]);
+    await newer;
+    expect(store.error).toBeNull();
+    expect(store.loading).toBe(false);
+  });
+
   it("reloads the list when the server reports events.lagged", async () => {
     const listProjects = vi.fn(async () => [project("a")]);
     setup({ listProjects });

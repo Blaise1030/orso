@@ -21,6 +21,12 @@ Send the preview link to anyone who needs to see the task. They don't need orso 
 
 You can keep editing after you share. Once a task is shared, the menu item reads **Update preview**. Choose it to push your latest work to the same pull request, and the preview updates.
 
+## If your task changes a GitHub workflow
+
+Files in `.github/workflows` tell GitHub what to run, and they can use your repository's secrets, such as the keys that deploy your site. If your task, or the assistant working on it, changed one, **Share preview**, **Send for review** and **Publish** first show **This draft changes what GitHub runs** with the files' names. Nothing is sent until you confirm. If you didn't expect the change, choose **Cancel** and look at the files under **Changes** in the task's menu.
+
+orso doesn't send such a task by itself after you [resolve a conflict](/help/get-latest-and-resolve-conflicts/) either: choose **Update preview** when you're ready.
+
 ## Send for review
 
 A new pull request starts as a draft. When you are finished, open the task's menu and choose **Send for review**. The task then shows up in your reviewers' **Reviews** inbox. See [Review a task](/help/review-a-change/).
