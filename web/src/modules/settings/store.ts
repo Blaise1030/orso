@@ -7,6 +7,7 @@ import { stringify } from "yaml";
 import { parseSettings, schemaProblems, type SettingsProblem } from "./settingsLint";
 import { errorMessage } from "@orso/utils";
 import { toast } from "@/lib/toast";
+import { onDraft } from "@/modules/changes";
 
 export interface SettingsConflict { reason: "stale_content" | "branch_changed"; message: string }
 
@@ -54,8 +55,6 @@ export const useSettingsStore = defineStore("settings", () => {
   const saving = ref(false);
   const error = ref<string | null>(null);
   const conflict = ref<SettingsConflict | null>(null);
-  /** The save was refused because the project is on main; waiting for a change to be created. */
-  const needsChange = ref(false);
   /** The file changed on disk while the draft was being edited. */
   const changedOnDisk = ref(false);
   /** Problems from the last refused save; they replace the file's own errors until cleared. */
@@ -83,19 +82,18 @@ export const useSettingsStore = defineStore("settings", () => {
   const canSave = computed(() =>
     (dirty.value || (!!doc.value?.exists && Object.keys(doc.value.errors).length > 0)) && localProblems.value.length === 0);
 
-  function clearSaveState() { error.value = null; conflict.value = null; needsChange.value = false; saveErrors.value = null; }
+  function clearSaveState() { error.value = null; conflict.value = null; saveErrors.value = null; }
   function resetDraft() { textDraft.value = null; convertTo.value = null; }
   function apply(next: SettingsDoc) {
     doc.value = next; resetDraft(); changedOnDisk.value = false; clearSaveState();
   }
   /**
-   * Map a refused read or write onto Create Change, conflict, or problems; the draft stays. Any other
+   * Map a refused read or write onto conflict or problems; the draft stays. Any other
    * failure of a save is a toast, of a load the inline `error` (the panel has no document to show).
    */
   function recordFailure(err: unknown, kind: "save" | "load") {
     if (err instanceof ApiError) {
-      if (err.code === "CHANGE_REQUIRED") needsChange.value = true;
-      else if (err.reason === "stale_content" || err.reason === "branch_changed") conflict.value = { reason: err.reason, message: err.message };
+      if (err.reason === "stale_content" || err.reason === "branch_changed") conflict.value = { reason: err.reason, message: err.message };
       else if (err.reason === "invalid_settings" && err.details?.length) {
         saveErrors.value = err.details.map(d => ({ path: d.path, message: d.message }));
       }
@@ -187,16 +185,17 @@ export const useSettingsStore = defineStore("settings", () => {
   /** Bumped when another project is opened; a save only records its outcome while its generation is current. */
   let generation = 0;
   let flight: { generation: number; promise: Promise<SettingsDoc> } | null = null;
-  async function write(d: SettingsDoc, branch: string | undefined, gen: number): Promise<SettingsDoc> {
+  async function write(d: SettingsDoc, gen: number): Promise<SettingsDoc> {
     const p = parsed.value;
     if (!p.ok) throw new Error(p.message);
     const submitted = text.value;
     saving.value = true; clearSaveState();
     try {
-      const next = await daemon.api.saveSettings({
-        project: projectId.value, branch: branch ?? d.branch, ...(d.exists ? { hash: d.hash } : {}), source: text.value,
+      const update = {
+        project: projectId.value, ...(d.exists ? { hash: d.hash } : {}), source: submitted,
         ...(convertTo.value ? { file: convertTo.value } : {}),
-      });
+      };
+      const next = await onDraft(update.project, "Site settings", d.branch, branch => daemon.api.saveSettings({ ...update, branch }));
       if (gen !== generation) return next;
       toast.dismiss(SAVE_TOAST);
       // Edits typed while the request was in flight stay in the draft, rebased on the saved file.
@@ -209,22 +208,18 @@ export const useSettingsStore = defineStore("settings", () => {
     } finally { if (gen === generation) saving.value = false; }
   }
   /**
-   * Write the draft to `branch ?? doc.branch`; a new file omits the hash. A save already in flight
+   * Write the draft to the branch it was opened on, or a new draft when that is the Live site; a
+   * new file omits the hash. A save already in flight
    * for this project is shared, not repeated. Throws after recording the failure, the draft kept.
    */
-  async function save(branch?: string): Promise<SettingsDoc> {
+  async function save(): Promise<SettingsDoc> {
     const d = doc.value;
     if (!d) throw new Error("No settings are open");
     if (flight?.generation === generation) return flight.promise;
     if (!canSave.value) return d;
-    const mine = { generation, promise: write(d, branch, generation) };
+    const mine = { generation, promise: write(d, generation) };
     flight = mine;
     try { return await mine.promise; } finally { if (flight === mine) flight = null; }
-  }
-  /** After Create Change from main: retry the same save on the new branch. */
-  function resumeSave(branch: string) {
-    needsChange.value = false;
-    return save(branch);
   }
 
   const resync = () => { void reload(); };
@@ -237,7 +232,7 @@ export const useSettingsStore = defineStore("settings", () => {
   onScopeDispose(() => offs.forEach(off => off()));
 
   return {
-    projectId, doc, file, canConvert, text, parsed, dirty, canSave, localProblems, daemonProblems, loading, saving, error, conflict, needsChange, changedOnDisk,
-    open, setText, convertToYaml, save, resumeSave, discard, reload, reloadFromDisk, refreshForBranch, canLeave,
+    projectId, doc, file, canConvert, text, parsed, dirty, canSave, localProblems, daemonProblems, loading, saving, error, conflict, changedOnDisk,
+    open, setText, convertToYaml, save, discard, reload, reloadFromDisk, refreshForBranch, canLeave,
   };
 });

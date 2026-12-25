@@ -328,7 +328,7 @@ func newGHProject(t *testing.T) *ghProject {
 	gitCLI(t, dir, "config", "user.email", "ada@example.com")
 	c := must(Create(dir, "New post: Launch"))
 	commitFile(t, dir, "launch.md", "launch\n", "checkpoint: launch.md")
-	must(0, Push(dir, c.Branch, nil))
+	must(0, Push(dir, c.Branch, c.Branch, nil))
 	gh := &fakeGitHub{signedIn: true}
 	a, svc := newServiceApp(t, Deps{Projects: platform.ProjectMap{"site": {Dir: dir, Repo: "acme/site"}},
 		GitHub: gh, Settings: yamlSettings{}, StateDir: filepath.Join(tmp, "state")})

@@ -105,6 +105,29 @@ async function choose(name: string) {
 
 const untitled = { ...saved, id: "untitled", path: "src/content/blog/en/untitled.md", fields: { title: "Untitled" } };
 
+it("a file picked first in a new entry on the Live site keeps the entry open and fills its field", async () => {
+  const guides = { name: "guides", kind: "markdown", editable: true, reason: null, loader: {}, fields: { type: "object", required: true, properties: {
+    title: { type: "string", required: true }, brochure: { type: "file", required: false },
+  } } };
+  const listing = { library: "files", input: "public/files", output: "/files", path: "", folders: [], files: [], page: 1, perPage: 60, total: 0 };
+  const stored = { name: "brochure.pdf", path: "brochure.pdf", url: "/files/brochure.pdf", size: 1 };
+  const uploadMedia = vi.fn().mockRejectedValueOnce(new ApiError("CHANGE_REQUIRED", "Start a change first", 409)).mockResolvedValue({ files: [stored] });
+  await setup({
+    listMedia: async () => listing, uploadMedia,
+    createChange: async (_p: string, title: string) => ({ branch: "content/media", title }),
+    contentEntry: async () => { throw new ApiError("ENOENT", "No such entry", 404); },
+  }, [guides], null);
+  useContentStore().media = [{ name: "files", input: "public/files", output: "/files" }];
+  await choose("guides");
+  el("content-new-entry")!.click(); await flushPromises();
+  const input = el<HTMLInputElement>("field-brochure-file")!;
+  Object.defineProperty(input, "files", { value: [new File(["x"], "brochure.pdf", { type: "application/pdf" })], configurable: true });
+  input.dispatchEvent(new Event("change", { bubbles: true })); await flushPromises();
+  expect(uploadMedia).toHaveBeenCalledTimes(2);
+  expect(useContentStore().creating).toBe(true);
+  expect(useContentStore().draftFields.brochure).toBe("/files/brochure.pdf");
+});
+
 it("opens a new entry as an unsaved draft and creates it on save", async () => {
   const createContentEntry = vi.fn(async () => untitled);
   const w = await setup({ createContentEntry });

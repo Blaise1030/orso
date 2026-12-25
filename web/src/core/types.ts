@@ -294,6 +294,13 @@ export interface ProtectionHint {
   docsUrl: string;
 }
 
+/** A draft that got the latest live site when the project opened; Undo sends `commit`, its new tip, back. */
+export interface DraftUpdate {
+  branch: string;
+  title: string;
+  commit: string;
+}
+
 /** Result of `POST /api/changes/update` (Get latest). */
 export interface ChangesUpdate {
   /** Local `main` moved forward from GitHub. */

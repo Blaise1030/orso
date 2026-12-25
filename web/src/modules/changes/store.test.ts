@@ -91,6 +91,25 @@ describe("changes store", () => {
     expect(createChange).not.toHaveBeenCalled();
   });
 
+  // The writer opened another project while the draft was starting: that project's state stays.
+  it("a draft that starts after another project was opened leaves that project's draft alone", async () => {
+    const finish: Record<string, (c: { branch: string; title: string }) => void> = {};
+    const createChange = vi.fn((id: string) => new Promise<{ branch: string; title: string }>((r) => { finish[id] = r; }));
+    const store = setup({ createChange, tree: vi.fn(async () => ({ entries: [] })) });
+    store.projectId = "site";
+    const first = store.ensureDraft("Design");
+    store.projectId = "other";
+    // The other project's own save starts its own draft, not the first project's.
+    const second = store.ensureDraft("Site settings");
+    expect(createChange.mock.calls).toEqual([["site", "Design"], ["other", "Site settings"]]);
+    finish.site!({ branch: "content/design", title: "Design" });
+    await expect(first).resolves.toEqual({ branch: "content/design", title: "Design" });
+    expect([store.projectId, store.active]).toEqual(["other", null]);
+    finish.other!({ branch: "content/site-settings", title: "Site settings" });
+    await second;
+    expect(store.active?.branch).toBe("content/site-settings");
+  });
+
   // A failed start can be tried again.
   it("ensureDraft rejects when the draft can't start, and a later call tries again", async () => {
     const createChange = vi.fn().mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce({ branch: "content/a", title: "A" });

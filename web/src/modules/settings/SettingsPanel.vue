@@ -6,9 +6,7 @@ import UBadge from "@nuxt/ui/components/Badge.vue";
 import UButton from "@nuxt/ui/components/Button.vue";
 import UIcon from "@nuxt/ui/components/Icon.vue";
 import { useDaemon } from "@/core/daemon";
-import { NewChangeDialog } from "@/modules/changes";
 import { useProjectsStore } from "@/modules/projects";
-import type { Change } from "@/core/types";
 import SegmentedControl from "@/components/ui/SegmentedControl.vue";
 import SettingsEditor from "./SettingsEditor.vue";
 import SchemaField from "./SchemaField.vue";
@@ -27,12 +25,6 @@ function setSetting(path: JsonPath, value: unknown) {
   store.setText(editSettingsText(store.text, store.file, path, value));
 }
 const projects = useProjectsStore();
-const showNewChange = ref(false);
-// Saving on the live site asks for a task through the New task dialog (no inline alert); closing it
-// without creating one leaves the draft as it is.
-watch(() => store.needsChange, needs => { if (needs) showNewChange.value = true; });
-watch(showNewChange, open => { if (!open && store.needsChange) store.needsChange = false; });
-
 
 /** Problems the editor marks inline: its own checks, then what the daemon reported. */
 const problems = computed(() => [...store.localProblems, ...store.daemonProblems]);
@@ -60,9 +52,6 @@ onBeforeRouteUpdate(() => store.canLeave());
 const fileErrors = computed(() => store.doc ? Object.keys(store.doc.errors).some(key => !PUBLISH_FIELDS.includes(key)) : false);
 async function save() {
   try { await store.save(); landed(); } catch { /* recorded on the store; the draft stays */ }
-}
-async function resume(change: Change) {
-  try { await store.resumeSave(change.branch); landed(); } catch { /* recorded on the store */ }
 }
 
 function beforeUnload(event: BeforeUnloadEvent) { if (store.dirty) { event.preventDefault(); event.returnValue = ""; } }
@@ -143,7 +132,7 @@ onBeforeUnmount(() => { window.removeEventListener("beforeunload", beforeUnload)
             data-testid="settings-file-errors"
           />
           <UAlert
-            v-if="store.changedOnDisk"
+            v-if="store.changedOnDisk && !store.saving"
             role="status"
             color="neutral"
             variant="outline"
@@ -207,7 +196,6 @@ onBeforeUnmount(() => { window.removeEventListener("beforeunload", beforeUnload)
       </div>
       </div>
       </div>
-      <NewChangeDialog v-model:open="showNewChange" :project-id="props.projectId" :heading="store.needsChange ? 'Create a task to save' : undefined" :notice="store.needsChange ? 'You\'re on the live site, which can\'t be edited directly. Your settings edits are kept and saved on the new task.' : undefined" @created="resume" />
     </template>
     <p v-else-if="store.loading" class="text-muted p-4 text-sm">Loading settings…</p>
     <p v-else-if="store.error" role="alert" class="text-error p-4 text-sm" data-testid="settings-error">{{ store.error }}</p>

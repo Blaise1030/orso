@@ -30,7 +30,8 @@ import { useProjectsStore } from "@/modules/projects";
 import { ScreenshotHost } from "@/modules/preview";
 
 const daemon = useDaemon();
-const projects = useProjectsStore();
+// Created before the socket opens: the store loads the project list when it does.
+useProjectsStore();
 // Applies the light/dark class for the whole app (and keeps it in sync with the system).
 useTheme();
 installToast(useToast());
@@ -42,8 +43,6 @@ const showOffline = computed(() => daemon.status.value === "unreachable" || retr
 
 watch(daemon.status, (s) => {
   if (s === "open" || s === "unreachable") retrying.value = false;
-  // First successful connect (or a retry after the daemon was down): fetch the project list.
-  if (s === "open" && !projects.loaded) void projects.load();
   if (s === "open") startDesktopUpdates();
 });
 

@@ -27,6 +27,7 @@ import {
   type Change,
   type ChangeList,
   type ChangesUpdate,
+  type DraftUpdate,
   type ConflictCandidate,
   type ConflictChoice,
   type ConflictSession,
@@ -485,9 +486,12 @@ export function createApi(
     /** Check out the default branch (the live site) without deleting local change branches. */
     leaveChange: (project: string) =>
       json<{ branch: string }>("POST", "/api/changes/leave", { body: { project } }),
-    /** Fast-forward the local live branch to GitHub's without a checkout; `reason` says why it didn't move. */
+    /** On opening a project: fast-forward the local live branch to GitHub's without a checkout (`reason` says why it didn't move), then bring it into the drafts that take it cleanly (`drafts`). */
     pullMain: (project: string) =>
-      json<{ updated: boolean; reason?: string }>("POST", "/api/changes/pull-main", { body: { project } }),
+      json<{ updated: boolean; reason?: string; drafts?: DraftUpdate[] }>("POST", "/api/changes/pull-main", { body: { project } }),
+    /** Take back what `pullMain` did to `drafts` (branch → its `commit`); one that changed since is `kept`. */
+    undoDraftUpdate: (project: string, drafts: Record<string, string>) =>
+      json<{ undone: string[]; kept: string[] }>("POST", "/api/changes/undo-update", { body: { project, drafts } }),
     updateChanges: (project: string) =>
       json<ChangesUpdate>("POST", "/api/changes/update", { body: { project } }),
     /** Whether Get latest would change anything (remote `main`, or a draft behind it). */
@@ -520,10 +524,13 @@ export function createApi(
       }),
     endSyncChat: (project: string, sessionId: string, chatId: string) =>
       empty("POST", `/api/changes/conflicts/${enc(sessionId)}/sync/${enc(chatId)}/end`, { body: { project } }),
-    /** `title` names the pull request it opens (none: named after the draft). */
-    shareChange: (project: string, branch: string, title?: string) =>
+    /**
+     * `title` names the pull request it opens (none: named after the draft). Without
+     * `allowWorkflows`, new workflow changes answer `workflow_changes` and nothing is pushed.
+     */
+    shareChange: (project: string, branch: string, title?: string, allowWorkflows?: boolean) =>
       json<SharedChange>("POST", `/api/changes/${enc(branch)}/share`, {
-        body: { project, title },
+        body: { project, title, allowWorkflows },
       }),
     /** Delete a merged change's local branch and return to an up-to-date `main`. */
     cleanupChange: (project: string, branch: string) =>
@@ -574,10 +581,10 @@ export function createApi(
       ).pr,
 
     /** Publish a change: push it, open + ready its PR if needed, then merge it on GitHub.
-     *  A colliding remote copy comes back as a combine to finish first. */
-    publishChange: async (project: string, branch: string, title?: string): Promise<PublishResult> => {
+     *  A colliding remote copy comes back as a combine to finish first. `allowWorkflows` as in shareChange. */
+    publishChange: async (project: string, branch: string, title?: string, allowWorkflows?: boolean): Promise<PublishResult> => {
       const { pr, conflict } = await json<{ pr: PublishedPr | null; conflict?: PendingCombine }>(
-        "POST", `/api/changes/${enc(branch)}/publish`, { body: { project, title } },
+        "POST", `/api/changes/${enc(branch)}/publish`, { body: { project, title, allowWorkflows } },
       );
       return conflict ? { conflict } : pr;
     },

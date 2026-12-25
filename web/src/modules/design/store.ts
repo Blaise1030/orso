@@ -6,6 +6,7 @@ import type { DesignDoc, DesignTokens } from "@/core/types";
 import { errorMessage } from "@orso/utils";
 import { cloneValue, sameValue } from "@/modules/content";
 import { toast } from "@/lib/toast";
+import { onDraft } from "@/modules/changes";
 
 export interface DesignConflict { reason: "stale_content" | "branch_changed"; message: string }
 
@@ -25,8 +26,6 @@ export const useDesignStore = defineStore("design", () => {
   const saving = ref(false);
   const error = ref<string | null>(null);
   const conflict = ref<DesignConflict | null>(null);
-  /** The save was refused because the project is on main; waiting for a change to be created. */
-  const needsChange = ref(false);
   /** The file changed on disk while the draft was being edited. */
   const changedOnDisk = ref(false);
   /** The daemon could not read the file's frontmatter; the message says why. */
@@ -42,7 +41,7 @@ export const useDesignStore = defineStore("design", () => {
     return !sameValue(draftTokens.value, d.tokens) || draftBody.value !== d.body;
   });
 
-  function clearSaveState() { error.value = null; conflict.value = null; needsChange.value = false; invalid.value = null; invalidSource.value = null; }
+  function clearSaveState() { error.value = null; conflict.value = null; invalid.value = null; invalidSource.value = null; }
   function resetDrafts(d: DesignDoc | null) {
     draftTokens.value = cloneValue(d?.tokens ?? {}); draftBody.value = d?.body ?? ""; created.value = false;
   }
@@ -50,13 +49,12 @@ export const useDesignStore = defineStore("design", () => {
     doc.value = next; resetDrafts(next); changedOnDisk.value = false; clearSaveState();
   }
   /**
-   * Map a refused read or write onto Create Change, conflict, or an invalid file; the draft stays. Any
+   * Map a refused read or write onto conflict or an invalid file; the draft stays. Any
    * other failure of a save is a toast, of a load the inline `error` (the panel has no document to show).
    */
   function recordFailure(err: unknown, kind: "save" | "load") {
     if (err instanceof ApiError) {
-      if (err.code === "CHANGE_REQUIRED") needsChange.value = true;
-      else if (err.reason === "stale_content" || err.reason === "branch_changed") conflict.value = { reason: err.reason, message: err.message };
+      if (err.reason === "stale_content" || err.reason === "branch_changed") conflict.value = { reason: err.reason, message: err.message };
       else if (err.reason === "invalid_design") {
         invalid.value = err.message;
         invalidSource.value = err.details?.find(d => d.path[0] === "source")?.message ?? null;
@@ -139,14 +137,15 @@ export const useDesignStore = defineStore("design", () => {
   /** Bumped when another project is opened; a save only records its outcome while its generation is current. */
   let generation = 0;
   let flight: { generation: number; promise: Promise<DesignDoc> } | null = null;
-  async function write(d: DesignDoc, branch: string | undefined, gen: number): Promise<DesignDoc> {
+  async function write(d: DesignDoc, gen: number): Promise<DesignDoc> {
     const submitted = { tokens: JSON.stringify(draftTokens.value), body: draftBody.value };
     saving.value = true; clearSaveState();
     try {
-      const next = await daemon.api.saveDesign({
-        project: projectId.value, branch: branch ?? d.branch, ...(d.exists ? { hash: d.hash } : {}),
+      const update = {
+        project: projectId.value, ...(d.exists ? { hash: d.hash } : {}),
         tokens: cloneValue(draftTokens.value), body: draftBody.value,
-      });
+      };
+      const next = await onDraft(update.project, "Design", d.branch, branch => daemon.api.saveDesign({ ...update, branch }));
       if (gen !== generation) return next;
       toast.dismiss(SAVE_TOAST);
       // Edits typed while the request was in flight stay in the draft, rebased on the saved file.
@@ -159,22 +158,18 @@ export const useDesignStore = defineStore("design", () => {
     } finally { if (gen === generation) saving.value = false; }
   }
   /**
-   * Write the draft to `branch ?? doc.branch`; a new file omits the hash. A save already in flight
+   * Write the draft to the branch it was opened on, or a new draft when that is the Live site; a
+   * new file omits the hash. A save already in flight
    * for this project is shared, not repeated. Throws after recording the failure, the draft kept.
    */
-  async function save(branch?: string): Promise<DesignDoc> {
+  async function save(): Promise<DesignDoc> {
     const d = doc.value;
     if (!d) throw new Error("No design is open");
     if (flight?.generation === generation) return flight.promise;
     if (!dirty.value) return d;
-    const mine = { generation, promise: write(d, branch, generation) };
+    const mine = { generation, promise: write(d, generation) };
     flight = mine;
     try { return await mine.promise; } finally { if (flight === mine) flight = null; }
-  }
-  /** After Create Change from main: retry the same save on the new branch. */
-  function resumeSave(branch: string) {
-    needsChange.value = false;
-    return save(branch);
   }
 
   const resync = () => { void reload(); };
@@ -186,7 +181,7 @@ export const useDesignStore = defineStore("design", () => {
   onScopeDispose(() => offs.forEach(off => off()));
 
   return {
-    projectId, doc, draftTokens, draftBody, dirty, loading, saving, error, conflict, needsChange, changedOnDisk, invalid, invalidSource,
-    open, create, setTokens, setBody, save, resumeSave, discard, reload, reloadFromDisk, refreshForBranch, canLeave,
+    projectId, doc, draftTokens, draftBody, dirty, loading, saving, error, conflict, changedOnDisk, invalid, invalidSource,
+    open, create, setTokens, setBody, save, discard, reload, reloadFromDisk, refreshForBranch, canLeave,
   };
 });

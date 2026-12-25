@@ -14,6 +14,7 @@ Rules that must hold on every change. A change that breaks one is a finding, wha
 
 - Every daemon route except `GET /api/health` requires the token (`Authorization: Bearer`, the `wb_session` cookie, or `?t=` on first visit) and passes the Host-header allowlist (`wails/platform/auth.go`).
 - Chat agents' `git` on `PATH` stays default-deny: only the allowlist in `wails/gitshim/gitshim.go` reaches the real git. A git run by absolute path is the accepted risk above, not a finding.
+- orso never pushes a draft's new changes under `.github/workflows/` until the writer confirms them (`unsentWorkflows` in `wails/changes/remote.go`, which compares with the commits GitHub reports, not the clone's copies, and pushes the commit it checked): once on GitHub they can run with the repository's secrets. The confirmation covers the draft, not one version of the files.
 - Tokens and secrets never appear in logs or in the web client bundle.
 - File paths from requests and agents stay inside the project folder.
 

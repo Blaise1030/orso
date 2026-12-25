@@ -526,3 +526,23 @@ it("shows a failed upload from a file field under that field, and toasts nothing
   expect(toastMock.error).not.toHaveBeenCalled();
   w.unmount();
 });
+
+it("a file field uploads on the Live site too: the file lands on a new draft and the field takes its URL", async () => {
+  const listing = { library: "files", input: "public/files", output: "/files", path: "", folders: [], files: [], page: 1, perPage: 60, total: 0 };
+  const stored = { name: "brochure.pdf", path: "brochure.pdf", url: "/files/brochure.pdf", size: 1 };
+  const uploadMedia = vi.fn().mockRejectedValueOnce(new ApiError("CHANGE_REQUIRED", "Start a change first", 409)).mockResolvedValue({ files: [stored] });
+  h.daemon = createFakeDaemon({ listMedia: async () => listing, uploadMedia, createChange: async (_p: string, title: string) => ({ branch: "content/media", title }) });
+  setActivePinia(createPinia());
+  Object.assign(useContentStore(), { media: [{ name: "files", input: "public/files", output: "/files" }], projectId: "p" });
+  useChangesStore().projectId = "p";
+  const w = mount(FrontmatterForm, { props: {
+    descriptor: { type: "object", required: true, properties: { brochure: { type: "file", required: false } } },
+    modelValue: {}, errors: {},
+  } });
+  const input = w.get('[data-testid="field-brochure-file"]');
+  Object.defineProperty(input.element, "files", { value: [new File(["x"], "brochure.pdf", { type: "application/pdf" })], configurable: true });
+  await input.trigger("change"); await flushPromises();
+  expect(uploadMedia.mock.calls.map(c => c[2].branch)).toEqual(["main", "content/media"]);
+  expect(w.emitted("update:modelValue")?.at(-1)).toEqual([{ brochure: "/files/brochure.pdf" }]);
+  w.unmount();
+});

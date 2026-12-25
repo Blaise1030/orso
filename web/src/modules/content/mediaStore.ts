@@ -3,12 +3,14 @@ import { computed, ref } from "vue";
 import { useDaemon } from "@/infrastructure";
 import type { MediaFile, MediaFolder } from "@/core/types";
 import { errorMessage } from "@orso/utils";
+import { onDraft } from "@/modules/changes";
 
 /** The library a single-object `media` configures. */
 export const DEFAULT_LIBRARY = "default";
 /** Files per page in the library view and the picker. */
 export const MEDIA_PAGE_SIZE = 60;
-const NEEDS_CHANGE = "Start a change to upload or delete files.";
+/** What a draft an upload or delete starts on the Live site is called. */
+const DRAFT_NAME = "Media";
 /** What one upload request may carry: the daemon takes 20 files and 60 MiB per request. */
 const BATCH_FILES = 20;
 const BATCH_BYTES = 50 * 1024 * 1024;
@@ -36,7 +38,7 @@ type Done = (error: string | null) => void;
 
 /**
  * The open media library folder: its subfolders and the files paged in so far. Uploads and deletes
- * go onto the active change; without one they are refused here, before the daemon is asked.
+ * go onto the branch the caller names; one the Live site refuses starts a draft and lands there.
  */
 export const useMediaLibraryStore = defineStore("mediaLibrary", () => {
   const daemon = useDaemon();
@@ -89,26 +91,26 @@ export const useMediaLibraryStore = defineStore("mediaLibrary", () => {
   async function more() { if (hasMore.value && !loading.value) await load(page.value + 1); }
 
   /** `done` is told how this call ended: the failure's message, or null when it went through. */
-  async function mutate(branch: string | null, run: (branch: string) => Promise<void>, done?: Done) {
-    if (!branch) { error.value = NEEDS_CHANGE; done?.(NEEDS_CHANGE); return; }
+  async function mutate(run: () => Promise<void>, done?: Done) {
     busy.value = true; error.value = null;
     let failed: string | null = null;
-    try { await run(branch); } catch (err) { failed = error.value = errorMessage(err); } finally { busy.value = false; }
+    try { await run(); } catch (err) { failed = error.value = errorMessage(err); } finally { busy.value = false; }
     done?.(failed);
   }
   /**
-   * Upload into the open folder on the change `branch`, in batches, then list the folder again. A
-   * refused batch doesn't stop the others; the first refusal is shown.
+   * Upload into the open folder on `branch`, in batches, then list the folder again. A
+   * refused batch doesn't stop the others; the first refusal is shown. Returns the files
+   * the daemon stored (after rename).
    */
-  /** Upload into the open folder; returns the files the daemon stored (after rename). */
-  async function upload(chosen: File[], branch: string | null, done?: Done): Promise<MediaFile[]> {
+  async function upload(chosen: File[], branch: string, done?: Done): Promise<MediaFile[]> {
     if (!chosen.length) return [];
     const uploaded: MediaFile[] = [];
-    await mutate(branch, async b => {
+    const project = projectId.value, lib = library.value, folder = path.value;
+    await mutate(async () => {
       let failure: unknown = null;
       for (const batch of uploadBatches(chosen)) {
         try {
-          const res = await daemon.api.uploadMedia(projectId.value, library.value, { branch: b, path: path.value, files: batch });
+          const res = await onDraft(project, DRAFT_NAME, branch, b => daemon.api.uploadMedia(project, lib, { branch: b, path: folder, files: batch }));
           uploaded.push(...(res.files ?? []));
         } catch (err) { failure ??= err; }
       }
@@ -118,12 +120,13 @@ export const useMediaLibraryStore = defineStore("mediaLibrary", () => {
     return uploaded;
   }
   /**
-   * Delete `file` on the change `branch`, then list the folder again from its first page: pages
+   * Delete `file` on `branch`, then list the folder again from its first page: pages
    * are offsets into the folder, so keeping later pages would skip a file.
    */
-  async function remove(file: MediaFile, branch: string | null, done?: Done) {
-    await mutate(branch, async b => {
-      await daemon.api.deleteMedia(projectId.value, library.value, { branch: b, path: file.path });
+  async function remove(file: MediaFile, branch: string, done?: Done) {
+    const project = projectId.value, lib = library.value;
+    await mutate(async () => {
+      await onDraft(project, DRAFT_NAME, branch, b => daemon.api.deleteMedia(project, lib, { branch: b, path: file.path }));
       files.value = files.value.filter(f => f.path !== file.path);
       await load(1);
     }, done);

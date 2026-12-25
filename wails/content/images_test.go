@@ -832,6 +832,25 @@ func TestMediaWritesNeedAChange(t *testing.T) {
 	}
 }
 
+// A local-only project (no repo) uploads and deletes on main itself; no draft is started.
+func TestLocalProjectsWriteMediaOnMain(t *testing.T) {
+	e := imageEnv(t)
+	run(t, e.dir, "checkout", "-q", "main")
+	e.uploadsLibrary()
+	branches := run(t, e.dir, "branch", "--list", "content/*")
+	code, v := e.uploadMedia("default", "main", nil, file("a.png", pngBytes))
+	if code != 200 || run(t, e.dir, "ls-tree", "-r", "--name-only", "main", "public/uploads") != "public/uploads/a.png" {
+		t.Fatal(code, toJSON(v, ""))
+	}
+	code, v = e.deleteMedia("default", obj("branch", "main", "path", "a.png"))
+	if code != 200 || run(t, e.dir, "ls-tree", "-r", "--name-only", "main", "public/uploads") != "" {
+		t.Fatal(code, toJSON(v, ""))
+	}
+	if e.branch() != "main" || run(t, e.dir, "branch", "--list", "content/*") != branches {
+		t.Fatal("left main")
+	}
+}
+
 func TestMediaWritesRefuseAnotherLibrary(t *testing.T) {
 	e := imageEnv(t)
 	e.uploadsLibrary()

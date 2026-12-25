@@ -67,8 +67,7 @@ async function saveAndExpect(page: Page, status: number) {
 
 /**
  * Start a change, then open the sample post and Save a title edit there, so the uploads below
- * save onto a change branch (a local-only project would save on main, where Media can't
- * upload). Returns the branch.
+ * save onto a change branch (a local-only project would save on main). Returns the branch.
  */
 async function openSampleOnChange(page: Page, origin: string, token: string, projectId: string, projectDir: string) {
   await startChange({ origin, token, projectId }, "Add pictures");

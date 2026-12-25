@@ -1,5 +1,5 @@
 import { defineStore } from "pinia";
-import { onScopeDispose, ref } from "vue";
+import { onScopeDispose, ref, watch } from "vue";
 import { toast } from "@/lib/toast";
 import { useDaemon } from "@/core/daemon";
 import { ApiError } from "@/infrastructure";
@@ -16,16 +16,29 @@ export const useProjectsStore = defineStore("projects", () => {
   const error = ref<string | null>(null);
   const templates = ref<Template[]>([]);
 
+  let loads = 0;
+  let applied = 0;
+  /** Each project's last dev server event, with the newest load that had started by then. */
+  const events = new Map<string, { load: number; devserver: Project["devserver"]; port?: number }>();
+
   async function load() {
+    const run = ++loads;
     loading.value = true;
     error.value = null;
     try {
-      projects.value = await daemon.api.listProjects();
+      const list = await daemon.api.listProjects();
+      if (run < applied) return;
+      applied = run;
+      // An event that arrived while this list was on its way is newer than the list.
+      projects.value = list.map((p) => {
+        const e = events.get(p.id);
+        return e && e.load >= run ? { ...p, devserver: e.devserver, port: e.port ?? p.port } : p;
+      });
       loaded.value = true;
     } catch (e) {
-      error.value = errorMessage(e);
+      if (run === loads) error.value = errorMessage(e);
     } finally {
-      loading.value = false;
+      if (run === loads) loading.value = false;
     }
   }
 
@@ -112,6 +125,7 @@ export const useProjectsStore = defineStore("projects", () => {
 
   const offs = [
     daemon.on("devserver.status", (e) => {
+      events.set(e.projectId, { load: loads, devserver: e.state, port: e.port });
       projects.value = projects.value.map((p) =>
         p.id === e.projectId
           ? { ...p, devserver: e.state, port: e.port ?? p.port }
@@ -122,6 +136,14 @@ export const useProjectsStore = defineStore("projects", () => {
     daemon.onReconnected(() => void load()),
     daemon.on("events.lagged", () => void load()),
   ];
+  // Events sent before the socket first opened are gone too, and that isn't a reconnect.
+  if (daemon.status.value !== "open") {
+    const stop = watch(daemon.status, (status) => {
+      if (status !== "open") return;
+      stop();
+      void load();
+    });
+  }
   onScopeDispose(() => offs.forEach((off) => off()));
 
   return {

@@ -221,6 +221,9 @@ func CreateEnv(dir, rawTitle string, env []string) (*Change, error) {
 		}
 		start = "origin/" + live
 	}
+	l := platform.Lock(dir)
+	l.Lock()
+	defer l.Unlock()
 	branch, err := uniqueBranch(dir, base)
 	if err != nil {
 		return nil, err
@@ -316,6 +319,29 @@ func Active(dir string) (*Change, error) {
 	return &Change{Branch: branch, Title: branchTitle(dir, branch)}, nil
 }
 
+// RequireOpened guards an edit to content, settings or design: a GitHub project (repo set) needs an
+// active change; a local-only one also saves on the branch it is on. Either way it must be the
+// branch the editor opened. Returns that branch.
+func RequireOpened(dir, repo, opened string) (string, error) {
+	active, err := Active(dir)
+	if err != nil {
+		return "", err
+	}
+	current := ""
+	switch {
+	case active != nil:
+		current = active.Branch
+	case repo != "":
+		return "", platform.ChangeRequired("Start a change first — the live site can't be edited directly")
+	default:
+		current = platform.CurrentBranch(dir)
+	}
+	if current != opened {
+		return "", platform.Conflict(fmt.Sprintf("The project is now on %s; the entry was opened on %s", current, opened)).WithReason("branch_changed")
+	}
+	return current, nil
+}
+
 // List: local task branches whose tip is not in main, newest tip first. A picked-up branch
 // whose tip is in main is unmarked: it is no longer a task.
 func List(dir string) ([]Change, error) {
@@ -359,7 +385,8 @@ func List(dir string) ([]Change, error) {
 	return list, nil
 }
 
-// Switch checks out branch when the working tree is clean.
+// Switch checks out branch when the working tree is clean. Like every checkout here it holds the
+// repo lock: an update decides how to move a branch by which one is checked out.
 func Switch(dir, branch string) (*Change, error) {
 	if !IsTaskBranch(dir, branch) {
 		return nil, platform.BadReq("branch must be a content/* change")
@@ -367,6 +394,9 @@ func Switch(dir, branch string) (*Change, error) {
 	if !branchExists(dir, branch) {
 		return nil, platform.Enoent("no such change: " + branch)
 	}
+	l := platform.Lock(dir)
+	l.Lock()
+	defer l.Unlock()
 	if err := ensureClean(dir, "switching drafts"); err != nil {
 		return nil, err
 	}
@@ -379,6 +409,9 @@ func Switch(dir, branch string) (*Change, error) {
 // LeaveToMain checks out the default branch (the live site) and keeps the change branch. No-op
 // when already on it; needs a clean tree.
 func LeaveToMain(dir string) error {
+	l := platform.Lock(dir)
+	l.Lock()
+	defer l.Unlock()
 	live := DefaultBranch(dir)
 	current, err := currentBranch(dir)
 	if err != nil || current == "" || current == live {
@@ -419,6 +452,9 @@ func Discard(dir, branch string) (bool, error) {
 	if err := checkDiscard(dir, branch); err != nil {
 		return false, err
 	}
+	l := platform.Lock(dir)
+	l.Lock()
+	defer l.Unlock()
 	current, err := currentBranch(dir)
 	if err != nil {
 		return false, err

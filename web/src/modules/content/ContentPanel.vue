@@ -79,20 +79,33 @@ watch(() => store.needsChange, async needs => {
   if (!needs || startingDraft) return;
   startingDraft = true;
   try {
-    try { await changes.ensureDraft(draftName()); }
+    const refused = openForm();
+    let draft: Change;
+    try { draft = await changes.ensureDraft(draftName()); }
     catch (e) { store.needsChange = false; toast.error("Couldn't start a draft to save on", { description: errorMessage(e) }); return; }
-    if (changes.active) await resume(changes.active);
+    // Another entry or project may be open by now: what was refused isn't its to repeat.
+    if (openForm() === refused) await resume(draft);
   } finally { startingDraft = false; }
 });
+/** What is open, whichever of the languages kept in its one file is shown. */
+const openForm = () => {
+  const locale = openEntryCollection.value?.i18n?.scheme === "fields" ? "" : store.entry?.locale;
+  return JSON.stringify([store.projectId, store.creating ? store.entry?.collection : entryKey.value, locale]);
+};
 /** The entry's saved title (a new entry's typed one), else its readable slug. */
 function draftName(): string {
   const title = store.creating ? store.draftFields.title : store.entry?.fields?.title;
   return typeof title === "string" && title.trim() ? title.trim() : humanize(store.creation?.slug ?? store.entry?.id ?? "untitled");
 }
 
+/**
+ * An entry opened on the Live site is saved on the draft a chat message or an upload started
+ * since; while this panel starts one itself, its own retry carries the edit.
+ */
+const movedTo = () => (!startingDraft && store.entry?.branch === changes.defaultBranch ? currentBranch() : undefined);
 async function save() {
   try {
-    await store.saveDraft(store.creating ? currentBranch() : undefined);
+    await store.saveDraft(store.creating ? currentBranch() : movedTo());
     showInUrl();
   } catch { /* recorded on the store; the draft stays */ }
 }
@@ -318,7 +331,7 @@ async function commitSlug() {
   const entry = store.entry;
   const next = slugDraft.value.trim();
   if (!entry || !next || next === entry.id) { slugDraft.value = entry?.id ?? ""; return; }
-  try { await store.renameEntry(next); showInUrl(); }
+  try { await store.renameEntry(next, movedTo()); showInUrl(); }
   catch { /* recorded on the store; the draft stays */ }
 }
 // History loads the first time its tab shows an entry; another entry drops the open version.

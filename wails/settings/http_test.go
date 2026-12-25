@@ -204,10 +204,34 @@ func TestSaveKeepsUnknownKeys(t *testing.T) {
 	}
 }
 
+// asGitHub makes e's project a GitHub one (it has a repo), whose live site can't be edited directly.
+func (e *env) asGitHub() *env {
+	e.mux = http.NewServeMux()
+	(&Service{Projects: platform.ProjectMap{"site": {Dir: e.dir, Repo: "acme/site"}}, Events: e.events}).Register(e.mux)
+	return e
+}
+
 func TestSaveOnMainRequiresChange(t *testing.T) {
-	e := newEnv(t, false)
+	e := newEnv(t, false).asGitHub()
 	s, v := e.put(obj{"branch": e.branch(), "settings": obj{"install": "pnpm install"}})
 	if s < 400 || s >= 500 || errOf(v)["code"] != "CHANGE_REQUIRED" || exists(e.file()) || exists(e.yml()) {
+		t.Fatal(s, v)
+	}
+}
+
+// A local-only project (no repo) saves on main itself, as content does.
+func TestLocalProjectsSaveOnMain(t *testing.T) {
+	e := newEnv(t, false)
+	s, v := e.put(obj{"branch": "main", "settings": obj{"install": "pnpm install"}})
+	if s != 200 || e.branch() != "main" || e.git("branch", "--list", "content/*") != "" {
+		t.Fatal(s, v)
+	}
+	saved := e.git("show", "main:orso.yml")
+	if !strings.Contains(saved, "install: pnpm install") {
+		t.Fatal(saved)
+	}
+	s, v = e.put(obj{"branch": "content/gone", "hash": v["hash"], "settings": obj{"install": "npm ci"}})
+	if s != 409 || errOf(v)["reason"] != "branch_changed" || strings.TrimSpace(read(e.yml())) != saved {
 		t.Fatal(s, v)
 	}
 }

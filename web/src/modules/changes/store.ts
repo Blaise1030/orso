@@ -114,6 +114,10 @@ export const useChangesStore = defineStore("changes", () => {
   const error = ref<string | null>(null);
   /** A switch paused for confirmation because a chat turn is running. */
   const pendingSwitch = ref<PendingSwitch | null>(null);
+  /** Share or Publish paused: the workflow files the writer must allow first, and their answer. */
+  const pendingWorkflows = ref<{ files: string[]; action: string; answer: (allow: boolean) => void } | null>(null);
+  /** The draft on screen, as `project/branch`, while a dialog there can ask about its workflows. */
+  const workflowDialogOn = ref<string | null>(null);
   /** Share failed with expired/missing auth — show a sign-in prompt. */
   const needsSignIn = ref(false);
   /** PR state / checks / preview URL of the active change; null without a PR. */
@@ -420,12 +424,13 @@ export const useChangesStore = defineStore("changes", () => {
     creating.value = true;
     error.value = null;
     needsSignIn.value = false;
+    const from = projectId.value;
     try {
       const change = description?.trim()
         ? await daemon.api.createChange(id, trimmed, description)
         : await daemon.api.createChange(id, trimmed);
-      // Another project was opened meanwhile: its draft is not this one.
-      if (projectId.value && projectId.value !== id) return change;
+      // The writer opened another project meanwhile: its state is not this draft's.
+      if (projectId.value !== from && projectId.value !== id) return change;
       projectId.value = id;
       active.value = change;
       clearConflictNotice();
@@ -446,21 +451,21 @@ export const useChangesStore = defineStore("changes", () => {
   }
 
   /** The draft being started in each project. */
-  const drafting = new Map<string, Promise<void>>();
-  function draftOnce(id: string, start: () => Promise<unknown>): Promise<void> {
+  const drafting = new Map<string, Promise<Change>>();
+  function draftOnce(id: string, start: () => Promise<Change>): Promise<Change> {
     const running = drafting.get(id);
     if (running) return running;
-    const started = start().then(() => undefined).finally(() => { drafting.delete(id); });
+    const started = start().finally(() => { drafting.delete(id); });
     drafting.set(id, started);
     return started;
   }
   /**
    * A save the Live site refused: start a draft named `name` from GitHub's main and make it
    * current. A call while one is starting waits for it, and one on a draft does nothing, so
-   * saves sent together start one draft.
+   * saves sent together start one draft. Returns the draft to save on.
    */
-  function ensureDraft(name: string): Promise<void> {
-    if (active.value) return Promise.resolve();
+  function ensureDraft(name: string): Promise<Change> {
+    if (active.value) return Promise.resolve(active.value);
     const id = projectId.value;
     if (!id) return Promise.reject(new Error("No project is open"));
     return draftOnce(id, () => create(id, name));
@@ -486,13 +491,13 @@ export const useChangesStore = defineStore("changes", () => {
   const startingIn = ref<string | null>(null);
   /** New draft is saving edits and starting here: the editors take no typing, which would follow into it. */
   const startingDraft = computed(() => startingIn.value !== null && startingIn.value === projectId.value);
-  function startNewDraft(id: string): Promise<void> {
+  function startNewDraft(id: string): Promise<Change> {
     return draftOnce(id, async () => {
       startingIn.value = id;
       toast.info("Starting a new draft…");
       try {
         await saveTyped(id);
-        await create(id, "");
+        return await create(id, "");
       } finally {
         if (startingIn.value === id) startingIn.value = null;
       }
@@ -705,6 +710,13 @@ export const useChangesStore = defineStore("changes", () => {
     await load(id);
     if (projectId.value !== id || active.value?.branch === before) return;
     await Promise.all([refreshTreeAndPreview(active.value?.branch ?? defaultBranch.value), list(id).catch(() => undefined)]);
+  }
+
+  /** The daemon moved these drafts of `id`: re-read them, and the site's files when the open one moved. */
+  async function draftsMoved(id: string, branches: string[]) {
+    if (projectId.value !== id || !branches.length) return;
+    await Promise.all([load(id), list(id).catch(() => undefined)]);
+    if (projectId.value === id && active.value && branches.includes(active.value.branch)) await refreshTreeAndPreview();
   }
 
   /** Get latest: pull `main` and merge it into every open change, then refresh every view. */
@@ -958,13 +970,41 @@ export const useChangesStore = defineStore("changes", () => {
     }
   }
 
+  /**
+   * Run `send`, and when the daemon says the draft changes workflow files, ask the writer and send
+   * it again if they allow it. Null when they cancel: nothing was pushed. Off that draft by then,
+   * there is nobody to ask, so the refusal is thrown.
+   */
+  async function askingAboutWorkflows<T>(draft: string, action: string, send: (...allow: [true?]) => Promise<T>): Promise<T | null> {
+    try {
+      return await send();
+    } catch (e) {
+      if (!(e instanceof ApiError) || e.reason !== "workflow_changes" || workflowDialogOn.value !== draft) throw e;
+      const files = (e.details ?? []).map((d) => d.message);
+      const allowed = await new Promise<boolean>((resolve) => {
+        pendingWorkflows.value?.answer(false); // one question at a time: the newer one wins
+        pendingWorkflows.value = {
+          files,
+          action,
+          answer: (allow) => {
+            pendingWorkflows.value = null;
+            resolve(allow);
+          },
+        };
+      });
+      return allowed ? await send(true) : null;
+    }
+  }
+
+  /** The pull request's address; null when a combine comes first or the writer cancelled. */
   async function share(id: string, branch: string, title?: string): Promise<string | null> {
     sharing.value = true;
     error.value = null;
     needsSignIn.value = false;
     protectionHint.value = null;
     try {
-      const result = await daemon.api.shareChange(id, branch, title);
+      const result = await askingAboutWorkflows(`${id}/${branch}`, "Send to GitHub", (...allow) => daemon.api.shareChange(id, branch, title, ...allow));
+      if (!result) return null;
       projectId.value = id;
       if (result.conflict) {
         await startSyncChat(id, result.conflict.sessionId);
@@ -1083,12 +1123,15 @@ export const useChangesStore = defineStore("changes", () => {
    *
    * Returns `combining` when someone else moved the change first: the combine dialog opens.
    * Finishing it pushes the change but never publishes it; Publish is offered again.
+   * `cancelled`: the writer didn't allow its workflow changes.
    */
-  async function publish(id: string, branch: string, title?: string): Promise<"published" | "combining"> {
+  async function publish(id: string, branch: string, title?: string): Promise<"published" | "combining" | "cancelled"> {
     publishing.value = true;
     needsSignIn.value = false;
     try {
-      const result = await daemon.api.publishChange(id, branch, title);
+      const sent = await askingAboutWorkflows(`${id}/${branch}`, "Publish", async (...allow) => ({ result: await daemon.api.publishChange(id, branch, title, ...allow) }));
+      if (!sent) return "cancelled";
+      const { result } = sent;
       projectId.value = id;
       if (result && "conflict" in result) {
         await startSyncChat(id, result.conflict.sessionId);
@@ -1142,6 +1185,8 @@ export const useChangesStore = defineStore("changes", () => {
     loading,
     error,
     pendingSwitch,
+    pendingWorkflows,
+    workflowDialogOn,
     needsSignIn,
     status,
     deploy,
@@ -1166,6 +1211,7 @@ export const useChangesStore = defineStore("changes", () => {
     cancelSwitch,
     getLatest,
     applyUpdate,
+    draftsMoved,
     followActive,
     loadConflicts,
     openConflict,

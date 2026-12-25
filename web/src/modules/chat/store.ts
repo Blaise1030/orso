@@ -1,8 +1,12 @@
 import { defineStore } from "pinia";
 import { onScopeDispose, ref } from "vue";
+import { ApiError } from "@/core/api";
 import { useDaemon } from "@/core/daemon";
 import type { ChatSummary, UiChunk } from "@/core/types";
 import { readPref, writePref } from "@orso/utils";
+import { chatDraftName, onDraft, useChangesStore } from "@/modules/changes";
+import { splitAttachments } from "./attachments";
+import { splitPageContext } from "./pageContext";
 
 const activeKey = (projectId: string) => `orso.chat.active.${projectId}`;
 
@@ -220,6 +224,18 @@ export const useChatStore = defineStore("chat", () => {
     if (activeChatId(projectId) === chatId) newChat(projectId);
   }
 
+  /**
+   * Send a message. On the Live site it starts a draft named after the typed words, and is sent
+   * once that exists. `onFail` hears of each failed try, and whether the Live site refused it.
+   */
+  function sendMessage(projectId: string, chatId: string, body: string, onFail?: (refused: boolean) => void) {
+    const typed = splitAttachments(splitPageContext(body).text).text;
+    return onDraft(projectId, chatDraftName(typed), useChangesStore().defaultBranch, async () => {
+      try { await daemon.api.sendChatMessage(projectId, chatId, body); }
+      catch (e) { onFail?.(e instanceof ApiError && e.code === "CHANGE_REQUIRED"); throw e; }
+    });
+  }
+
   async function drainBackground(projectId: string, chatId: string) {
     const key = `${projectId}/${chatId}`;
     if (activeChatId(projectId) === chatId || isChatRunning(projectId, chatId)
@@ -235,7 +251,7 @@ export const useChatStore = defineStore("chat", () => {
       removeQueued(projectId, chatId, next.id);
       try {
         markChatSending(projectId, chatId);
-        await daemon.api.sendChatMessage(projectId, chatId, next.body);
+        await sendMessage(projectId, chatId, next.body);
         sent = true;
       } catch {
         clearChatSending(projectId, chatId);
@@ -273,5 +289,5 @@ export const useChatStore = defineStore("chat", () => {
   ];
   onScopeDispose(() => offs.forEach((off) => off()));
 
-  return { chats, running, queued, enqueue, removeQueued, prioritizeQueued, restoreQueued, moveQueued, isQueuePaused, setQueuePaused, runningChatIds, isChatRunning, setChatRunning, markChatSending, clearChatSending, activeChatId, setActive, setRunning, newChat, load, remove, cacheTranscript, cachedChunks, dropChatData, draft, setDraft, clearDraft };
+  return { chats, running, queued, enqueue, removeQueued, prioritizeQueued, restoreQueued, moveQueued, isQueuePaused, setQueuePaused, runningChatIds, isChatRunning, setChatRunning, markChatSending, clearChatSending, activeChatId, setActive, setRunning, newChat, load, remove, cacheTranscript, cachedChunks, dropChatData, draft, setDraft, clearDraft, sendMessage };
 });

@@ -341,6 +341,8 @@ func TipIs(dir, branch, sha string) bool {
 type Pulled struct {
 	Updated bool   `json:"updated"`
 	Reason  string `json:"reason,omitempty"` // no-remote, unreachable, up-to-date, diverged, unsaved-edits or busy
+	// Drafts that now hold GitHub's default branch too; the route fills it in (updateDraftsOnOpen).
+	Drafts []DraftUpdate `json:"drafts,omitempty"`
 }
 
 // PullMain fast-forwards the local default branch to GitHub's when it can, without checking
