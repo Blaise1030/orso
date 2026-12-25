@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DOMWrapper, flushPromises, mount } from "@vue/test-utils";
+import { DOMWrapper, enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import type { PrStatus } from "@/core/types";
 import { createFakeDaemon } from "@/test/fakeDaemon";
@@ -22,6 +22,8 @@ afterEach(() => {
   document.body.innerHTML = "";
   vi.unstubAllGlobals();
 });
+// Before the body is emptied: a dialog still open would otherwise render into nothing.
+enableAutoUnmount(afterEach);
 
 function pr(state: PrStatus["state"], extra: Partial<PrStatus> = {}): PrStatus {
   return { state, checks: "none", url: "https://github.com/acme/site/pull/1", ...extra } as PrStatus;
