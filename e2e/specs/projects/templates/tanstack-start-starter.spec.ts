@@ -41,6 +41,8 @@ test("a TanStack Start site runs in the preview, and its posts are listed, edite
   const dialog = page.getByRole("dialog", { name: /^New .+ site$/ });
   await expect(dialog.getByRole("heading", { name: "New TanStack Start site" })).toBeVisible();
   await dialog.getByPlaceholder("Project name").fill("TanStack Site");
+  // Only the starter is under test: no repository on GitHub.
+  await dialog.getByRole("checkbox", { name: "Also create a private GitHub repository" }).uncheck();
   await dialog.getByRole("button", { name: "Create project" }).click();
   await expect(page).toHaveURL(/\/p\/tanstack-site\//, { timeout: 300_000 });
   const id = "tanstack-site";

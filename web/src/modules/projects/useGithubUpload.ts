@@ -67,7 +67,7 @@ export function useGithubUpload(retryRepo?: string) {
     const reason = e instanceof ApiError ? e.reason : undefined;
     if (reason === "name_taken") {
       refused.value = reason;
-      error.value = `You already have a repository named ${newRepo.value?.name}. Choose another name, or search for it in the list below and pick it.${gh.manageAccessUrl ? " If it isn't there, give orso access to it." : ""}`;
+      error.value = `You already have a repository named ${newRepo.value?.name}.`;
     } else if (reason === "create_not_allowed") {
       refused.value = reason;
       retry.value = true;
@@ -111,7 +111,8 @@ export function useGithubUpload(retryRepo?: string) {
   /** The daemon has no usable GitHub session any more: reading that makes the dialog ask for sign-in. */
   async function recheckSignIn(e: unknown) {
     if (!(e instanceof ApiError) || !e.needsGithubSignIn) return;
-    await gh.load().catch(() => {});
+    // The setup status too: the sign-in guide reads it.
+    await gh.loadSetup();
     if (!gh.user) clear();
   }
 

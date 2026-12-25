@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
 import UButton from "@nuxt/ui/components/Button.vue";
 import UCheckbox from "@nuxt/ui/components/Checkbox.vue";
 import UFormField from "@nuxt/ui/components/FormField.vue";
@@ -8,6 +8,7 @@ import ULink from "@nuxt/ui/components/Link.vue";
 import UModal from "@nuxt/ui/components/Modal.vue";
 import type { Project } from "@/core/types";
 import { GhGuide, useGithubStore } from "@/modules/github";
+import GithubApproval from "./GithubApproval.vue";
 import RepoBrowser from "./RepoBrowser.vue";
 import { newRepoUrl, type NewRepo, useGithubUpload, validRepoName } from "./useGithubUpload";
 
@@ -32,6 +33,12 @@ const NAME_RULE =
   "Use only letters, digits, hyphens, underscores and dots, up to 100 characters. It can't start with a hyphen or end in .git.";
 /** The new-repository form. */
 const form = ref<NewRepo>({ name: props.project.id, isPrivate: true });
+/** Under the name field: why the last name didn't work, and the ways on from here. */
+const nameError = computed(() => {
+  if (!validRepoName(form.value.name)) return NAME_RULE;
+  if (refused.value !== "name_taken") return error.value ?? undefined;
+  return `${error.value} Choose another name, or search for it in the list below and pick it.${gh.manageAccessUrl ? " If it isn't there, give orso access to it." : ""}`;
+});
 
 onMounted(async () => {
   try {
@@ -72,11 +79,7 @@ async function confirm() {
       </div>
       <div v-else-if="checked && step === 'choose'" class="flex flex-col gap-6">
         <form class="flex flex-col gap-3" data-testid="connect-github-new" @submit.prevent="create">
-          <UFormField
-            label="Repository name"
-            name="repo-name"
-            :error="validRepoName(form.name) ? (error ?? undefined) : NAME_RULE"
-          >
+          <UFormField label="Repository name" name="repo-name" :error="nameError">
             <!-- Back here after a taken name, the writer lands on the field to change. -->
             <UInput
               v-model="form.name"
@@ -118,33 +121,13 @@ async function confirm() {
         <p v-if="detail" class="text-muted font-mono text-xs break-words" data-testid="connect-github-detail">
           {{ detail }}
         </p>
-        <div v-if="refused === 'create_not_allowed' || refused === 'workflow_not_allowed'" class="flex flex-col gap-3" data-testid="connect-github-approve">
-          <p class="text-default text-sm">
-            <template v-if="refused === 'workflow_not_allowed'">Your site is linked to {{ repo }}. </template>
-            <template v-if="gh.manageAccessUrl">
-              <!-- GitHub answers the same when orso's app isn't installed and when it may not create repositories. -->
-              Approve orso's new permissions on GitHub{{
-                refused === "create_not_allowed" ? ", or install orso there if you haven't" : ""
-              }}, then choose Retry. If there's nothing to approve, ask whoever set up orso's GitHub access.
-            </template>
-            <template v-else>Ask whoever set up orso's GitHub access, then choose Retry.</template>
-            <template v-if="refused === 'create_not_allowed'">
-              You can also create the repository on GitHub without a README,
-              {{ gh.manageAccessUrl ? "give orso access to it," : "" }} then go Back and pick it in the list.
-            </template>
-          </p>
-          <div class="flex flex-wrap gap-2">
+        <GithubApproval v-if="refused === 'create_not_allowed' || refused === 'workflow_not_allowed'" :refused="refused" :repo="repo">
+          <template v-if="refused === 'create_not_allowed'">
+            You can also create the repository on GitHub without a README,
+            {{ gh.manageAccessUrl ? "give orso access to it," : "" }} then go Back and pick it in the list.
+          </template>
+          <template v-if="newRepo && refused === 'create_not_allowed'" #actions>
             <UButton
-              v-if="gh.manageAccessUrl"
-              :to="gh.manageAccessUrl"
-              target="_blank"
-              color="neutral"
-              variant="outline"
-              icon="i-hugeicons-link-square-02"
-              label="Approve on GitHub"
-            />
-            <UButton
-              v-if="newRepo && refused === 'create_not_allowed'"
               :to="newRepoUrl(newRepo)"
               target="_blank"
               color="neutral"
@@ -152,8 +135,8 @@ async function confirm() {
               icon="i-hugeicons-link-square-02"
               label="Create on GitHub"
             />
-          </div>
-        </div>
+          </template>
+        </GithubApproval>
       </div>
       <p v-else-if="step === 'done'" class="text-default text-sm" data-testid="connect-github-done">
         {{ uploaded ? "Your site is on GitHub:" : "Your site is linked to" }}

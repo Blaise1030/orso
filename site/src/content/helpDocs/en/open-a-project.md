@@ -30,6 +30,6 @@ A site without an `orso.yml` shows **Set up this project?** when you open or clo
 
 ## Which GitHub repo a project uses
 
-orso reads the GitHub repo from the project's `origin` remote each time it opens the project. If you add or change `origin` outside orso, for example with `git remote add origin …`, orso uses the new repo without a restart.
+orso reads the GitHub repo from the project's `origin` remote each time it opens the project. If you add or change `origin` outside orso, for example with `git remote add origin …`, orso uses the new repo without a restart. HTTPS and SSH addresses both work, including a host alias from your `~/.ssh/config`.
 
 A project with no `origin` works on your Mac only until you put it on GitHub: choose **Connect to GitHub** in its **⋮** menu, or **Share preview** in a task, which opens the same dialog. A project whose `origin` isn't a GitHub repo can be edited, but you can't share a preview or publish from orso. See [Is my site compatible?](/help/is-my-site-compatible/).

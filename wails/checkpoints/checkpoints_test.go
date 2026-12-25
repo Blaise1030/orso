@@ -364,6 +364,11 @@ func TestFinishTurnBlockedOnMainWithRemote(t *testing.T) {
 	if out := must(FinishTurn(events, projects, "gh", &edit)); out.Blocked == "" {
 		t.Fatal(out)
 	}
+	// Nor when orso couldn't tell whether the project is on GitHub.
+	unknown := platform.ProjectMap{"gh": {Dir: dir, RepoErr: platform.GitErr("can't tell")}}
+	if out := must(FinishTurn(&platform.EventBus{}, unknown, "gh", &edit)); out.Blocked != "can't tell" {
+		t.Fatal(out)
+	}
 	if gitCLI(t, dir, "rev-parse", "HEAD") != base {
 		t.Fatal("committed")
 	}

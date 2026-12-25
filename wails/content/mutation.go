@@ -614,7 +614,7 @@ func (h handlers) saveEntry(req *saveRequest) (*SavedEntry, error) {
 	unlock := lockContent(root)
 	defer unlock()
 	cleanupOrphans(root)
-	branch, err := changes.RequireOpened(root, p.Repo, req.branch)
+	branch, err := changes.RequireOpened(p, req.branch)
 	if err != nil {
 		return nil, err
 	}
@@ -735,7 +735,7 @@ func (h handlers) saveEntry(req *saveRequest) (*SavedEntry, error) {
 	}
 
 	// Re-verify immediately before mutating: the save ran outside git's view.
-	if _, err := changes.RequireOpened(root, p.Repo, req.branch); err != nil {
+	if _, err := changes.RequireOpened(p, req.branch); err != nil {
 		return nil, err
 	}
 	if t, err := resolveEntry(root, rel); err != nil {
@@ -820,7 +820,7 @@ func (h handlers) createTranslation(req *translationRequest) (*Entry, error) {
 	root := p.Dir
 	unlock := lockContent(root)
 	defer unlock()
-	branch, err := changes.RequireOpened(root, p.Repo, req.branch)
+	branch, err := changes.RequireOpened(p, req.branch)
 	if err != nil {
 		return nil, err
 	}

@@ -68,7 +68,7 @@ instead of orso's.
      | Issues | Read and write | Pull request comments and labels, and the issue list |
      | Checks | Read-only | Check runs on a pull request |
      | Deployments | Read-only | Deployments and their statuses (the Preview and live-site links) |
-     | Repository creation | Write | **Create repository** in **Connect to GitHub**. It doesn't let orso delete or reconfigure repositories |
+     | Repository creation | Write | **Create repository** in **Connect to GitHub**, and the checkbox in the New site dialog. It doesn't let orso delete or reconfigure repositories |
      | Workflows | Read and write | Upload a site, or send a draft, that has files under `.github/workflows/`, such as the Astro starter's deploy workflow. Those files can use the repository's secrets, so orso asks before it sends a draft that changes them |
      | Metadata | Read-only | Always on for every GitHub App |
 

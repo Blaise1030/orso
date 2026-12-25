@@ -29,7 +29,9 @@ func (r *Registry) Connect(id, repo, url string, env []string) (Info, bool, erro
 			return Info{}, false, err
 		}
 		added = true
-	} else if !strings.EqualFold(originRepo(p.Dir, r.opts.GitURL), repo) {
+	} else if at, err := originRepo(p.Dir, r.opts.GitURL); err != nil {
+		return Info{}, false, err
+	} else if !strings.EqualFold(at, repo) {
 		return Info{}, false, platform.Conflict("This site is already connected somewhere else.").WithReason("has_origin")
 	}
 	if err := git(p.Dir, env, cloneTimeout, "fetch", "--prune", "--no-tags", "origin"); err != nil {
