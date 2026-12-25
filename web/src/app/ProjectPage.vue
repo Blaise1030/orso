@@ -8,9 +8,10 @@ import ProjectRail from "@/app/ProjectRail.vue";
 import Shell from "@/app/Shell.vue";
 import Workspace from "@/app/Workspace.vue";
 import { useDaemon } from "@/core/daemon";
+import { errorMessage } from "@orso/utils";
 import UButton from "@nuxt/ui/components/Button.vue";
 import UTooltip from "@nuxt/ui/components/Tooltip.vue";
-import { ChangesBranchPicker, GetLatestButton, NewChangeDialog, TaskActions, draftsUpdated, newTaskOpen, useChangesStore } from "@/modules/changes";
+import { ChangesBranchPicker, ConfirmSwitchDialog, GetLatestButton, TaskActions, draftsUpdated, useChangesStore } from "@/modules/changes";
 import { GitWaiting, ProjectSetupPrompt, useProjectsStore } from "@/modules/projects";
 import { useAssistantStore } from "@/modules/assistant";
 import { FeedbackButton } from "@/modules/settings";
@@ -58,10 +59,10 @@ const showChat = computed(() => {
 });
 const sidebarChat = computed(() => showChat.value && !panelLayout.floating.value);
 
-// The New task key works anywhere in a project, Reviews included, so the one dialog lives here.
-// Until the project has loaded there is no dialog or chat on screen, so the keys wait for it.
+// The New draft key works anywhere in a project, Reviews included.
+// Until the project has loaded there is no draft or chat on screen, so the keys wait for it.
 useActionHandler("newTask", () => {
-  if (project.value) newTaskOpen.value = true;
+  if (project.value) void changes.newDraft().catch((e) => toast.error(errorMessage(e)));
 });
 // The chat key does what the chat toggle or the floating chat does, and only where one is on screen.
 useActionHandler("chat", () => {
@@ -74,13 +75,6 @@ watch(
   () => route.name,
   () => {
     chatRequested.value = false;
-  },
-);
-// One dialog serves every project, so it doesn't stay open over the next one.
-watch(
-  () => props.id,
-  () => {
-    newTaskOpen.value = false;
   },
 );
 watch(
@@ -153,7 +147,6 @@ const offTurn = daemon.on("chat.turn", (e) => {
   void changes.followActive(props.id).catch(() => undefined);
 });
 onBeforeUnmount(() => {
-  newTaskOpen.value = false;
   offBlocked();
   offSync();
   offTurn();
@@ -221,8 +214,9 @@ watch(tourRequests, () => coach.value?.start());
       <template v-else-if="project && gitUnknown" />
       <GitWaiting v-else-if="project && !assistant.gitReady" class="pt-(--shell-top) pe-(--shell-chat)" />
       <p v-else-if="project && pulling" role="status" class="sr-only">Getting the live site from GitHub…</p>
-      <Workspace v-else-if="project" :project="project" />
-      <NewChangeDialog v-if="project" v-model:open="newTaskOpen" :project-id="project.id" />
+      <Workspace v-else-if="project" :project="project" :inert="changes.startingDraft" />
+      <!-- The switcher brings its own; Reviews has no switcher, but New draft and the palette work there. -->
+      <ConfirmSwitchDialog v-if="project && reviewing" />
     </template>
     <template #chat>
       <AgentPanel

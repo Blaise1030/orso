@@ -9,7 +9,6 @@ import UModal from "@nuxt/ui/components/Modal.vue";
 import ChangeMenu from "./ChangeMenu.vue";
 import { errorMessage } from "@orso/utils";
 import { cn } from "@/lib/utils";
-import NewChangeDialog from "./NewChangeDialog.vue";
 import ConfirmSwitchDialog from "./ConfirmSwitchDialog.vue";
 import DeleteChangeDialog from "./DeleteChangeDialog.vue";
 import type { Change } from "@/core/types";
@@ -20,7 +19,7 @@ import { useAssistantStore } from "@/modules/assistant";
 
 /**
  * `embedded` draws the change list in the page (rail panel) instead of a second popup.
- * `split` is the live-site control: New change + a joined changes dropdown.
+ * `split` is the live-site control: New draft + a joined changes dropdown.
  */
 const props = defineProps<{
   projectId: string;
@@ -32,12 +31,11 @@ const props = defineProps<{
 }>();
 const store = useChangesStore();
 const assistant = useAssistantStore();
-/** New task makes a branch, so it waits while orso's own git downloads. */
-const newTaskLabel = computed(() => (assistant.gitReady ? "New task" : GIT_WAITING));
+/** New draft makes a branch, so it waits while orso's own git downloads. */
+const newDraftLabel = computed(() => (assistant.gitReady ? "New draft" : GIT_WAITING));
 
 /** Parent (ChangePanel) can bind this to swap the whole panel into the picker. */
 const open = defineModel<boolean>("open", { default: false });
-const showNewChange = ref(false);
 /** The change awaiting delete confirmation. */
 const toDelete = ref<Change | null>(null);
 
@@ -88,9 +86,13 @@ function onDelete(branch: string) {
   toDelete.value = change;
 }
 
-function onNewChange() {
+async function onNewDraft() {
   open.value = false;
-  showNewChange.value = true;
+  try {
+    await store.newDraft();
+  } catch (e) {
+    toast.error(errorMessage(e));
+  }
 }
 
 /** The list opens centred on the screen, like the app's command palette; keeps the testid the e2e specs drive. */
@@ -113,7 +115,7 @@ interface ChangeRow extends CommandPaletteItem {
 }
 
 const groups = computed<CommandPaletteGroup<ChangeRow>[]>(() => {
-  const busy = store.switching || store.cleaningUp || store.deleting !== null;
+  const busy = store.creating || store.switching || store.cleaningUp || store.deleting !== null;
   const rows: ChangeRow[] = [
     {
       label: "Live site",
@@ -164,11 +166,11 @@ const groups = computed<CommandPaletteGroup<ChangeRow>[]>(() => {
     { id: "changes", items: rows },
     { id: "drafts", label: "Drafts", items: tasks },
   ];
-  // Split mode puts New change on the primary segment while closed; once the list is open, offer it first.
+  // Split mode puts New draft on the primary segment while closed; once the list is open, offer it first.
   if (!props.split || open.value) {
     groupsList.unshift({
       id: "actions",
-      items: [{ label: newTaskLabel.value, icon: "i-hugeicons-plus-sign", disabled: !assistant.gitReady, "data-testid": "new-change", onSelect: onNewChange }],
+      items: [{ label: newDraftLabel.value, icon: "i-hugeicons-plus-sign", disabled: !assistant.gitReady, "data-testid": "new-change", onSelect: () => void onNewDraft() }],
     });
   }
   return groupsList;
@@ -186,11 +188,11 @@ const groups = computed<CommandPaletteGroup<ChangeRow>[]>(() => {
           variant="outline"
           size="sm"
           icon="i-hugeicons-plus-sign"
-          :label="newTaskLabel"
+          :label="newDraftLabel"
           :disabled="!assistant.gitReady"
           class="min-w-0 flex-1 justify-center"
           data-testid="new-change"
-          @click="showNewChange = true"
+          @click="onNewDraft"
         />
         <UButton
           type="button"
@@ -238,11 +240,11 @@ const groups = computed<CommandPaletteGroup<ChangeRow>[]>(() => {
         variant="outline"
         size="sm"
         icon="i-hugeicons-plus-sign"
-        :label="newTaskLabel"
+        :label="newDraftLabel"
         :disabled="!assistant.gitReady"
         class="min-w-0 flex-1 justify-center"
         data-testid="new-change"
-        @click="showNewChange = true"
+        @click="onNewDraft"
       />
       <UButton
         type="button"
@@ -304,8 +306,6 @@ const groups = computed<CommandPaletteGroup<ChangeRow>[]>(() => {
       </div>
     </template>
   </UModal>
-
-  <NewChangeDialog v-model:open="showNewChange" :project-id="projectId" />
 
   <ConfirmSwitchDialog />
 

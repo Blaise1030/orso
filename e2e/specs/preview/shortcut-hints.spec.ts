@@ -26,7 +26,7 @@ test("the tab menu and the palette show the key that runs the same thing", async
 
   await page.keyboard.press("Escape");
 
-  // F3.2: the palette's New task row shows its key.
+  // F3.2: the palette's New draft row shows its key.
   await page.keyboard.press("ControlOrMeta+k");
   const row = page.getByTestId("command-action:new-change");
   await expect(row).toBeVisible();

@@ -66,9 +66,10 @@ const FLOWS: { name: string; run: (page: Page) => Promise<number[]> }[] = [
       await openTab(page, "content");
       const out: number[] = [];
       for (let n = 0; n < REPEAT; n++) {
-        out.push(await timed(page, () => page.keyboard.press("ControlOrMeta+n")));
-        await page.getByRole("button", { name: "Cancel", exact: true }).click();
-        await page.getByTestId("new-change-title").waitFor({ state: "hidden" });
+        out.push(await timed(page, () => page.keyboard.press("ControlOrMeta+k")));
+        await page.getByTestId("command-palette").waitFor();
+        await page.keyboard.press("Escape");
+        await page.getByTestId("command-palette").waitFor({ state: "hidden" });
       }
       return out;
     },
@@ -76,13 +77,13 @@ const FLOWS: { name: string; run: (page: Page) => Promise<number[]> }[] = [
   {
     name: "Typing in a form",
     run: async (page) => {
-      await page.keyboard.press("ControlOrMeta+n");
-      const title = page.getByTestId("new-change-title");
+      await page.locator('[data-entry-id="introducing-orso"]').click();
+      const title = page.getByTestId("field-title").first();
+      await title.fill("");
       const text = "New post: Launch week";
       const out: number[] = [];
       for (const key of text) out.push(await timed(page, () => title.press(key)));
       await expect(title).toHaveValue(text);
-      await page.getByRole("button", { name: "Cancel", exact: true }).click();
       return out;
     },
   },

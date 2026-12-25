@@ -36,9 +36,9 @@ test("a rebound key is still there after a relaunch, when local storage starts e
   });
   await page.keyboard.press("ControlOrMeta+n");
   expect(await page.evaluate(() => (window as unknown as { __seen: boolean[] }).__seen)).toEqual([false]);
-  await expect(page.getByRole("dialog", { name: "New task" })).toHaveCount(0);
+  await expect(page.getByTestId("active-change")).toHaveText("main");
   await page.keyboard.press("ControlOrMeta+Shift+k");
-  await expect(page.getByRole("dialog", { name: "New task" })).toBeVisible();
+  await expect(page.getByTestId("active-change")).toHaveText("New draft", { timeout: 30_000 });
 });
 
 test("a save the daemon refuses shows an error toast, and the next save that goes through closes it", async ({
@@ -75,7 +75,7 @@ test("a save the daemon refuses shows an error toast, and the next save that goe
   await page.goto(`${origin}/p/${projectId}/preview`);
   await expect(page.getByTestId("project-rail")).toBeVisible({ timeout: 60_000 });
   await page.keyboard.press("ControlOrMeta+Shift+k");
-  await expect(page.getByRole("dialog", { name: "New task" })).toBeVisible();
+  await expect(page.getByTestId("active-change")).toHaveText("New draft", { timeout: 30_000 });
 });
 
 test("a daemon that answers an error leaves this browser's own bindings alone, with no toast", async ({ page, orso }) => {
@@ -84,7 +84,7 @@ test("a daemon that answers an error leaves this browser's own bindings alone, w
     route.fulfill({ status: 500, json: { error: { code: "IO", message: "disk error" } } }),
   );
   await page.addInitScript((key) => {
-    // A designer who rebound New task here before the daemon went wrong.
+    // A designer who rebound New draft here before the daemon went wrong.
     if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ newTask: "Mod+Shift+K" }));
   }, KEY);
 
@@ -95,7 +95,7 @@ test("a daemon that answers an error leaves this browser's own bindings alone, w
   await refused;
 
   await page.keyboard.press("ControlOrMeta+Shift+k");
-  await expect(page.getByRole("dialog", { name: "New task" })).toBeVisible();
+  await expect(page.getByTestId("active-change")).toHaveText("New draft", { timeout: 30_000 });
   // Failing to load is not failing to save: nothing to report.
   await expect(page.getByText("Couldn't save keybindings")).toHaveCount(0);
 });

@@ -7,13 +7,13 @@ import { createFakeDaemon, type FakeDaemon } from "@/test/fakeDaemon";
 import { setFeature } from "@/lib/features";
 import { clearBinding, resetOverrides, setBinding } from "@/lib/keybindings";
 
-const h = vi.hoisted(() => ({ daemon: null as unknown as FakeDaemon }));
+const h = vi.hoisted(() => ({ daemon: null as unknown as FakeDaemon, toastError: vi.fn() }));
 vi.mock("@/core/daemon", () => ({ useDaemon: () => h.daemon }));
-vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: h.toastError, warning: vi.fn() } }));
 
 import CommandPalette from "./CommandPalette.vue";
 import { assistantDialogOpen } from "@/modules/assistant";
-import { newTaskOpen } from "@/modules/changes";
+import { useChangesStore } from "@/modules/changes";
 import { useProjectsStore } from "@/modules/projects";
 
 const empty = { render: () => null };
@@ -67,7 +67,6 @@ beforeEach(() => {
   localStorage.clear();
   setFeature("code", true);
   assistantDialogOpen.value = false;
-  newTaskOpen.value = false;
   vi.stubGlobal("navigator", { platform: "MacIntel", userAgent: "" });
   vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
 });
@@ -167,17 +166,21 @@ it("does not open on Ctrl+K on a Mac, where Mod is ⌘", async () => {
   expect(palette()).toBeNull();
 });
 
-it("opens the shared New task dialog from its row, inside a project", async () => {
+it("asks for a new draft from its New draft row, inside a project, and says why when it can't (F3.1)", async () => {
   await setup("/p/site/preview");
+  const newDraft = vi.spyOn(useChangesStore(), "newDraft").mockResolvedValueOnce().mockRejectedValueOnce(new Error("GitHub can't be reached"));
   press();
   await flushPromises();
-  expect(newTaskOpen.value).toBe(false);
+  expect(item("action:new-change")!.textContent).toContain("New draft");
   item("action:new-change")!.click();
   await flushPromises();
-  expect(newTaskOpen.value).toBe(true);
+  expect(newDraft).toHaveBeenCalledTimes(1);
   expect(palette()).toBeNull();
-  // The palette no longer mounts a dialog of its own: the project page owns the one.
-  expect(document.querySelector('[data-testid="new-change-sheet"]')).toBeNull();
+  press();
+  await flushPromises();
+  item("action:new-change")!.click();
+  await flushPromises();
+  expect(h.toastError).toHaveBeenCalledWith("GitHub can't be reached");
 });
 
 const keyOf = (id: string) => item(id)?.querySelector("kbd")?.textContent ?? null;

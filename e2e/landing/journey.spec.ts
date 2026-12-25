@@ -1,6 +1,6 @@
 /**
  * Records one product-demo video of the whole orso journey from the staged demo (see demo.ts):
- * start a task → edit the post → ask the assistant → share for review → see what changed →
+ * start a draft → edit the post → ask the assistant → share for review → see what changed →
  * publish. Cursor, click ripples, zoom and captions come from the demokit skill.
  *
  *   pnpm -C e2e exec playwright test -c landing/journey.config.ts
@@ -17,7 +17,7 @@ import path from "node:path";
 import { test, type Frame, type Page } from "@playwright/test";
 
 import { Demo, loadTheme } from "./demokit/demokit";
-import { pushPullHead } from "../fixtures/daemon";
+import { pushPullHead, startChange } from "../fixtures/daemon";
 import { showTask } from "../fixtures/orso";
 import { openContext, POST, POST_FILE, previewReady, project, settle, startDemo, TASK, type Scheme } from "./demo";
 
@@ -110,21 +110,16 @@ test("orso journey demo", async ({ browser }) => {
     await previewAt(page, "/blog/", "Introducing Orso");
     demo = new Demo(page, { theme: loadTheme(THEME) });
 
-    await beat("start a task", "Start a task for each change", async () => {
+    await beat("start a draft", "Start a draft for each change", async () => {
       await showTask(page);
       await demo.click(page.getByTestId("changes-menu"));
       await demo.click(page.getByTestId("new-change"));
-      await demo.zoomTo(page.getByRole("dialog"), { scale: 1.6 });
-      await demo.type(page.getByTestId("new-change-title"), TASK.title);
-      await demo.click(page.getByTestId("new-change-description"));
-      await page.keyboard.type(TASK.description, { delay: 12 });
-      await demo.pause(500);
-      await demo.click(page.getByRole("button", { name: "Create task", exact: true }));
-      await page.getByTestId("task-picker-group").getByText("Launch week").waitFor();
+      await page.getByTestId("task-picker-group").getByText("New draft").waitFor();
       await demo.pause(900);
     });
 
-    // Off camera: the post on the task, open in Content beside its preview.
+    // Off camera: a named draft (New draft asks for no name) with the post on it, open in Content beside its preview.
+    await startChange(env, TASK.title, TASK.description);
     fs.writeFileSync(path.join(env.projectDir, POST_FILE), POST);
     await page.goto(project(env, `content/blog/${TASK.slug}`));
     await page.getByTestId("content-form").waitFor();

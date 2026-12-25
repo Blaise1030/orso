@@ -34,17 +34,17 @@ held("a project opened while git downloads waits with progress, then opens on it
   // F3.2: the controls that need git wait too.
   await showTask(page);
   await page.getByTestId("changes-menu").click();
-  const newTask = page.getByTestId("changes-menu-content").getByTestId("new-change");
-  await expect(newTask).toBeDisabled();
-  await expect(newTask).toContainText("Downloading Git…");
+  const newDraft = page.getByTestId("changes-menu-content").getByTestId("new-change");
+  await expect(newDraft).toBeDisabled();
+  await expect(newDraft).toContainText("Downloading Git…");
 
   orso.git.release();
 
   // No click: the project opens once runtime events say git is ready.
   await expect(page.getByTestId("preview-panel")).toBeVisible({ timeout: 60_000 });
   await expect(waiting).toBeHidden();
-  await expect(newTask).toBeEnabled();
-  await expect(newTask).toContainText("New task");
+  await expect(newDraft).toBeEnabled();
+  await expect(newDraft).toContainText("New draft");
 });
 
 broken("a failed git download shows the error and Retry, and Retry opens the project", async ({ page, orso }) => {

@@ -72,7 +72,7 @@ const routes: [string, RegExp, Handler][] = [
   ["POST", /^\/api\/changes$/, (_m, _q, body) => {
     if (!canStartTask()) return { body: { error: { code: "CONFLICT", message: "The demo keeps one task at a time. Publish this one first." } }, status: 409 };
     resetTaskEdits();
-    return { body: startTask(String((body as { title?: string })?.title ?? "New task")) };
+    return { body: startTask((body as { title?: string })?.title?.trim() || "New draft") };
   }],
   ["GET", /^\/api\/changes$/, () => ({ body: { changes: taskGone() ? [] : [currentTask()], defaultBranch: "main" } })],
   ["GET", /^\/api\/changes\/[^/]+\/edits$/, () => ({ body: { hasEdits: hasEdits() } })],

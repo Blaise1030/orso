@@ -15,8 +15,8 @@ import path from "node:path";
 
 import { test, type Browser, type Frame, type Page } from "@playwright/test";
 
-import { api, pushPullHead, type orsoEnv } from "../fixtures/daemon";
-import { openTaskMenu } from "../fixtures/orso";
+import { api, pushPullHead, startChange, type orsoEnv } from "../fixtures/daemon";
+import { openTaskMenu, openTasks } from "../fixtures/orso";
 import {
   IMG_DIR,
   openContext,
@@ -269,11 +269,10 @@ async function openStatus(page: Page, state: string): Promise<void> {
   await settle(page, 800);
 }
 
-async function createTask(page: Page): Promise<void> {
-  await page.keyboard.press("ControlOrMeta+n");
-  await page.getByTestId("new-change-title").fill(TASK.title);
-  await page.getByTestId("new-change-description").fill(TASK.description);
-  await page.getByRole("button", { name: "Create task", exact: true }).click();
+/** New draft asks for no name, so the draft the shots show is started, named, on the daemon. */
+async function createTask(env: orsoEnv, page: Page): Promise<void> {
+  await startChange(env, TASK.title, TASK.description);
+  await page.reload();
   await page.getByTestId("task-picker-group").getByText("Launch week").waitFor();
 }
 
@@ -298,17 +297,14 @@ async function capture(browser: Browser, scheme: Scheme): Promise<void> {
     await showBlog(env, page);
     const previewOrigin = new URL((await page.getByTestId("preview-frame").getAttribute("src"))!).origin;
 
-    stage("start a task");
-    // 1. Start a task.
+    stage("start a draft");
+    // 1. Start a draft.
     await page.setViewportSize(CARD);
-    await page.keyboard.press("ControlOrMeta+n");
-    await page.getByTestId("new-change-title").fill(TASK.title);
-    await page.getByTestId("new-change-description").fill(TASK.description);
+    await openTasks(page);
     await settle(page, 600);
     await still(page, "task-new", scheme);
-    await page.getByRole("button", { name: "Cancel", exact: true }).click();
-    await page.getByTestId("new-change-title").waitFor({ state: "hidden" });
-    const recorded = await clip(browser, env, scheme, "task-new", CARD,
+    await page.keyboard.press("Escape");
+    await clip(browser, env, scheme, "task-new", CARD,
       async (p) => {
         await p.goto(project(env, "preview"));
         await previewReady(p);
@@ -316,18 +312,11 @@ async function capture(browser: Browser, scheme: Scheme): Promise<void> {
       },
       async (p) => {
         await p.keyboard.press("ControlOrMeta+n");
-        await p.waitForTimeout(500);
-        await p.getByTestId("new-change-title").pressSequentially(TASK.title, { delay: 45 });
-        await p.getByTestId("new-change-description").pressSequentially(TASK.description, { delay: 12 });
-        await p.waitForTimeout(400);
-        await p.getByRole("button", { name: "Create task", exact: true }).click();
-        await p.getByTestId("task-picker-group").getByText("Launch week").waitFor();
-        // End on the task's own preview of the blog, not its "Starting dev server…" spinner.
+        await p.getByTestId("task-picker-group").getByText("New draft").waitFor();
+        // End on the draft's own preview of the blog, not its "Starting dev server…" spinner.
         await frameShows(p, "/blog/", "Introducing Orso");
       });
-    if (!recorded) await createTask(page);
-    await page.reload();
-    await page.getByTestId("task-picker-group").getByText("Launch week").waitFor();
+    await createTask(env, page);
 
     stage("edit");
     // 2. Edit: the post on the task, with the preview beside the form.

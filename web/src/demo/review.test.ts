@@ -85,6 +85,13 @@ describe("demo review and publish", () => {
     expect((await call<{ branch: string }>("GET", "/api/changes/active")).body.branch).toBe("task/launch-week");
   });
 
+  it("names a draft started without a title New draft, as the daemon does", async () => {
+    await call("POST", `${BRANCH}/publish`);
+    await call("POST", `${BRANCH}/cleanup`);
+    const created = (await call<{ branch: string; title: string }>("POST", "/api/changes", { project: "demo", title: "" })).body;
+    expect(created.title).toBe("New draft");
+  });
+
   it("starts a new task after a publish, with no pull request and no edits", async () => {
     await call("POST", `${BRANCH}/publish`);
     await call("POST", `${BRANCH}/cleanup`);

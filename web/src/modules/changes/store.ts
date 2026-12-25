@@ -1,7 +1,8 @@
 import { defineStore } from "pinia";
 import { computed, onScopeDispose, ref } from "vue";
+import { until } from "@vueuse/core";
 import { toast } from "@/lib/toast";
-import { ApiError } from "@/core/api";
+import { ApiError, GIT_WAITING } from "@/core/api";
 import { useDaemon } from "@/core/daemon";
 import type { Change, ChangeList, ChangesUpdate, ConflictCandidate, ConflictChoice, ConflictSession, DeployState, PrStatus, ProtectionHint, SyncChangedEvent } from "@/core/types";
 import { errorMessage } from "@orso/utils";
@@ -11,6 +12,7 @@ import { useContentStore } from "@/modules/content";
 import { useDesignStore } from "@/modules/design";
 import { useSettingsStore } from "@/modules/settings";
 import { useAgentProvidersStore, useChatStore } from "@/modules/chat";
+import { useAssistantStore } from "@/modules/assistant";
 
 const SYNC_UNAVAILABLE = "Your assistant isn't available.";
 const SYNC_START_FAILED = "Couldn't start combining. Please try again.";
@@ -19,7 +21,8 @@ const SYNC_REQUEST_FAILED = "Something went wrong. Please try again.";
 /** A switch held until the user confirms, because a chat turn is running. */
 interface PendingSwitch {
   projectId: string;
-  branch: string;
+  /** Null for a new draft, which has no branch yet. */
+  branch: string | null;
   fromTitle: string;
   toTitle: string;
   /** A remote task: confirming fetches it first. */
@@ -415,10 +418,9 @@ export const useChangesStore = defineStore("changes", () => {
     }
   }
 
-  /** `description` says what the change is for; it becomes the body of its GitHub page. */
+  /** A blank `title` lets the daemon name it "New draft". `description` says what the change is for; it becomes the body of its GitHub page. */
   async function create(id: string, title: string, description?: string): Promise<Change> {
     const trimmed = title.trim();
-    if (!trimmed) throw new Error("Task title is required");
     creating.value = true;
     error.value = null;
     needsSignIn.value = false;
@@ -437,6 +439,7 @@ export const useChangesStore = defineStore("changes", () => {
       liveUrl.value = null;
       stopStatusPolling();
       protectionHint.value = null;
+      void refreshEdits();
       await refreshTreeAndPreview(change.branch);
       return change;
     } catch (e) {
@@ -447,7 +450,15 @@ export const useChangesStore = defineStore("changes", () => {
     }
   }
 
+  /** The draft being started in each project. */
   const drafting = new Map<string, Promise<Change>>();
+  function draftOnce(id: string, start: () => Promise<Change>): Promise<Change> {
+    const running = drafting.get(id);
+    if (running) return running;
+    const started = start().finally(() => { drafting.delete(id); });
+    drafting.set(id, started);
+    return started;
+  }
   /**
    * A save the Live site refused: start a draft named `name` from GitHub's main and make it
    * current. A call while one is starting waits for it, and one on a draft does nothing, so
@@ -457,12 +468,58 @@ export const useChangesStore = defineStore("changes", () => {
     if (active.value) return Promise.resolve(active.value);
     const id = projectId.value;
     if (!id) return Promise.reject(new Error("No project is open"));
-    let starting = drafting.get(id);
-    if (!starting) {
-      starting = create(id, name).finally(() => drafting.delete(id));
-      drafting.set(id, starting);
+    return draftOnce(id, () => create(id, name));
+  }
+
+  /**
+   * Start an empty draft from GitHub's main (F3). Like a switch, it waits for the user's word while
+   * a chat is running. A call while a draft is starting waits for that one; one during a switch,
+   * delete or clean-up does nothing, as the switcher's rows are off then.
+   */
+  async function newDraft(): Promise<void> {
+    const id = projectId.value;
+    if (!id) throw new Error("No project is open");
+    if (!useAssistantStore().gitReady) throw new Error(GIT_WAITING);
+    if (switching.value || cleaningUp.value || deleting.value !== null) return;
+    if (useChatStore().runningChatIds(id).length) {
+      pendingSwitch.value = { projectId: id, branch: null, fromTitle: active.value?.title ?? "the live site", toTitle: "a new draft" };
+      return;
     }
-    return starting;
+    await startNewDraft(id);
+  }
+
+  const startingIn = ref<string | null>(null);
+  /** New draft is saving edits and starting here: the editors take no typing, which would follow into it. */
+  const startingDraft = computed(() => startingIn.value !== null && startingIn.value === projectId.value);
+  function startNewDraft(id: string): Promise<Change> {
+    return draftOnce(id, async () => {
+      startingIn.value = id;
+      toast.info("Starting a new draft…");
+      try {
+        await saveTyped(id);
+        return await create(id, "");
+      } finally {
+        if (startingIn.value === id) startingIn.value = null;
+      }
+    });
+  }
+
+  /** Save what is typed but not saved yet to the current draft (F3.2); throws when any of it can't be. */
+  async function saveTyped(id: string) {
+    if (!active.value) return;
+    const content = useContentStore();
+    const settings = useSettingsStore();
+    const design = useDesignStore();
+    // Unlike the other two, Content doesn't share a save already on its way.
+    await until(() => content.saving || !!content.creation?.busy).toBe(false);
+    const editors = [
+      { name: "Content", typed: () => content.projectId === id && (content.dirty || content.creating), save: () => content.saveDraft(content.creating ? active.value?.branch : undefined) },
+      { name: "Settings", typed: () => settings.projectId === id && settings.dirty, save: () => settings.save() },
+      { name: "Design", typed: () => design.projectId === id && design.dirty, save: () => design.save() },
+    ];
+    for (const editor of editors) if (editor.typed()) await editor.save().catch(() => undefined);
+    const left = editors.filter((editor) => editor.typed()).map((editor) => editor.name);
+    if (left.length) throw new Error(`Couldn't save your edits in ${left.join(" and ")}, so no new draft was started. Save or discard them first.`);
   }
 
   async function switchTo(id: string, branch: string): Promise<Change | null> {
@@ -523,6 +580,8 @@ export const useChangesStore = defineStore("changes", () => {
     const pending = pendingSwitch.value;
     if (!pending) throw new Error("Nothing to confirm");
     pendingSwitch.value = null;
+    // Before the chat is stopped: edits that can't be saved leave it running.
+    if (pending.branch === null) await saveTyped(pending.projectId);
     try {
       const chats = useChatStore();
       for (const runningId of chats.runningChatIds(pending.projectId)) {
@@ -532,6 +591,10 @@ export const useChangesStore = defineStore("changes", () => {
     } catch (e) {
       error.value = errorMessage(e);
       throw e;
+    }
+    if (pending.branch === null) {
+      await startNewDraft(pending.projectId);
+      return active.value!;
     }
     return performSwitch(pending.projectId, pending.branch, pending.remote === true);
   }
@@ -1107,6 +1170,7 @@ export const useChangesStore = defineStore("changes", () => {
     prUrl,
     protectionHint,
     creating,
+    startingDraft,
     sharing,
     markingReady,
     convertingToDraft,
@@ -1141,6 +1205,7 @@ export const useChangesStore = defineStore("changes", () => {
     refreshDefaultBranch,
     create,
     ensureDraft,
+    newDraft,
     switchTo,
     confirmSwitch,
     cancelSwitch,

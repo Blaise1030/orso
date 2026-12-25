@@ -25,7 +25,7 @@ describe("the action table", () => {
       ["settings", "App settings", "Mod+,"],
       ["projects", "Projects", "Mod+Shift+O"],
       ["settingsSearch", "Search settings", "Mod+F"],
-      ["newTask", "New task", "Mod+N"],
+      ["newTask", "New draft", "Mod+N"],
       ["chat", "Show or hide chat", "Mod+J"],
       ["reviewMode", "Switch between Drafts and Reviews", "Mod+Shift+R"],
       ["selectElement", "Select an element in the preview", "Mod+Shift+C"],

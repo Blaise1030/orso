@@ -9,7 +9,7 @@ import UCommandPalette from "@nuxt/ui/components/CommandPalette.vue";
 import UIcon from "@nuxt/ui/components/Icon.vue";
 import UModal from "@nuxt/ui/components/Modal.vue";
 import { errorMessage } from "@orso/utils";
-import { newTaskOpen, useChangesStore } from "@/modules/changes";
+import { useChangesStore } from "@/modules/changes";
 import { openAssistantSetup } from "@/modules/assistant";
 import { filterGroups, type PaletteGroup, type PaletteItem } from "./palette/filter";
 import { usePaletteGroups } from "./palette/usePaletteGroups";
@@ -27,8 +27,8 @@ const { projectId, groups, load } = usePaletteGroups({
     query.value = "";
     if (projectId.value) changes.list(projectId.value).catch((e) => toast.error(errorMessage(e)));
   },
-  showNewChange() {
-    newTaskOpen.value = true;
+  newDraft() {
+    changes.newDraft().catch((e) => toast.error(errorMessage(e)));
   },
   showAssistant() {
     openAssistantSetup();

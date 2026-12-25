@@ -8,8 +8,8 @@ import { createMemoryHistory, createRouter, type Router } from "vue-router";
 import { createFakeDaemon, type FakeDaemon } from "@/test/fakeDaemon";
 import type { Project } from "@/core/types";
 import { useProjectsStore } from "@/modules/projects";
-import { newTaskOpen, useChangesStore } from "@/modules/changes";
-import { useAgentOutboxStore } from "@/modules/chat";
+import { useChangesStore } from "@/modules/changes";
+import { useAgentOutboxStore, useChatStore } from "@/modules/chat";
 import { routes } from "@/router";
 
 const h = vi.hoisted(() => ({ daemon: null as unknown as FakeDaemon, toastError: vi.fn(), toastInfo: vi.fn(), openChat: vi.fn(), toggleChat: vi.fn(), toggleFloating: vi.fn() }));
@@ -55,7 +55,6 @@ const stubs = {
     props: ["projectId"],
     template: "<div data-testid='chat'>{{ projectId }}</div>",
   },
-  NewChangeDialog: { props: ["open", "projectId"], template: "<div data-testid='new-change-dialog' :data-open='open' :data-project='projectId' />" },
   AgentFloatingHost: { methods: { toggle: () => h.toggleFloating() }, template: "<div data-testid='floating-host' />" },
   GithubAccount: { template: "<div data-testid='github-account' />" },
 };
@@ -104,7 +103,6 @@ beforeEach(() => {
   h.openChat.mockClear();
   h.toggleChat.mockClear();
   h.toggleFloating.mockClear();
-  newTaskOpen.value = false;
   resetOverrides();
   vi.stubGlobal("navigator", { platform: "MacIntel", userAgent: "" });
 });
@@ -414,52 +412,63 @@ describe("ProjectPage", () => {
 });
 
 describe("project shortcuts", () => {
-  it("opens the one New task dialog on Mod+N, on a tab and in Reviews", async () => {
+  it("starts a draft in the open project on Mod+N, on a tab and in Reviews (F3.1)", async () => {
     for (const path of ["/p/a/preview", "/p/a/review"]) {
-      const w = await mountAt(path);
-      expect(w.get("[data-testid='new-change-dialog']").attributes("data-open")).toBe("false");
+      const createChange = vi.fn(async () => ({ branch: "content/new-draft", title: "New draft" }));
+      const w = await mountAt(path, { createChange });
       const e = press(modN);
       await flushPromises();
       expect(e.defaultPrevented).toBe(true);
-      expect(w.get("[data-testid='new-change-dialog']").attributes("data-open")).toBe("true");
-      expect(w.get("[data-testid='new-change-dialog']").attributes("data-project")).toBe("a");
+      expect(createChange.mock.calls).toEqual([["a", ""]]);
+      expect(useChangesStore().active?.title).toBe("New draft");
+      expect(document.querySelector("[role=dialog]")).toBeNull();
       w.unmount();
-      newTaskOpen.value = false;
     }
   });
 
-  it("ignores Mod+N and Mod+J until the project has loaded, so no dialog pops up later", async () => {
-    h.daemon = createFakeDaemon({ listProjects: vi.fn(async () => [project("a")]) });
+  it("takes no typing while the draft starts, so none of it follows into the new one (F3.2)", async () => {
+    let finish!: (c: unknown) => void;
+    const w = await mountAt("/p/a/content", { createChange: vi.fn(() => new Promise((r) => { finish = r; })) });
+    const inert = () => (w.get("[data-testid='workspace']").element as HTMLElement).inert;
+    expect(inert()).toBeFalsy();
+    press(modN);
+    await flushPromises();
+    expect(inert()).toBe(true);
+    finish({ branch: "content/new-draft", title: "New draft" });
+    await vi.waitFor(() => expect(inert()).toBe(false));
+  });
+
+  it("says why when Mod+N can't start a draft", async () => {
+    await mountAt("/p/a/preview", { createChange: vi.fn(async () => { throw new Error("GitHub can't be reached"); }) });
+    press(modN);
+    await flushPromises();
+    expect(h.toastError).toHaveBeenCalledWith("GitHub can't be reached");
+  });
+
+  it("asks on Mod+N in Reviews too while a chat is running", async () => {
+    const w = await mountAt("/p/a/review");
+    useChatStore().running.a = "c1";
+    press(modN);
+    await flushPromises();
+    expect(document.querySelectorAll('[data-testid="confirm-switch"]')).toHaveLength(1);
+    w.unmount();
+  });
+
+  it("ignores Mod+N and Mod+J until the project has loaded", async () => {
+    const createChange = vi.fn();
+    h.daemon = createFakeDaemon({ listProjects: vi.fn(async () => [project("a")]), createChange });
     setActivePinia(createPinia());
     router = createRouter({ history: createMemoryHistory(), routes });
     await router.push("/p/a/preview");
     const w = mount(ProjectPage, { props: { id: "a" }, global: { plugins: [router], stubs } });
     pages.push(w);
-    // Projects not loaded yet: there is no rail, chat toggle or dialog on screen.
+    // Projects not loaded yet: there is no rail, chat toggle or draft on screen.
     press(modN);
     press(modJ);
     await useProjectsStore().load();
     await flushPromises();
-    expect(newTaskOpen.value).toBe(false);
-    expect(w.get("[data-testid='new-change-dialog']").attributes("data-open")).toBe("false");
+    expect(createChange).not.toHaveBeenCalled();
     expect(h.toggleChat).not.toHaveBeenCalled();
-  });
-
-  it("closes the New task dialog when the page moves to another project", async () => {
-    h.daemon = createFakeDaemon({ listProjects: vi.fn(async () => [project("a"), project("b")]) });
-    setActivePinia(createPinia());
-    router = createRouter({ history: createMemoryHistory(), routes });
-    await router.push("/p/a/preview");
-    const w = mount(ProjectPage, { props: { id: "a" }, global: { plugins: [router], stubs } });
-    pages.push(w);
-    await useProjectsStore().load();
-    await flushPromises();
-    press(modN);
-    await flushPromises();
-    expect(newTaskOpen.value).toBe(true);
-    await w.setProps({ id: "b" });
-    await flushPromises();
-    expect(newTaskOpen.value).toBe(false);
   });
 
   it("shows and hides the docked chat on Mod+J", async () => {

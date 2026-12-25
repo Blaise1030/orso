@@ -89,11 +89,10 @@ test("onboarding, the starter and an assistant commit never run a git from PATH"
   await expect(page.getByRole("status", { name: "Dev server ready" })).toBeVisible();
   await page.getByRole("button", { name: "Skip tour" }).click();
 
-  // Edits go on a task: start one, then ask the assistant for a change and a commit.
+  // Edits go on a draft: start one, then ask the assistant for a change and a commit.
   await openTasks(page);
   await page.getByTestId("new-change").click();
-  await page.getByTestId("new-change-title").fill("A first note");
-  await page.getByTestId("new-change-submit").click();
+  await expect(page.getByTestId("active-change")).toHaveText("New draft");
   await page.getByRole("button", { name: "Open assistant" }).click();
   await page.getByTestId("chat-agent").click();
   await page.locator("[data-testid='chat-model-item'][data-provider='cursor']").first().click();
