@@ -29,12 +29,14 @@ const (
 	cleanupEvery     = 5 * time.Minute
 )
 
-// Deploy states of a commit (github::DeployState): "unknown", "building", "live", "failed".
+// Deploy states of a commit (github::DeployState): "unknown", "building", "live", "failed",
+// "not_set_up".
 const (
 	DeployUnknown  = "unknown"
 	DeployBuilding = "building"
 	DeployLive     = "live"
 	DeployFailed   = "failed"
+	DeployNotSetUp = "not_set_up"
 )
 
 // Detail is one change (github::ReviewDetail). View is what the UI reads (the flattened

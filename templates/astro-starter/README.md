@@ -61,7 +61,11 @@ assets (no Worker script; `wrangler.toml` points `[assets]` at `./dist`):
    - variable `PUBLIC_SITE_URL` (optional; canonical live origin, e.g. a custom domain — used
      for the production GitHub deployment URL when wrangler’s output is ambiguous).
 
-The job asks for its own token permissions (`contents: read`, `deployments: write`,
+Until both secrets exist, the workflow passes without building or deploying: its `cloudflare` job
+leaves a notice naming the missing secret, and the `deploy` job is skipped. Add the secrets, then
+re-run the workflow. To check that the site builds before then, run `npm run build` yourself.
+
+The deploy job asks for its own token permissions (`contents: read`, `deployments: write`,
 `pull-requests: write`); nothing else needs enabling. Pull requests from forks get no secrets,
 so they are skipped.
 

@@ -17,7 +17,9 @@
 #   secrets:   CLOUDFLARE_API_TOKEN   (token with "Workers Scripts: Edit")
 #              CLOUDFLARE_ACCOUNT_ID
 #   variables: CLOUDFLARE_WORKER_NAME (optional; defaults to `name` in wrangler.toml)
-# No other repo settings: the job requests the token permissions it needs (contents: read,
+# Until both secrets exist, the "cloudflare" job says which is missing and the deploy job is skipped:
+# the run passes, but nothing is built or deployed.
+# No other repo settings: the deploy job requests the token permissions it needs (contents: read,
 # deployments: write, pull-requests: write). PRs from forks get no secrets and are skipped.
 name: Deploy Cloudflare Workers
 
@@ -33,8 +35,32 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  deploy:
+  # Whether Cloudflare is set up. orso reads a job with "deploy", "pages", "publish" or "release" in
+  # its name as a deploy, so keep those words out of this one's.
+  cloudflare:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions: {}
+    outputs:
+      ready: ${{ steps.secrets.outputs.ready }}
+    steps:
+      - id: secrets
+        env:
+          HAS_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+          HAS_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+        run: |
+          missing=""
+          if [ "$HAS_TOKEN" != true ]; then missing="CLOUDFLARE_API_TOKEN"; fi
+          if [ "$HAS_ACCOUNT" != true ]; then missing="${missing:+$missing and }CLOUDFLARE_ACCOUNT_ID"; fi
+          if [ -z "$missing" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice title=Cloudflare isn't set up::Nothing was deployed. Add $missing under Settings > Secrets and variables > Actions, then re-run this workflow. Help: https://projectorso.cc/help/publish-to-cloudflare/"
+          fi
+
+  deploy:
+    needs: cloudflare
+    if: needs.cloudflare.outputs.ready == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
