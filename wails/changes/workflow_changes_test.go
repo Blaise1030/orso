@@ -157,14 +157,14 @@ func TestShareDoesNotAskAboutWorkflowContentAlreadyOnGitHub(t *testing.T) {
 		"deleted on the live branch": func(t *testing.T, p *ghProject) {
 			p.liveWorkflow(t, "live\n")
 			p.getLatest(t)
-			p.send("share", false)
+			p.send("share", true)
 			p.liveGit(t, "rm", "-q", deployYML)
 			p.getLatest(t)
 		},
 		"renamed on the live branch": func(t *testing.T, p *ghProject) {
 			p.liveWorkflow(t, "live\n")
 			p.getLatest(t)
-			p.send("share", false)
+			p.send("share", true)
 			p.liveGit(t, "mv", deployYML, ".github/workflows/renamed.yml")
 			p.getLatest(t)
 		},
