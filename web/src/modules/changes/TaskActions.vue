@@ -21,6 +21,7 @@ import { mergeState, PR_STATE_LABEL } from "./prStatus";
 import { useChangesStore } from "./store";
 import { usePublish } from "./usePublish";
 import { useBranchChangesStore } from "./branchChanges";
+import { explainWorkflowRefusal } from "./workflowRefused";
 
 /**
  * The task you are on, as one menu button: its name and status, and every action on it (share,
@@ -201,7 +202,7 @@ async function onShare() {
     await store.share(props.projectId, branch);
   } catch (e) {
     if (e instanceof ApiError && e.reason === "needs_upload") void openConnect();
-    else if (!store.needsSignIn) toast.error(errorMessage(e));
+    else if (!store.needsSignIn && !(await explainWorkflowRefusal(e))) toast.error(errorMessage(e));
   }
 }
 
@@ -239,7 +240,7 @@ async function onTitle(title: string) {
     if (await store.share(props.projectId, branch, title)) await store.markReady(props.projectId, branch);
   } catch (e) {
     if (e instanceof ApiError && e.reason === "needs_upload") void openConnect();
-    else if (!store.needsSignIn) toast.error(errorMessage(e));
+    else if (!store.needsSignIn && !(await explainWorkflowRefusal(e))) toast.error(errorMessage(e));
   }
 }
 

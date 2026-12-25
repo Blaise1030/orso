@@ -57,6 +57,12 @@ func reason(body map[string]any) any {
 	return nil
 }
 
+func errMessage(body map[string]any) string {
+	e, _ := body["error"].(map[string]any)
+	m, _ := e["message"].(string)
+	return m
+}
+
 func originURL(t *testing.T, dir string) string {
 	t.Helper()
 	out, _ := exec.Command("git", "-C", dir, "config", "--get", "remote.origin.url").Output()
@@ -195,6 +201,74 @@ func TestConnectKeepsOriginWhenGitHubRejectsThePush(t *testing.T) {
 	}
 	if refs := gitCLI(t, bare, "for-each-ref"); refs != "" {
 		t.Fatal("pushed", refs)
+	}
+}
+
+// Create-repo spec F4.2: GitHub refusing the site's workflow file has its own reason and plain words;
+// origin is kept, so connecting again once the writer approved uploads the site.
+func TestConnectSaysWhenGitHubRefusesTheWorkflowFile(t *testing.T) {
+	long := strings.Repeat("long-name-", 40)
+	for name, stderr := range map[string]string{
+		"as GitHub words it": gittest.Refused("main -> main", gittest.WorkflowRefusal),
+		// The end of git's output, which errors carry, starts after GitHub's sentence does.
+		"a long file name": gittest.Refused("main -> main", strings.Replace(gittest.WorkflowRefusal, "deploy", long, 1)),
+		"a git in another language": strings.Replace(gittest.Refused("main -> main", gittest.WorkflowRefusal),
+			"[remote rejected]", "[vom Remote-Repository zurückgewiesen]", 1),
+	} {
+		t.Run(name, func(t *testing.T) {
+			a, dir := connectSetup(t)
+			bare := a.bare(t, "ada/site")
+			allow := gittest.RefusePush(t, stderr)
+
+			status, body := a.connect("ada/site")
+			if status != http.StatusInternalServerError || errCode(body) != "GIT_ERR" || reason(body) != "workflow_not_allowed" {
+				t.Fatal(status, body)
+			}
+			if got := errMessage(body); got != "orso needs your permission to upload this site's deploy workflow." {
+				t.Fatal("message", got)
+			}
+			if got := originURL(t, dir); got != "file://"+a.remote+"/ada/site.git" {
+				t.Fatal("origin", got)
+			}
+
+			allow()
+			if status, body := a.connect("ada/site"); status != http.StatusOK || body["uploaded"] != true {
+				t.Fatal("after approving", status, body)
+			}
+			if local, remote := gitCLI(t, dir, "rev-parse", "main"), gitCLI(t, bare, "rev-parse", "main"); local != remote {
+				t.Fatalf("remote main %s, local main %s", remote, local)
+			}
+		})
+	}
+}
+
+// Create-repo spec F4.2: every other refusal stays push_failed, with what git or GitHub said.
+func TestConnectKeepsOtherRefusalsAsPushFailed(t *testing.T) {
+	for name, c := range map[string]struct{ stderr, says string }{
+		"the app isn't installed": {"remote: Write access to repository not granted.\n" +
+			"fatal: unable to access 'https://github.com/ada/site.git/': The requested URL returned error: 403\n", "Write access to repository not granted"},
+		// gh or an OAuth App: approving orso's app wouldn't help, so GitHub's own message shows.
+		"an OAuth sign-in without the workflow scope": {gittest.Refused("main -> main", gittest.OAuthWorkflowRefusal), gittest.OAuthWorkflowRefusal},
+		"another rule": {gittest.Refused("main -> main", "push declined due to repository rule violations"), "repository rule violations"},
+		// A file named like the refusal, listed by another one.
+		"the words in a file name": {"remote: error: File " + gittest.WorkflowRefusal + " is 120.00 MB\n" +
+			gittest.Refused("main -> main", "pre-receive hook declined"), "pre-receive hook declined"},
+		"the words inside another reason": {gittest.Refused("main -> main", "file ("+gittest.WorkflowRefusal+") is too large"), "is too large"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			a, dir := connectSetup(t)
+			a.bare(t, "ada/site")
+			gittest.RefusePush(t, c.stderr)
+
+			status, body := a.connect("ada/site")
+			if status != http.StatusInternalServerError || errCode(body) != "GIT_ERR" || reason(body) != "push_failed" ||
+				!strings.Contains(errMessage(body), c.says) {
+				t.Fatal(status, body)
+			}
+			if got := originURL(t, dir); got != "file://"+a.remote+"/ada/site.git" {
+				t.Fatal("origin", got)
+			}
+		})
 	}
 }
 

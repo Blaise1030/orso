@@ -118,16 +118,20 @@ async function confirm() {
         <p v-if="detail" class="text-muted font-mono text-xs break-words" data-testid="connect-github-detail">
           {{ detail }}
         </p>
-        <!-- GitHub answers the same when orso's app isn't installed and when its permission isn't approved. -->
-        <div v-if="refused === 'create_not_allowed'" class="flex flex-col gap-3" data-testid="connect-github-approve">
+        <div v-if="refused === 'create_not_allowed' || refused === 'workflow_not_allowed'" class="flex flex-col gap-3" data-testid="connect-github-approve">
           <p class="text-default text-sm">
+            <template v-if="refused === 'workflow_not_allowed'">Your site is linked to {{ repo }}. </template>
             <template v-if="gh.manageAccessUrl">
-              Approve orso's new permissions on GitHub, or install orso there if you haven't, then choose Retry. If
-              there's nothing to approve, ask whoever set up orso's GitHub access.
+              <!-- GitHub answers the same when orso's app isn't installed and when it may not create repositories. -->
+              Approve orso's new permissions on GitHub{{
+                refused === "create_not_allowed" ? ", or install orso there if you haven't" : ""
+              }}, then choose Retry. If there's nothing to approve, ask whoever set up orso's GitHub access.
             </template>
             <template v-else>Ask whoever set up orso's GitHub access, then choose Retry.</template>
-            You can also create the repository on GitHub without a README,
-            {{ gh.manageAccessUrl ? "give orso access to it," : "" }} then go Back and pick it in the list.
+            <template v-if="refused === 'create_not_allowed'">
+              You can also create the repository on GitHub without a README,
+              {{ gh.manageAccessUrl ? "give orso access to it," : "" }} then go Back and pick it in the list.
+            </template>
           </p>
           <div class="flex flex-wrap gap-2">
             <UButton
@@ -140,7 +144,7 @@ async function confirm() {
               label="Approve on GitHub"
             />
             <UButton
-              v-if="newRepo"
+              v-if="newRepo && refused === 'create_not_allowed'"
               :to="newRepoUrl(newRepo)"
               target="_blank"
               color="neutral"

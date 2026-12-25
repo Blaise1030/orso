@@ -24,6 +24,17 @@ orso now asks GitHub for access to only the repositories you choose. If you sign
 - orso may only see the repos you chose for it on GitHub. If orso shows **Choose repositories on GitHub** or **Manage repository access**, choose it, add the repo on GitHub, then come back to orso: the list updates by itself.
 - For organisation repos, an organisation owner may need to approve **orso** the first time (on GitHub: the organisation's **Settings**, under **Third-party access** or **GitHub Apps**). Until then, its repos don't appear.
 
+## orso needs your permission to upload a deploy workflow
+
+Some sites, such as those made from the Astro starter, include a deploy workflow: a file that tells GitHub how to publish the site. GitHub accepts it from orso only after you approve that permission.
+
+1. In the message, choose **Approve on GitHub** and accept orso's new permissions.
+2. Come back to orso. In **Connect to GitHub**, choose **Retry**. For a draft, choose **Share preview** or **Publish** again.
+
+Your site stays linked to its repo in the meantime. If there's no **Approve on GitHub** button, or nothing to approve, ask whoever set up orso's GitHub access.
+
+If you sign in with the GitHub CLI, orso shows GitHub's own message instead. Run `gh auth refresh --scopes workflow` in Terminal, then try again.
+
 ## Pushing or opening pull requests fails
 
 Check that you still have write access, and that your sign-in hasn't been revoked on GitHub. Signing out and choosing **Sign in with GitHub** again usually fixes it.

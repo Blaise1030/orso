@@ -185,3 +185,56 @@ export function blockPushes(bare: string, blocked: boolean): void {
   // Unblock from the top, so the folders below can be listed and opened.
   chmod(path.join(bare, "objects"));
 }
+
+/**
+ * GitHub's refusal of a push that adds a workflow file, for a GitHub App without the permission,
+ * word for word (recorded from github.com on 2026-12-25).
+ */
+export const WORKFLOW_REFUSAL =
+  "refusing to allow a GitHub App to create or update workflow `.github/workflows/deploy.yml` without `workflows` permission";
+
+/**
+ * Makes `bare` refuse every pushed branch with `reason`, as GitHub does (`! [remote rejected] main -> main
+ * (reason)`), or accept pushes again (`null`). git's own `proc-receive` hook sends the reason. orso's git
+ * turns hooks off for the receiving side too, so the daemon needs `GIT_CONFIG_GLOBAL: remoteHooksConfig(…)`.
+ */
+export function refusePushes(bare: string, reason: string | null): void {
+  if (reason === null) {
+    git(bare, ["config", "--unset-all", "receive.procReceiveRefs"]);
+    return;
+  }
+  const hook = path.join(bare, "hooks", "proc-receive");
+  fs.mkdirSync(path.dirname(hook), { recursive: true });
+  fs.writeFileSync(`${hook}.cjs`, PROC_RECEIVE.replace("REASON", () => JSON.stringify(reason)));
+  fs.writeFileSync(hook, `#!/bin/sh\nexec '${process.execPath}' '${hook}.cjs'\n`, { mode: 0o755 });
+  git(bare, ["config", "receive.procReceiveRefs", "refs/heads"]);
+}
+
+/** githooks(5), proc-receive: agree on version 1, read `<old> <new> <ref>` lines, answer `ng <ref> <reason>`. */
+const PROC_RECEIVE = `const fs = require("node:fs");
+const read = (n) => {
+  const b = Buffer.alloc(n);
+  for (let at = 0; at < n; ) at += fs.readSync(0, b, at, n - at) || process.exit(1);
+  return b.toString();
+};
+/** The packets up to the next flush. */
+const packets = () => {
+  const all = [];
+  for (let n; (n = parseInt(read(4), 16)) > 0; ) all.push(read(n - 4).trim());
+  return all;
+};
+const send = (lines) =>
+  fs.writeSync(1, lines.map((l) => (Buffer.byteLength(l) + 4).toString(16).padStart(4, "0") + l).join("") + "0000");
+packets();
+send(["version=1\\n"]);
+send(packets().map((line) => "ng " + line.split(" ")[2] + " " + REASON + "\\n"));
+`;
+
+/** Writes a global git config under `root` with which pushes to a local remote run that remote's own hooks. */
+export function remoteHooksConfig(root: string): string {
+  const receivePack = path.join(root, "receive-pack-with-hooks");
+  fs.writeFileSync(receivePack, `#!/bin/sh\nexec git -c core.hooksPath="$1/hooks" receive-pack "$1"\n`, { mode: 0o755 });
+  const config = path.join(root, "hooks.gitconfig");
+  fs.writeFileSync(config, `[remote "origin"]\n\treceivepack = ${receivePack}\n`);
+  return config;
+}

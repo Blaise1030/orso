@@ -183,14 +183,14 @@ describe("projects store", () => {
     expect(store.projects.map((p) => p.repo)).toEqual(["ada/a", null]);
   });
 
-  // F3.2: the link is kept when the upload fails, so the card shows the repo.
-  it("shows the repo on the card when connecting linked it but the upload failed", async () => {
+  // F3.2, and create-repo spec F4.2: the link is kept when the upload fails, so the card shows the repo.
+  it.each(["push_failed", "workflow_not_allowed"])("shows the repo on the card when connecting linked it but the upload failed (%s)", async (reason) => {
     const connectProject = vi.fn(async () => {
-      throw new ApiError("GIT_ERR", "git push failed", 500, { reason: "push_failed" });
+      throw new ApiError("GIT_ERR", "git push failed", 500, { reason });
     });
     const store = setup({ listProjects: async () => [project("a"), project("b")], connectProject });
     await store.load();
-    await expect(store.connectRepo("a", "ada/a")).rejects.toMatchObject({ reason: "push_failed" });
+    await expect(store.connectRepo("a", "ada/a")).rejects.toMatchObject({ reason });
     expect(store.projects.map((p) => p.repo)).toEqual(["ada/a", null]);
   });
 

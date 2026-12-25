@@ -484,6 +484,63 @@ describe("ConnectGithubDialog, Create repository", () => {
     expect(createLink()).toBeUndefined();
   });
 
+  const workflowRefused = () =>
+    new ApiError("GIT_ERR", "orso needs your permission to upload this site's deploy workflow.", 500, {
+      reason: "workflow_not_allowed",
+    });
+
+  it("F4.2: when GitHub refuses the deploy workflow, asks for permission with Approve on GitHub, and Retry uploads the site", async () => {
+    const url = "https://github.com/apps/projectorso/installations/new";
+    const connectProject = vi.fn().mockRejectedValueOnce(workflowRefused()).mockImplementationOnce(linked(true));
+    mountDialog(ADA, {
+      connectProject,
+      githubStatus: vi.fn(async () => ({ configured: true, deviceFlow: true, source: "oauth", user: ADA, manageAccessUrl: url })),
+    });
+    await pick("ada/blog");
+    button("Confirm")!.click();
+    await flushPromises();
+    expect(alertText()).toBe("orso needs your permission to upload this site's deploy workflow.");
+    const approve = [...document.body.querySelectorAll("a")].find((a) => a.textContent?.trim() === "Approve on GitHub");
+    expect(approve?.getAttribute("href")).toBe(url);
+    expect(approve?.getAttribute("target")).toBe("_blank");
+    // The repository is there and linked: nothing to create or to choose again.
+    expect(createLink()).toBeUndefined();
+    expect(testid("connect-github-approve")!.textContent).not.toContain("create the repository");
+    expect(testid("connect-github-approve")!.textContent).toContain("Your site is linked to ada/blog");
+    expect(button("Back")).toBeUndefined();
+
+    button("Retry")!.click();
+    await flushPromises();
+    expect(connectProject).toHaveBeenCalledTimes(2);
+    expect(connectProject).toHaveBeenLastCalledWith("my-site", "ada/blog");
+    expect(testid("connect-github-done")?.textContent).toContain("Your site is on GitHub");
+  });
+
+  it("F4.2: through gh or an OAuth App, shows GitHub's own words and nothing to approve", async () => {
+    const said = "GitHub says: refusing to allow an OAuth App to create or update workflow";
+    mountDialog(ADA, {
+      connectProject: vi.fn().mockRejectedValue(new ApiError("GIT_ERR", said, 500, { reason: "push_failed" })),
+      githubStatus: vi.fn(async () => ({ configured: true, deviceFlow: true, source: "oauth", user: ADA, manageAccessUrl: "https://github.com/x" })),
+    });
+    await pick("ada/blog");
+    button("Confirm")!.click();
+    await flushPromises();
+    expect(testid("connect-github-detail")?.textContent).toContain(said);
+    expect(document.body.textContent).not.toContain("Approve on GitHub");
+    expect(button("Retry"), "a Retry button").toBeDefined();
+  });
+
+  it("F4.2: with no link to the app's settings, says who to ask and still offers Retry", async () => {
+    mountDialog(ADA, { connectProject: vi.fn().mockRejectedValue(workflowRefused()) });
+    await pick("ada/blog");
+    button("Confirm")!.click();
+    await flushPromises();
+    expect(alertText()).toBe("orso needs your permission to upload this site's deploy workflow.");
+    expect(testid("connect-github-approve")?.textContent).toContain("Ask whoever set up orso's GitHub access");
+    expect(document.body.textContent).not.toContain("Approve on GitHub");
+    expect(button("Retry"), "a Retry button").toBeDefined();
+  });
+
   it("F1.7: when linking or uploading failed, Retry connects the repository already made", async () => {
     // GitHub's own spelling, which Retry has to use.
     const createGithubRepo = vi.fn(async () => repo("Ada/My-Site"));

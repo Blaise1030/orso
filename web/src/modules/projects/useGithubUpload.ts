@@ -46,8 +46,8 @@ export function useGithubUpload(retryRepo?: string) {
   const detail = ref<string | null>(null);
   /** Trying again may work: git, GitHub or the network failed, or the writer can fix the cause. */
   const retry = ref(Boolean(retryRepo));
-  /** The two refusals to create a repository that have their own way on. */
-  const refused = ref<"name_taken" | "create_not_allowed" | null>(null);
+  /** The refusals that have their own way on: two to create a repository, one to upload a workflow file. */
+  const refused = ref<"name_taken" | "create_not_allowed" | "workflow_not_allowed" | null>(null);
 
   function clear() {
     error.value = null;
@@ -85,6 +85,13 @@ export function useGithubUpload(retryRepo?: string) {
       retry.value = false;
       const made = created.value ? `${repo.value} was created, but ` : "";
       error.value = `${made}${project.name} is already connected somewhere else, so it can't be put on GitHub from here.`;
+      return;
+    }
+    if (reason === "workflow_not_allowed") {
+      settled.value = true;
+      retry.value = true;
+      refused.value = reason;
+      error.value = errorMessage(e);
       return;
     }
     // A repository orso just made is empty, so no refusal of it is final.

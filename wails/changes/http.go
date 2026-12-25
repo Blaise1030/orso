@@ -722,10 +722,12 @@ func workflowChanges(paths []string) error {
 }
 
 // publishStepError: writer-plain copy for a failed publish step; git/GitHub details never
-// reach the Publish button. Already-plain publish messages pass through.
+// reach the Publish button. Already-plain publish messages pass through, and so does a push refused
+// over a workflow file (platform.WorkflowRefused): Get latest wouldn't help.
 func publishStepError(err error, pushFailed bool) error {
 	var e *platform.Error
-	if errors.As(err, &e) && (e.Reason == "workflow_changes" || strings.HasPrefix(e.Message, "Couldn't publish") ||
+	if errors.As(err, &e) && (e.Reason == "workflow_changes" || e.Reason == "workflow_not_allowed" ||
+		strings.HasPrefix(e.Message, "Couldn't publish") || strings.HasPrefix(e.Message, "GitHub says: ") ||
 		strings.HasPrefix(e.Message, "Ask an owner") || e.Message == "A reviewer sent this change back.") {
 		return err
 	}

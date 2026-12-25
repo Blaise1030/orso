@@ -79,14 +79,14 @@ export const useProjectsStore = defineStore("projects", () => {
   }
 
   /** Link a project to its GitHub repo and upload the site; the card then shows the repo,
-   *  also when the upload failed (`push_failed`), since the link is kept. */
+   *  also when the upload failed (`push_failed`, `workflow_not_allowed`), since the link is kept. */
   async function connectRepo(id: string, repo: string): Promise<ConnectResult> {
     try {
       const result = await daemon.api.connectProject(id, repo);
       projects.value = projects.value.map((p) => (p.id === id ? result.project : p));
       return result;
     } catch (e) {
-      if (e instanceof ApiError && e.reason === "push_failed") {
+      if (e instanceof ApiError && (e.reason === "push_failed" || e.reason === "workflow_not_allowed")) {
         projects.value = projects.value.map((p) => (p.id === id ? { ...p, repo } : p));
       }
       throw e;

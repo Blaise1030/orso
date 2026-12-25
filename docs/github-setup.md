@@ -69,6 +69,7 @@ instead of orso's.
      | Checks | Read-only | Check runs on a pull request |
      | Deployments | Read-only | Deployments and their statuses (the Preview and live-site links) |
      | Repository creation | Write | **Create repository** in **Connect to GitHub**. It doesn't let orso delete or reconfigure repositories |
+     | Workflows | Read and write | Upload a site, or send a draft, that has files under `.github/workflows/`, such as the Astro starter's deploy workflow. Those files can use the repository's secrets, so orso asks before it sends a draft that changes them |
      | Metadata | Read-only | Always on for every GitHub App |
 
    - **Account permissions:** none. orso reads your GitHub name (used for commits when git has
@@ -78,9 +79,10 @@ instead of orso's.
 2. Choose *Create GitHub App*, then copy its **Client ID** (it starts with `Iv`). orso needs no
    client secret and no private key.
 
-**Already have an app?** Add **Repository creation**. Whoever installed the app (each person, or an
-organisation owner) then approves the new permission on GitHub. Until then the old permissions stay
-in force, and **Create repository** says that orso needs your permission.
+**Already have an app?** Add **Repository creation** and **Workflows**. Whoever installed the app
+(each person, or an organisation owner) then approves the new permissions on GitHub. Until then the old
+permissions stay in force: **Create repository**, and uploading a site or sending a draft with a workflow
+file, say that orso needs your permission.
 
 Everyone then starts the daemon with the client ID and the slug:
 
@@ -101,8 +103,9 @@ people must find the app's install page themselves.
 
 An existing OAuth App client ID (with **Enable Device Flow** ticked) keeps working. orso then
 asks for the `repo` scope, which covers every repository the person can reach, and there's no
-way to pick individual repositories. Don't set a slug for an OAuth App: the links would point to
-a page that doesn't exist. New setups should use a GitHub App.
+way to pick individual repositories. It doesn't ask for the `workflow` scope, so GitHub refuses a site
+or a draft with a workflow file, and orso shows GitHub's message. Don't set a slug for an OAuth App: the
+links would point to a page that doesn't exist. New setups should use a GitHub App.
 
 ## Known limitations
 
