@@ -143,6 +143,21 @@ describe("projects store", () => {
     expect(store.projects[0]!.devserver).toBe("ready");
   });
 
+  it("shows no error from an older load that fails while a newer one is on its way", async () => {
+    const calls: { ok: (list: Project[]) => void; fail: (e: Error) => void }[] = [];
+    const store = setup({ listProjects: () => new Promise<Project[]>((ok, fail) => calls.push({ ok, fail })) });
+    const older = store.load();
+    const newer = store.load();
+    calls[0]!.fail(new Error("boom"));
+    await older;
+    expect(store.error).toBeNull();
+    expect(store.loading).toBe(true);
+    calls[1]!.ok([project("a")]);
+    await newer;
+    expect(store.error).toBeNull();
+    expect(store.loading).toBe(false);
+  });
+
   it("reloads the list when the server reports events.lagged", async () => {
     const listProjects = vi.fn(async () => [project("a")]);
     setup({ listProjects });

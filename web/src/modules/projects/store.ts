@@ -36,9 +36,9 @@ export const useProjectsStore = defineStore("projects", () => {
       });
       loaded.value = true;
     } catch (e) {
-      error.value = errorMessage(e);
+      if (run === loads) error.value = errorMessage(e);
     } finally {
-      loading.value = false;
+      if (run === loads) loading.value = false;
     }
   }
 
