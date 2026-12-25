@@ -298,7 +298,7 @@ func startKey(branch string) string { return "branch." + branch + ".orsoStart" }
 
 // isEmptyDraft: nothing was ever saved on a draft orso started. Its place in the default branch alone
 // can't tell it from a merged one, so git's log of the branch does: since the start it only moved
-// along (the latest was brought in, or that was undone), by orso, the assistant or a terminal.
+// from one commit of the default branch to another, by orso, the assistant or a terminal.
 func isEmptyDraft(dir, branch string) bool {
 	start, _ := git(dir, "config", "--get", startKey(branch))
 	if start = strings.TrimSpace(start); start == "" {
@@ -308,16 +308,36 @@ func isEmptyDraft(dir, branch string) bool {
 		return true
 	}
 	moves, _ := git(dir, "reflog", "show", "--format=%H %gs", "refs/heads/"+branch) // newest first
+	var onLive map[string]bool
 	for _, line := range strings.Split(moves, "\n") {
 		tip, how, _ := strings.Cut(strings.TrimSpace(line), " ")
 		if tip == start {
 			return true
 		}
-		if !strings.HasSuffix(how, ": Fast-forward") && !strings.HasPrefix(how, "branch: Reset to ") && !strings.HasPrefix(how, "reset: moving to ") {
+		if strings.HasPrefix(how, "commit") {
 			return false
+		}
+		if onLive == nil {
+			onLive = liveCommits(dir)
+		}
+		if !onLive[tip] {
+			return false // someone's work, brought in by a fast-forward
 		}
 	}
 	return false
+}
+
+// liveCommits: what the default branch was at some point, here or on GitHub. Not the commits merged into it.
+func liveCommits(dir string) map[string]bool {
+	live := DefaultBranch(dir)
+	set := map[string]bool{}
+	for _, ref := range []string{"refs/heads/" + live, "refs/remotes/origin/" + live} {
+		out, _ := git(dir, "rev-list", "--first-parent", ref)
+		for _, sha := range strings.Fields(out) {
+			set[sha] = true
+		}
+	}
+	return set
 }
 
 // readableBranch is the branch name made readable: content/fix-hero is "Fix hero".

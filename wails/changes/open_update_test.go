@@ -825,3 +825,46 @@ func TestAPublishedDraftThatGetsTheLatestIsNotEmpty(t *testing.T) {
 		t.Fatal("a published draft counts as empty", l)
 	}
 }
+
+// Work can also arrive by fast-forward: a teammate's commit on the same draft, or another draft merged in.
+func TestADraftThatFastForwardedToWorkIsNotEmpty(t *testing.T) {
+	o := openable(t)
+	b := must(Create(o.dir, "New draft")).Branch
+	gitCLI(t, o.dir, "push", "-q", "origin", b)
+	push := pusher(t, o.tmp)
+	gitCLI(t, push, "fetch", "-q", "origin", b)
+	gitCLI(t, push, "checkout", "-q", "-b", "theirs", "FETCH_HEAD")
+	commitFile(t, push, "theirs.md", "theirs\n", "teammate's work")
+	gitCLI(t, push, "push", "-q", "origin", "HEAD:"+b)
+	must(IntegrateRemote(o.dir, b, nil, Identity{}))
+	work := rev(t, o.dir, b)
+	if work != rev(t, push, "theirs") {
+		t.Fatal("the draft didn't take the teammate's commit")
+	}
+	if !PRMatches(o.dir, b, work) {
+		t.Fatal("the draft's own pull request doesn't match")
+	}
+	gitCLI(t, push, "checkout", "-q", "main")
+	gitCLI(t, push, "merge", "-q", "--no-ff", "-m", "Merge theirs", "theirs")
+	gitCLI(t, push, "push", "-q", "origin", "main")
+	must(GetLatest(o.dir, nil))
+	if l := must(List(o.dir)); len(l) != 0 {
+		t.Fatal("published, but still listed as empty", l)
+	}
+}
+
+func TestAnEmptyDraftStaysListedWhenUndoneFromTheLiveSite(t *testing.T) {
+	o := openable(t)
+	empty := must(Create(o.dir, "New draft")).Branch
+	pushToRemoteMain(t, o.tmp, "news.md", "fresh\n")
+	o.open()
+	pushToRemoteMain(t, o.tmp, "more.md", "more\n")
+	moved := o.open()
+	must(0, LeaveToMain(o.dir))
+	if undone, _ := o.undo(moved); !slices.Equal(undone, []string{empty}) {
+		t.Fatal(undone)
+	}
+	if l := must(List(o.dir)); len(l) != 1 || l[0].Branch != empty {
+		t.Fatal(l)
+	}
+}
