@@ -284,11 +284,6 @@ func TestActiveReturnsBranchAndTitle(t *testing.T) {
 
 func TestListOpenContentBranchesNewestFirst(t *testing.T) {
 	work := cloneWithOrigin(t, t.TempDir())
-	// Empty (tip == main) counts as merged: not listed.
-	must(Create(work, "New post: Empty"))
-	if l := must(List(work)); len(l) != 0 {
-		t.Fatal(l)
-	}
 	must(Create(work, "New post: Older"))
 	commitFileAt(t, work, "older.md", "a\n", "older edit", "1700000000")
 	must(Create(work, "New post: Newer"))
@@ -307,6 +302,30 @@ func TestListOpenContentBranchesNewestFirst(t *testing.T) {
 	l = must(List(work))
 	if len(l) != 2 || l[0].Branch != "content/newer" || l[1].Branch != "content/mid" ||
 		*l[0].LastEdited != 1700000200 || *l[1].LastEdited != 1700000050 {
+		t.Fatalf("%+v", l)
+	}
+}
+
+// An empty draft is one the writer can still go back to or delete.
+func TestListShowsADraftWithNothingSavedYet(t *testing.T) {
+	work := cloneWithOrigin(t, t.TempDir())
+	empty := must(Create(work, "New draft"))
+	gitCLI(t, work, "checkout", "-q", "main")
+	commitFile(t, work, "live.md", "live\n", "main moves on")
+	if l := must(List(work)); len(l) != 1 || l[0].Branch != empty.Branch || l[0].Title != "New draft" {
+		t.Fatalf("%+v", l)
+	}
+	// Once it has work and that is in main, it is done.
+	must(Switch(work, empty.Branch))
+	commitFile(t, work, "post.md", "post\n", "first save")
+	gitCLI(t, work, "checkout", "-q", "main")
+	gitCLI(t, work, "merge", "-q", "--no-edit", empty.Branch)
+	if l := must(List(work)); len(l) != 0 {
+		t.Fatalf("%+v", l)
+	}
+	// A branch orso didn't start says nothing about being empty.
+	gitCLI(t, work, "branch", "content/by-hand")
+	if l := must(List(work)); len(l) != 0 {
 		t.Fatalf("%+v", l)
 	}
 }

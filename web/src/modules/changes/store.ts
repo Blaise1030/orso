@@ -514,6 +514,7 @@ export const useChangesStore = defineStore("changes", () => {
     const design = useDesignStore();
     // Unlike the other two, Content doesn't share a save already on its way.
     await until(() => content.saving || !!content.creation?.busy).toBe(false);
+    if (content.projectId === id && content.untouched) content.discardCreate();
     const editors = [
       { name: "Content", typed: () => content.projectId === id && (content.dirty || content.creating), save: () => content.saveDraft(content.creating ? active.value?.branch : undefined) },
       { name: "Settings", typed: () => settings.projectId === id && settings.dirty, save: () => settings.save() },

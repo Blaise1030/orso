@@ -284,9 +284,10 @@ func CheckCleanup(dir, branch string) error {
 	return ensureClean(dir, "cleaning up")
 }
 
-// PRMatches: a PR whose head is headSHA is about branch's work (its tip or an ancestor).
+// PRMatches: a PR whose head is headSHA is about branch's work (its tip or an ancestor). An empty
+// draft has no work, so a PR that main holds belongs to an earlier draft of that name.
 func PRMatches(dir, branch, headSHA string) bool {
-	return headSHA != "" && isAncestor(dir, headSHA, "refs/heads/"+branch)
+	return headSHA != "" && isAncestor(dir, headSHA, "refs/heads/"+branch) && !isEmptyDraft(dir, branch)
 }
 
 // Cleanup deletes a merged change's local branch after bringing the default branch (main unless

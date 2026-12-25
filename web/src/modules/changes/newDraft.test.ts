@@ -125,6 +125,49 @@ describe("newDraft", () => {
     expect(store.active).toEqual(NEW);
   });
 
+  it("drops a new entry nobody typed in instead of saving it as Untitled", async () => {
+    const createContentEntry = vi.fn();
+    const store = setup(A, { createContentEntry });
+    const content = useContentStore();
+    await content.open("site");
+    await content.selectCollection("blog");
+    content.startCreate("blog");
+    await store.newDraft();
+    expect(createContentEntry).not.toHaveBeenCalled();
+    expect(content.creating).toBe(false);
+    expect(calls).toEqual(['create "" in site']);
+    expect(store.active).toEqual(NEW);
+  });
+
+  it("saves a new entry when only its address was changed", async () => {
+    const createContentEntry = vi.fn(async () => entry("Untitled"));
+    const store = setup(A, { createContentEntry });
+    const content = useContentStore();
+    await content.open("site");
+    await content.selectCollection("blog");
+    content.startCreate("blog");
+    content.setCreateSlug("my-page");
+    await store.newDraft();
+    expect(createContentEntry).toHaveBeenCalledWith(expect.objectContaining({ slug: "my-page", branch: "content/a" }));
+    expect(store.active).toEqual(NEW);
+  });
+
+  it("never takes a new entry for untouched when something was typed", async () => {
+    setup(A);
+    const content = useContentStore();
+    await content.open("site");
+    await content.selectCollection("blog");
+    content.startCreate("blog");
+    expect(content.untouched).toBe(true);
+    content.commitMessage = "Add a page";
+    expect(content.untouched).toBe(false);
+    content.commitMessage = "";
+    content.draftFields = { title: "Typed" };
+    // The collection left orso.yml meanwhile: what changed can't be told any more.
+    content.collections = [];
+    expect(content.untouched).toBe(false);
+  });
+
   it("waits for a save already on its way instead of sending it twice", async () => {
     let finish!: () => void;
     const updateContentEntry = vi.fn(() => new Promise((r) => { finish = () => r(entry("Typed")); }));
