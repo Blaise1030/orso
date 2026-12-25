@@ -266,10 +266,13 @@ func Restore(dir, sha string) (string, error) {
 // RequireChange rejects edits on the default branch (the live site) for GitHub projects;
 // local-only projects may edit it.
 func RequireChange(p platform.Project) error {
-	if p.Repo == "" {
+	if p.Repo == "" && p.RepoErr == nil {
 		return nil
 	}
 	if platform.CurrentBranch(p.Dir) == platform.DefaultBranch(p.Dir) {
+		if p.RepoErr != nil {
+			return p.RepoErr
+		}
 		return platform.ChangeRequired("Start a change first — the live site can't be edited directly")
 	}
 	return nil

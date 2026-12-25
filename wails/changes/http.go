@@ -239,7 +239,7 @@ func (s *Service) saveEdits(project string, p platform.Project, carryMain bool) 
 	if err != nil {
 		return err
 	}
-	if active == nil && (carryMain || p.Repo != "") {
+	if active == nil && (carryMain || p.Repo != "" || p.RepoErr != nil) {
 		return nil
 	}
 	made, err := platform.Checkpoint(p.Dir, "Saved edits")

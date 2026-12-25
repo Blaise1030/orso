@@ -37,6 +37,22 @@ func guardWork(t *testing.T) string {
 	return work
 }
 
+// A project that may be on GitHub (orso couldn't tell) isn't saved to on main; a draft is.
+func TestRequireOpenedBlocksMainWhenTheRepoIsUnknown(t *testing.T) {
+	work := guardWork(t)
+	unknown := platform.Project{Dir: work, RepoErr: platform.GitErr("can't tell")}
+	if _, err := RequireOpened(unknown, "main"); err != unknown.RepoErr {
+		t.Fatalf("on main: %v, want RepoErr", err)
+	}
+	if b, err := RequireOpened(platform.Project{Dir: work}, "main"); err != nil || b != "main" {
+		t.Fatalf("a local site saves on main: %q, %v", b, err)
+	}
+	gitCLI(t, work, "switch", "-q", "-c", "content/post")
+	if b, err := RequireOpened(unknown, "content/post"); err != nil || b != "content/post" {
+		t.Fatalf("on a draft: %q, %v", b, err)
+	}
+}
+
 func TestRequireChangeBlocksGithubOnMainAllowsLocalAndBranches(t *testing.T) {
 	work := guardWork(t)
 	if err := RequireChange(work, "acme/site"); code(err) != "CHANGE_REQUIRED" {
