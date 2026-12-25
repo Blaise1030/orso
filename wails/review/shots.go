@@ -378,6 +378,6 @@ func previewState(url *string, deploy string) string {
 	case deploy == "failed":
 		return "failed"
 	}
-	// A deploy check that passed without recording a deployment has no URL to show.
+	// A deploy check that was skipped, or passed without recording a deployment, has no URL to show.
 	return "none"
 }

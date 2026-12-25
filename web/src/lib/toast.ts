@@ -39,7 +39,8 @@ function show(color: Color, title: string, options: ToastOptions = {}, extra: Re
   const { id, ...rest } = options;
   const toast = { title, color, icon: ICONS[color], ...rest, ...extra };
   if (id != null && api.toasts.value.some((t) => t.id === id)) {
-    api.update(id, toast);
+    // `update` merges into the old toast: clear what the new one leaves out.
+    api.update(id, { description: undefined, actions: undefined, ui: undefined, ...toast });
     return id;
   }
   return api.add({ ...(id != null ? { id } : {}), ...toast }).id;

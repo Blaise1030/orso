@@ -11,7 +11,7 @@ Open the task's menu at the bottom of the window and choose **Publish**. orso me
 
 You don't have to wait for a review, unless your site requires one. A task that is still a draft is fine too: Publish marks it ready for you.
 
-With the Astro template's [Cloudflare workflow](/help/publish-to-cloudflare/), the live site usually updates within a few minutes. orso says **It's live.** when the deploy has finished. Then open your site's address in your browser to check it.
+With the Astro template's [Cloudflare workflow](/help/publish-to-cloudflare/), the live site usually updates within a few minutes. orso says **It's live.** when the deploy has finished. Then open your site's address in your browser to check it. If orso says **Published, but this site isn't connected to a host yet.**, your changes are on GitHub but nothing went live: choose **How to connect it**.
 
 ## After publishing
 

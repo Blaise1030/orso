@@ -82,6 +82,8 @@ func githubFakeServer(t *testing.T, reposUnauthorized bool) *githubFake {
 				reply(w, 200, `{"check_runs":[{"name":"deploy","status":"in_progress","conclusion":null}]}`)
 			case 'c':
 				reply(w, 200, `{"check_runs":[{"name":"deploy","status":"completed","conclusion":"failure"}]}`)
+			case 'e':
+				reply(w, 200, `{"check_runs":[{"name":"cloudflare","status":"completed","conclusion":"success"},{"name":"deploy","status":"completed","conclusion":"skipped"}]}`)
 			default:
 				reply(w, 200, `{"check_runs":[]}`)
 			}
@@ -542,7 +544,7 @@ func TestDeployStatusReportsTheMergedCommitsChecks(t *testing.T) {
 	githubCloneSite(t, d)
 
 	// The fake checks answer by the sha's first character.
-	for _, c := range []struct{ initial, want string }{{"a", "live"}, {"b", "building"}, {"c", "failed"}, {"d", "unknown"}} {
+	for _, c := range []struct{ initial, want string }{{"a", "live"}, {"b", "building"}, {"c", "failed"}, {"d", "unknown"}, {"e", "not_set_up"}} {
 		s, body := githubCall(t, d, "GET", "/api/projects/site/deploy?sha="+strings.Repeat(c.initial, 40), nil)
 		if s != 200 || body["state"] != c.want {
 			t.Errorf("%s: %d %v, want state %s", c.initial, s, body, c.want)
@@ -566,7 +568,7 @@ func TestDeployURLReportsABuildingOrFailedDeployAndRefusesABadSha(t *testing.T) 
 
 	// The fake GitHub knows no deployments, so no link; its checks (by the sha's first
 	// character) say whether a deploy is still building or failed. Never an error.
-	for _, c := range []struct{ initial, want string }{{"b", "building"}, {"c", "failed"}, {"d", "unknown"}} {
+	for _, c := range []struct{ initial, want string }{{"b", "building"}, {"c", "failed"}, {"d", "unknown"}, {"e", "not_set_up"}} {
 		s, body := githubCall(t, d, "GET", "/api/projects/site/deploy-url?sha="+strings.Repeat(c.initial, 40), nil)
 		if want := `{"state":"` + c.want + `","url":null}`; s != 200 || githubJSON(body) != want {
 			t.Errorf("%s: %d %s, want %s", c.initial, s, githubJSON(body), want)
