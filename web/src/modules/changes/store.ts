@@ -77,6 +77,9 @@ export function isContentTask(branch: string): boolean {
   return branch.startsWith("content/");
 }
 
+/** What the daemon calls a draft started without a name, until its first save names it. */
+const NEW_DRAFT = "New draft";
+
 export const useChangesStore = defineStore("changes", () => {
   const daemon = useDaemon();
 
@@ -523,6 +526,37 @@ export const useChangesStore = defineStore("changes", () => {
     for (const editor of editors) if (editor.typed()) await editor.save().catch(() => undefined);
     const left = editors.filter((editor) => editor.typed()).map((editor) => editor.name);
     if (left.length) throw new Error(`Couldn't save your edits in ${left.join(" and ")}, so no new draft was started. Save or discard them first.`);
+  }
+
+  /** Give a draft the writer's own name (F4.4); its branch keeps its name. */
+  async function renameDraft(branch: string, name: string): Promise<void> {
+    const id = projectId.value;
+    if (!id) throw new Error("No project is open");
+    const { title } = await daemon.api.renameChange(id, branch, name);
+    if (projectId.value !== id) return;
+    showName(branch, title);
+    // A list on its way may have been read before the rename.
+    if (listing.value) void list(id).catch(() => undefined);
+  }
+  /** Whether `branch` is a New draft nothing has named yet, as far as this window knows. */
+  function isNewDraft(id: string, branch: string): boolean {
+    // A save can land after its draft was left: the branch says enough then, and the daemon checks the name.
+    if (projectId.value !== id || active.value?.branch !== branch) return /^content\/new-draft(-\d+)?$/.test(branch);
+    return active.value.title === NEW_DRAFT;
+  }
+  /** `name` was just saved on `branch`: a New draft takes that name (F4.3). When that fails, the next save names it. */
+  async function nameNewDraft(id: string, branch: string, name: string): Promise<void> {
+    if (!isNewDraft(id, branch)) return;
+    try {
+      const { title } = await daemon.api.renameChange(id, branch, name, { ifNew: true });
+      // The writer may have renamed it since.
+      if (isNewDraft(id, branch) && projectId.value === id) showName(branch, title);
+    } catch { /* it stays a New draft */ }
+  }
+  function showName(branch: string, title: string) {
+    const named = (c: Change) => (c.branch === branch ? { ...c, title } : c);
+    if (active.value) active.value = named(active.value);
+    items.value = items.value.map(named);
   }
 
   async function switchTo(id: string, branch: string): Promise<Change | null> {
@@ -1059,7 +1093,16 @@ export const useChangesStore = defineStore("changes", () => {
   const offCheckpoint = daemon.on("checkpoint.created", (e) => {
     if (e.projectId === projectId.value && active.value) void refreshEdits();
   });
+  // A turn that saved edits on a New draft had the daemon name it.
+  const offChatTurn = daemon.on("chat.turn", (e) => {
+    const branch = active.value?.branch;
+    if (e.projectId !== projectId.value || !branch || !isNewDraft(e.projectId, branch)) return;
+    void daemon.api.activeChange(e.projectId).then((c) => {
+      if (projectId.value === e.projectId && c.branch === branch && isNewDraft(e.projectId, branch)) showName(branch, c.title);
+    }).catch(() => undefined);
+  });
   onScopeDispose(() => {
+    offChatTurn();
     offDepsInstalling();
     offDevserverStatus();
     offCheckpoint();
@@ -1210,6 +1253,8 @@ export const useChangesStore = defineStore("changes", () => {
     create,
     ensureDraft,
     newDraft,
+    renameDraft,
+    nameNewDraft,
     switchTo,
     confirmSwitch,
     cancelSwitch,

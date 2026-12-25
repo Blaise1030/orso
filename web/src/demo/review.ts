@@ -177,6 +177,12 @@ export function startTask(title: string): Change {
   return task;
 }
 
+/** `PATCH /api/changes/{branch}`: `ifNew` renames only a task still called "New draft". */
+export function renameTask(title: string, ifNew: boolean): Change {
+  if (!ifNew || task.title === "New draft") task = { ...task, title };
+  return task;
+}
+
 export const taskGone = () => cleanedUp;
 
 export function taskStatus(): PrStatus | null {

@@ -2,7 +2,7 @@ import { branchDiff, hasEdits, resetTaskEdits, chatHistory, checkpointLog, creat
 import { designDoc, file, saveDesign, saveSettings, settings, tree } from "./repo";
 import { contentCatalog, contentEntries, contentEntry, contentPreviewPath, saveEntry } from "./content";
 import {
-  cleanupTask, currentTask, startTask, closedInbox, commentOnReview, decideReview, deployLink, deployState, draftTask, publishTask, readyTask,
+  cleanupTask, currentTask, startTask, closedInbox, commentOnReview, decideReview, deployLink, deployState, draftTask, publishTask, readyTask, renameTask,
   reviewConversation, reviewDetail, REVIEW_HEAD, canStartTask, reviewDiff, reviewInbox, reviewPreview, shareTask, taskGone, taskPrUrl, taskStatus,
 } from "./review";
 import type { Project } from "@/core/types";
@@ -73,6 +73,10 @@ const routes: [string, RegExp, Handler][] = [
     if (!canStartTask()) return { body: { error: { code: "CONFLICT", message: "The demo keeps one task at a time. Publish this one first." } }, status: 409 };
     resetTaskEdits();
     return { body: startTask((body as { title?: string })?.title?.trim() || "New draft") };
+  }],
+  ["PATCH", /^\/api\/changes\/[^/]+$/, (_m, _q, body) => {
+    const { title, ifNew } = body as { title: string; ifNew?: boolean };
+    return { body: renameTask(title, ifNew === true) };
   }],
   ["GET", /^\/api\/changes$/, () => ({ body: { changes: taskGone() ? [] : [currentTask()], defaultBranch: "main" } })],
   ["GET", /^\/api\/changes\/[^/]+\/edits$/, () => ({ body: { hasEdits: hasEdits() } })],

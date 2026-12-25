@@ -3,7 +3,7 @@ import { computed, ref } from "vue";
 import { useDaemon } from "@/infrastructure";
 import type { MediaFile, MediaFolder } from "@/core/types";
 import { errorMessage } from "@orso/utils";
-import { onDraft } from "@/modules/changes";
+import { saveOnDraft } from "@/modules/changes";
 
 /** The library a single-object `media` configures. */
 export const DEFAULT_LIBRARY = "default";
@@ -110,7 +110,7 @@ export const useMediaLibraryStore = defineStore("mediaLibrary", () => {
       let failure: unknown = null;
       for (const batch of uploadBatches(chosen)) {
         try {
-          const res = await onDraft(project, DRAFT_NAME, branch, b => daemon.api.uploadMedia(project, lib, { branch: b, path: folder, files: batch }));
+          const res = await saveOnDraft(project, DRAFT_NAME, branch, b => daemon.api.uploadMedia(project, lib, { branch: b, path: folder, files: batch }));
           uploaded.push(...(res.files ?? []));
         } catch (err) { failure ??= err; }
       }
@@ -126,7 +126,7 @@ export const useMediaLibraryStore = defineStore("mediaLibrary", () => {
   async function remove(file: MediaFile, branch: string, done?: Done) {
     const project = projectId.value, lib = library.value;
     await mutate(async () => {
-      await onDraft(project, DRAFT_NAME, branch, b => daemon.api.deleteMedia(project, lib, { branch: b, path: file.path }));
+      await saveOnDraft(project, DRAFT_NAME, branch, b => daemon.api.deleteMedia(project, lib, { branch: b, path: file.path }));
       files.value = files.value.filter(f => f.path !== file.path);
       await load(1);
     }, done);

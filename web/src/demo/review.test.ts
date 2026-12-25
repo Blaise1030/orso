@@ -92,6 +92,17 @@ describe("demo review and publish", () => {
     expect(created.title).toBe("New draft");
   });
 
+  it("renames the draft, and with ifNew only one still called New draft, as the daemon does", async () => {
+    const rename = async (body: object) => (await call<{ title: string }>("PATCH", BRANCH, { project: "demo", ...body })).body?.title;
+    expect(await rename({ title: "Design", ifNew: true })).toBe("Launch week");
+    expect(await rename({ title: "Launch post" })).toBe("Launch post");
+    expect((await call<{ title: string }>("GET", "/api/changes/active")).body.title).toBe("Launch post");
+    await call("POST", `${BRANCH}/publish`);
+    await call("POST", `${BRANCH}/cleanup`);
+    await call("POST", "/api/changes", { project: "demo", title: "" });
+    expect(await rename({ title: "Design", ifNew: true })).toBe("Design");
+  });
+
   it("starts a new task after a publish, with no pull request and no edits", async () => {
     await call("POST", `${BRANCH}/publish`);
     await call("POST", `${BRANCH}/cleanup`);

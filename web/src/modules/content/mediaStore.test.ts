@@ -56,6 +56,21 @@ it("uploads onto the active change, then shows the folder again", async () => {
   expect(media.error).toBeNull();
 });
 
+// F4.3: an upload or a delete that is a New draft's first save names it.
+it.each([
+  ["an upload", () => useMediaLibraryStore().upload([new File(["x"], "a.png", { type: "image/png" })], "content/new-draft")],
+  ["a delete", () => useMediaLibraryStore().remove(file("a.png"), "content/new-draft")],
+])("%s names a New draft Media", async (_what, run) => {
+  const renameChange = vi.fn(async (_p: string, branch: string, title: string) => ({ branch, title }));
+  h.daemon = createFakeDaemon({ listMedia, renameChange, uploadMedia: async () => ({ files: [] }), deleteMedia: async () => ({ path: "a.png" }) });
+  const changes = useChangesStore();
+  Object.assign(changes, { projectId: "p", active: { branch: "content/new-draft", title: "New draft" } });
+  await useMediaLibraryStore().open("p");
+  await run();
+  await vi.waitFor(() => expect(changes.active?.title).toBe("Media"));
+  expect(renameChange).toHaveBeenCalledWith("p", "content/new-draft", "Media", { ifNew: true });
+});
+
 it("on the Live site an upload starts one draft, and every batch lands on it once", async () => {
   // Like the daemon: a write must name the branch the project is on.
   let on = "main";

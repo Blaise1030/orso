@@ -10,6 +10,8 @@ import { localizeStartingFields, startingFields } from "./create";
 import { filenameId, filenameSpec, patternExtension, primaryKey } from "./filename";
 import { fieldErrors as draftFieldErrors } from "./validate";
 import type { PendingImage } from "./ImageDialog.vue";
+import { entryName } from "./labels";
+import { useChangesStore } from "@/modules/changes";
 
 /** How a submitted entry names a pending image; the daemon swaps in the saved path. */
 const IMAGE_TOKEN = "orso-image:";
@@ -394,6 +396,10 @@ export const useContentStore = defineStore("content", () => {
     } catch(e) { if (version === selectionRequest) error.value = errorMessage(e); }
     finally { if (version === selectionRequest) selectionPending = false; }
   }
+  /** `e` was saved on `branch`: a New draft takes its name (F4.3), as one that starts from a save does. */
+  function nameNewDraft(project: string, branch: string, e: ContentEntry) {
+    void useChangesStore().nameNewDraft(project, branch, entryName(e.fields, e.id));
+  }
   /**
    * Send only the changed fields, plus the pending images the draft uses (their previews become
    * tokens). Throws after recording the failure so the draft and its pending images stay intact.
@@ -425,6 +431,7 @@ export const useContentStore = defineStore("content", () => {
         ...(message ? { message } : {}),
       };
       const { images: placed, ...next } = await (uploads.length ? daemon.api.updateContentEntry(update, uploads) : daemon.api.updateContentEntry(update));
+      nameNewDraft(saved.id, update.branch, e);
       if (projectId.value === saved.id && entry.value?.id === saved.entryId) {
         // `scheme: fields` keeps the editing language on the client; the server always returns the default.
         landSaved(keepFieldsEditingLocale(e, next), submitted, images, placed);
@@ -477,6 +484,7 @@ export const useContentStore = defineStore("content", () => {
     saving.value = true;
     try {
       const res = await daemon.api.renameContentEntry(target);
+      nameNewDraft(saved.id, target.branch, e);
       if (projectId.value === saved.id) {
         entries.value = res.entries;
         selectedCollection.value = res.entry.collection;
@@ -512,6 +520,7 @@ export const useContentStore = defineStore("content", () => {
     const stillOpen = () => projectId.value === saved.id && entry.value?.id === saved.entryId;
     try {
       const res = await daemon.api.deleteContentEntry(target);
+      nameNewDraft(saved.id, target.branch, e);
       if (stillOpen()) {
         entries.value = res.entries; closeEntry();
       }
@@ -630,6 +639,7 @@ export const useContentStore = defineStore("content", () => {
         ...(message ? { message } : {}),
       };
       const { images: placed, ...saved } = await (uploads.length ? daemon.api.createContentEntry(create, uploads) : daemon.api.createContentEntry(create));
+      nameNewDraft(id, branch, saved);
       // Discarded meanwhile, for another entry or project: that one stays open.
       if (creation.value !== c) return saved;
       resumeAction = "save";
@@ -707,7 +717,9 @@ export const useContentStore = defineStore("content", () => {
     const project = projectId.value;
     saving.value = true; clearSaveState(); resumeAction = "translate"; translateTo = locale;
     try {
-      const next = await daemon.api.createContentTranslation({ project, collection: e.collection, id: e.id, locale, branch: branch ?? boundBranch(e) });
+      const target = branch ?? boundBranch(e);
+      const next = await daemon.api.createContentTranslation({ project, collection: e.collection, id: e.id, locale, branch: target });
+      nameNewDraft(project, target, e);
       resumeAction = "save"; translateTo = null;
       if (projectId.value === project && entry.value?.id === e.id) { lifecycle.value = null; loadEntry(next); }
       toast.dismiss(TRANSLATE.id);

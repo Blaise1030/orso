@@ -7,7 +7,7 @@ import UIcon from "@nuxt/ui/components/Icon.vue";
 import { TASK_STATE_BADGE, type TaskState } from "./prStatus";
 
 defineProps<{ groups: CommandPaletteGroup[] }>();
-const emit = defineEmits<{ delete: [branch: string] }>();
+const emit = defineEmits<{ delete: [branch: string]; rename: [branch: string] }>();
 
 /** One line per task: state tags, title, then branch. Long ones wrap instead of being cut off (#263). */
 const ui = {
@@ -35,7 +35,7 @@ const badge = (item: object) => TASK_STATE_BADGE[state(item)];
     :input="searchInput"
     :ui="ui"
   >
-    <!-- The check, the label (tags, title, branch) and the delete button are custom. -->
+    <!-- The check, the label (tags, title, branch) and the rename and delete buttons are custom. -->
     <template #change-leading="{ item }">
       <!-- An empty circle on every other row, so the current one reads as the picked option. -->
       <UIcon
@@ -74,7 +74,23 @@ const badge = (item: object) => TASK_STATE_BADGE[state(item)];
       </span>
     </template>
     <template #change-trailing="{ item }">
-      <!-- Its own action: stop the click (and the key/pointer events) from selecting the row. -->
+      <!-- Their own actions: stop the click (and the key/pointer events) from selecting the row. -->
+      <UButton
+        v-if="item.renamable"
+        color="neutral"
+        variant="ghost"
+        size="xs"
+        icon="i-hugeicons-pencil-edit-02"
+        class="text-muted hover:text-highlighted -my-1 shrink-0"
+        :aria-label="`Rename ${item.label}`"
+        title="Rename this draft"
+        data-testid="change-rename"
+        :disabled="item.disabled"
+        @pointerdown.stop
+        @pointerup.stop
+        @keydown.stop
+        @click.stop="emit('rename', String(item.branch))"
+      />
       <UButton
         v-if="item.deletable"
         color="neutral"

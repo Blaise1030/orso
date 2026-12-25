@@ -29,3 +29,11 @@ export async function onDraft<T>(project: string, name: string, opened: string, 
     return send((await changes.ensureDraft(name)).branch);
   }
 }
+
+/** `onDraft` for a write that is a save: the first one on a New draft names it `name` too. */
+export async function saveOnDraft<T>(project: string, name: string, opened: string, save: (branch: string) => Promise<T>): Promise<T> {
+  let on = opened;
+  const saved = await onDraft(project, name, opened, (branch) => save((on = branch)));
+  void useChangesStore().nameNewDraft(project, on, name);
+  return saved;
+}

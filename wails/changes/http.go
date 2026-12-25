@@ -93,6 +93,7 @@ func (s *Service) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/changes/conflicts/{id}/sync", s.startSync)
 	mux.HandleFunc("POST /api/changes/conflicts/{id}/sync/{chat}/end", s.endSync)
 	mux.HandleFunc("DELETE /api/changes/{branch}", s.discard)
+	mux.HandleFunc("PATCH /api/changes/{branch}", s.rename)
 	mux.HandleFunc("POST /api/changes/{branch}/switch", s.switchTo)
 	mux.HandleFunc("POST /api/changes/{branch}/share", s.share)
 	mux.HandleFunc("POST /api/changes/{branch}/cleanup", s.cleanup)
@@ -181,8 +182,7 @@ func (s *Service) readBody(r *http.Request, shape string) (string, platform.Proj
 	if req.Project == nil {
 		return "", platform.Project{}, req, platform.BadReq("expected JSON body " + shape + ": missing field `project`")
 	}
-	// GitHub caps a pull request title at 256 characters.
-	if utf8.RuneCountInString(strings.TrimSpace(req.Title)) > 256 {
+	if utf8.RuneCountInString(strings.TrimSpace(req.Title)) > maxTitle {
 		return "", platform.Project{}, req, platform.BadReq("The title is too long: keep it under 256 characters.")
 	}
 	p, err := s.Projects.Get(*req.Project)
@@ -256,7 +256,7 @@ func (s *Service) saveEdits(project string, p platform.Project, carryMain bool) 
 	return nil
 }
 
-// newDraftTitle names a draft started without a name.
+// newDraftTitle names a draft started without a name, until its first save (Rename's ifNew).
 const newDraftTitle = "New draft"
 
 // POST /api/changes {project, title?, description?} → 201 {branch, title}. No title, or a blank
@@ -299,6 +299,49 @@ func (s *Service) create(w http.ResponseWriter, r *http.Request) {
 		}()
 	}
 	platform.Reply(w, http.StatusCreated, change, err)
+}
+
+// PATCH /api/changes/{branch} {project, title, ifNew?} → {branch, title}: names a draft; its branch
+// and pull request stay as they are. With ifNew only a draft still called "New draft" is renamed,
+// so naming it after its first save never undoes the writer's own rename.
+func (s *Service) rename(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Project *string `json:"project"`
+		Title   *string `json:"title"`
+		IfNew   bool    `json:"ifNew"`
+	}
+	shape := `{"project": string, "title": string, "ifNew"?: bool}`
+	err := platform.DecodeBody(r, &req, shape)
+	if err == nil && (req.Project == nil || req.Title == nil) {
+		err = platform.BadReq("expected JSON body " + shape)
+	}
+	var change *Change
+	if err == nil {
+		change, err = func() (*Change, error) {
+			p, err := s.Projects.Get(*req.Project)
+			if err != nil {
+				return nil, err
+			}
+			change, err := Rename(p.Dir, r.PathValue("branch"), *req.Title, req.IfNew)
+			if err == nil {
+				s.titleByPR(p, change)
+			}
+			return change, err
+		}()
+	}
+	platform.Reply(w, http.StatusOK, change, err)
+}
+
+// NameNewDraft names the open draft after a chat turn that saved edits on it, if it's still called
+// "New draft". Best effort: a later save names it otherwise.
+func (s *Service) NameNewDraft(project, name string) {
+	p, err := s.Projects.Get(project)
+	if err != nil {
+		return
+	}
+	if active, err := Active(p.Dir); err == nil && active != nil {
+		_, _ = Rename(p.Dir, active.Branch, name, true)
+	}
 }
 
 // pickable: the task PRs the Tasks list offers as remote rows: any head but the project's
