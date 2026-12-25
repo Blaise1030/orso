@@ -250,7 +250,8 @@ func undoUpdates(dir string, drafts map[string]string, busy map[string]bool, lea
 		}
 		// The record stays: it is what keeps the next opening from bringing this main back.
 		if b == current {
-			_, err = git(dir, "reset", "--keep", from)
+			// Not reset --keep, which would replace an ignored file the update had stopped tracking.
+			_, err = git(dir, "checkout", "--no-overwrite-ignore", "-B", b, from)
 		} else {
 			err = updateRefs(dir, []refMove{{b, from, to}}, true)
 		}
