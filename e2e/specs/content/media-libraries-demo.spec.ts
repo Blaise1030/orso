@@ -87,7 +87,7 @@ test("demo: named media libraries for a file field", async ({ page, orso, templa
   const demoPage = await context.newPage();
   demoPage.setDefaultTimeout(60_000);
 
-  // Uploads need a change: a local-only project would save on main, where they can't go.
+  // On a draft, as in a GitHub project: a local-only one would save on main.
   await startChange({ origin: orso.origin, token: orso.token, projectId }, "Add brochure");
   await demoPage.goto(`${orso.origin}/?t=${orso.token}`);
   await demoPage.goto(`${orso.origin}/p/${projectId}`);

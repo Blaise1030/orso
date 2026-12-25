@@ -26,23 +26,9 @@ vi.mock("@/modules/content/MarkdownBodyEditor.vue", async () => {
   };
 });
 
-// Creating the change is NewChangeDialog's job; the stub only reports one created.
-vi.mock("@/modules/changes/NewChangeDialog.vue", async () => {
-  const { defineComponent, h: el } = await import("vue");
-  return {
-    __esModule: true,
-    default: defineComponent({
-      props: { open: Boolean, projectId: String },
-      emits: ["created", "update:open"],
-      setup: (props, { emit }) => () => props.open
-        ? el("button", { "data-testid": "new-change-stub", onClick: () => emit("created", { branch: "content/new" }) })
-        : null,
-    }),
-  };
-});
-
 import DesignPanel from "./DesignPanel.vue";
 import { useDesignStore } from "./store";
+import { useChangesStore } from "@/modules/changes";
 import { useAgentOutboxStore } from "@/modules/chat";
 
 const APPLY_PROMPT = "Update the @theme block in src/styles/global.css (fonts, colours, radius, spacing) to match DESIGN.md, and follow its guidance in the components.";
@@ -152,21 +138,21 @@ describe("DesignPanel", () => {
     w.unmount();
   });
 
-  it("a save refused on main asks for a change, then saves on the branch it creates", async () => {
+  it("on the Live site Save lands on a new draft, asking nothing", async () => {
     const { ApiError } = await import("@/core/api");
     const saveDesign = vi.fn()
       .mockRejectedValueOnce(new ApiError("CHANGE_REQUIRED", "Start a task first", 409))
       .mockResolvedValueOnce(doc({ body: "# Edited", hash: "h2", branch: "content/new" }));
-    const { w } = await setup({ saveDesign });
+    const { w } = await setup({
+      design: vi.fn(async () => doc({ branch: "main" })), saveDesign,
+      createChange: vi.fn(async (_p: string, title: string) => ({ branch: "content/new", title })),
+    });
+    useChangesStore().projectId = "site";
     await button(w, "body-edit").trigger("click");
     await button(w, "design-save").trigger("click");
     await flushPromises();
-    // No inline alert: the New task dialog opens by itself.
-    expect(w.find('[data-testid="design-needs-change"]').exists()).toBe(false);
-    await button(w, "new-change-stub").trigger("click");
-    await flushPromises();
+    expect(document.body.querySelector("[role=dialog]")).toBeNull();
     expect(saveDesign).toHaveBeenLastCalledWith(expect.objectContaining({ branch: "content/new", body: "# Edited" }));
-    expect(w.find('[data-testid="design-needs-change"]').exists()).toBe(false);
     expect(useDesignStore().dirty).toBe(false);
     w.unmount();
   });

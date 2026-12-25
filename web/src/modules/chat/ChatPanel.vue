@@ -16,7 +16,7 @@ import UIcon from "@nuxt/ui/components/Icon.vue";
 import UChatShimmer from "@nuxt/ui/components/ChatShimmer.vue";
 import { useProjectsStore } from "@/modules/projects";
 import { useAssistantStore, openAssistantSetup } from "@/modules/assistant";
-import { NewChangeDialog, useChangesStore } from "@/modules/changes";
+import { chatDraftName, onDraft, useChangesStore } from "@/modules/changes";
 import { useAgentProvidersStore } from "@/modules/chat/providers";
 import { DEVICE_WIDTH } from "@/components/ui/browser-frame";
 import { usePreviewStore } from "@/modules/preview";
@@ -28,7 +28,7 @@ import ChatQuestion from "./ChatQuestion.vue";
 import ChatHistory from "./ChatHistory.vue";
 import ChatMessage from "./ChatMessage.vue";
 import ChatTranscript from "./ChatTranscript.vue";
-import { attachmentMessage } from "./attachments";
+import { attachmentMessage, splitAttachments } from "./attachments";
 import { createTranscript, type Transcript } from "./chunks";
 import {
   clearStickyPageContext,
@@ -207,9 +207,6 @@ const sendingChats = ref<Record<string, boolean>>({});
 const loadingChat = ref(false);
 /** The latest API failure, shown above the composer. */
 const errorText = ref<string | null>(null);
-/** Prompt held while the writer names a new change after `CHANGE_REQUIRED`. */
-const pendingChangePrompt = ref<string | null>(null);
-const showStartChange = ref(false);
 /** The provider saved on the open chat; null for a draft with no messages yet. */
 const chatProvider = ref<string | null>(null);
 /** The model saved on the open chat; null is the agent's default. */
@@ -601,6 +598,9 @@ async function sendNow(text: string): Promise<boolean> {
   const requestedProvider = provider.value;
   const requestedModel = model.value;
   const existingProvider = chatProvider.value;
+  const fromQueue = drainingQueue.has(id);
+  /** The Live site refused the last try, so the message never reached the assistant. */
+  let refused = false;
   let optimisticId: string | null = null;
   try {
     // Wait for the active chat (or draft) to finish opening: a saved chat must not
@@ -635,7 +635,12 @@ async function sendNow(text: string): Promise<boolean> {
       ];
       clampWindow();
     }
-    await daemon.api.sendChatMessage(props.projectId, id, trimmed);
+    // On the Live site the message starts a draft named after it, and is sent once that exists.
+    const typed = splitPageContext(splitAttachments(trimmed).text).text;
+    await onDraft(props.projectId, chatDraftName(typed), changes.defaultBranch, async () => {
+      try { await daemon.api.sendChatMessage(props.projectId, id, trimmed); }
+      catch (e) { refused = e instanceof ApiError && e.code === "CHANGE_REQUIRED"; throw e; }
+    });
     // A chat is created by its first message; refresh the list so the new session
     // shows (with its title and running mark) before the turn ends.
     void store.load(props.projectId);
@@ -644,34 +649,16 @@ async function sendNow(text: string): Promise<boolean> {
     if (optimisticId && id === activeId.value) messages.value = messages.value.filter(m => m.id !== optimisticId);
     store.clearChatSending(props.projectId, id);
     if (id === activeId.value) {
-      if (e instanceof ApiError && e.code === "CHANGE_REQUIRED") {
-        errorText.value = null;
-        pendingChangePrompt.value = trimmed;
-        showStartChange.value = true;
-      } else {
-        const message = errorMessage(e);
-        errorText.value = mapErrorResponse(0, message, message).message;
-      }
+      const message = errorMessage(e);
+      errorText.value = mapErrorResponse(0, message, message).message;
     }
+    // Put a refused prompt back so the writer can try again; a queued one goes back to the queue.
+    if (refused && !fromQueue && !store.draft(props.projectId, id)) store.setDraft(props.projectId, id, splitPageContext(trimmed).text);
     if (id && store.queued[props.projectId]?.[id]?.length) store.setQueuePaused(props.projectId, id, true);
     return false;
   } finally {
     sendingChats.value[id] = false;
   }
-}
-
-watch(showStartChange, (open) => {
-  if (open || !pendingChangePrompt.value) return;
-  // Cancelled: put the prompt back so the writer can edit or try again.
-  if (!input.value) input.value = splitPageContext(pendingChangePrompt.value).text;
-  pendingChangePrompt.value = null;
-});
-
-async function onChangeCreated() {
-  const text = pendingChangePrompt.value;
-  pendingChangePrompt.value = null;
-  showStartChange.value = false;
-  if (text) await sendNow(text);
 }
 
 async function drainQueue() {
@@ -1217,13 +1204,5 @@ defineExpose({ insert, insertReference, replaceReference, send: sendWithPageCont
         @set-auto-approve="setAutoApprove"
       />
     </div>
-
-    <NewChangeDialog
-      v-model:open="showStartChange"
-      :project-id="projectId"
-      heading="Start a task first"
-      notice="You're on the live site, which can't be edited directly. Name this task to continue with your prompt."
-      @created="onChangeCreated"
-    />
   </div>
 </template>

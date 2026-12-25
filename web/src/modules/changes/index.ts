@@ -13,6 +13,7 @@ export { default as NewChangeDialog } from "./NewChangeDialog.vue";
 export { default as TaskActions } from "./TaskActions.vue";
 export { getLatest } from "./getLatest";
 export { newTaskOpen } from "./newTask";
+export { chatDraftName, onDraft } from "./onDraft";
 export { useChangesStore } from "./store";
 
 export const ChangesPage = () => import("./ChangesPage.vue");

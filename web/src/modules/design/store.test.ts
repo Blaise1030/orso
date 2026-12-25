@@ -10,6 +10,7 @@ vi.mock("@/core/daemon", () => ({ useDaemon: () => h.daemon }));
 const toastMock = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn(), dismiss: vi.fn() }));
 vi.mock("@/lib/toast", () => ({ toast: toastMock }));
 import { useDesignStore } from "./store";
+import { useChangesStore } from "@/modules/changes";
 
 const doc = (over: Partial<DesignDoc> = {}): DesignDoc => ({
   exists: true, tokens: { components: { x: 1 }, colors: { primary: "#000" } }, body: "# Design", hash: "h1", branch: "content/a", ...over,
@@ -78,22 +79,36 @@ describe("design store", () => {
     expect("hash" in sent).toBe(false);
   });
 
-  it("CHANGE_REQUIRED sets needsChange and keeps the draft; resumeSave saves with the new branch", async () => {
+  it("a save the Live site refuses starts the draft \"Design\" and lands on it", async () => {
     const saveDesign = vi.fn()
       .mockRejectedValueOnce(new ApiError("CHANGE_REQUIRED", "create a change", 409))
-      .mockResolvedValueOnce(doc({ hash: "h2", branch: "c/1" }));
-    const { store } = setup({ saveDesign });
+      .mockResolvedValueOnce(doc({ body: "# Edited", hash: "h2", branch: "content/design" }));
+    const createChange = vi.fn(async (_p: string, title: string) => ({ branch: "content/design", title }));
+    const { store } = setup({ design: vi.fn(async () => doc({ branch: "main" })), saveDesign, createChange });
+    useChangesStore().projectId = "p";
     await store.open("p");
     store.setBody("# Edited");
-    await expect(store.save()).rejects.toBeInstanceOf(ApiError);
-    expect(store.needsChange).toBe(true);
-    expect(store.draftBody).toBe("# Edited");
-    expect(store.dirty).toBe(true);
-    await store.resumeSave("c/1");
-    expect(saveDesign).toHaveBeenLastCalledWith(expect.objectContaining({ branch: "c/1", hash: "h1", body: "# Edited" }));
-    expect(store.needsChange).toBe(false);
-    expect(store.doc?.branch).toBe("c/1");
+    await store.save();
+    expect(createChange.mock.calls).toEqual([["p", "Design"]]);
+    expect(saveDesign).toHaveBeenCalledTimes(2);
+    expect(saveDesign).toHaveBeenLastCalledWith(expect.objectContaining({ branch: "content/design", hash: "h1", body: "# Edited" }));
+    expect(store.doc?.branch).toBe("content/design");
     expect(store.dirty).toBe(false);
+    expect(store.changedOnDisk).toBe(false);
+  });
+
+  it("a draft that can't start toasts why and keeps the edit", async () => {
+    const { store } = setup({
+      design: vi.fn(async () => doc({ branch: "main" })),
+      saveDesign: vi.fn().mockRejectedValue(new ApiError("CHANGE_REQUIRED", "create a change", 409)),
+      createChange: vi.fn(async () => { throw new Error("Couldn't reach GitHub"); }),
+    });
+    useChangesStore().projectId = "p";
+    await store.open("p");
+    store.setBody("# Edited");
+    await expect(store.save()).rejects.toThrow("Couldn't reach GitHub");
+    expect(toastMock.error).toHaveBeenCalledWith("Couldn't save the design", { id: "design-save", description: "Couldn't reach GitHub" });
+    expect(store.draftBody).toBe("# Edited");
   });
 
   it("stale_content sets conflict and keeps the draft", async () => {
@@ -225,9 +240,8 @@ describe("design store", () => {
       expect(store.error).toBeNull();
     });
 
-    it("refusals the panel answers itself (Create Change, conflict, invalid file) toast nothing", async () => {
+    it("refusals the panel answers itself (conflict, invalid file) toast nothing", async () => {
       for (const refusal of [
-        new ApiError("CHANGE_REQUIRED", "create a change", 409),
         new ApiError("CONFLICT", "file changed", 409, { reason: "stale_content" }),
         new ApiError("BADREQ", "bad yaml", 400, { reason: "invalid_design", details: [{ path: ["source"], message: "a: [" }] }),
       ]) {
@@ -314,18 +328,21 @@ describe("design store", () => {
     let reject!: (e: unknown) => void;
     const saveDesign = vi.fn(() => new Promise<DesignDoc>((_, r) => { reject = r; }));
     const design = vi.fn(async (id: string) => id === "p" ? doc() : doc({ body: "# Q", hash: "q1", branch: "q/b" }));
-    const { store } = setup({ design, saveDesign });
+    const createChange = vi.fn();
+    const { store } = setup({ design, saveDesign, createChange });
     window.confirm = () => true;
+    useChangesStore().projectId = "p";
     await store.open("p");
     store.setBody("# Edited");
     const pending = store.save();
     const settled = expect(pending).rejects.toBeInstanceOf(ApiError);
     await store.open("q");
+    useChangesStore().projectId = "q";
     expect(store.saving).toBe(false);
     reject(new ApiError("CHANGE_REQUIRED", "create a change", 409));
     await settled;
+    expect(createChange).not.toHaveBeenCalled();
     expect(store.projectId).toBe("q");
-    expect(store.needsChange).toBe(false);
     expect(store.error).toBeNull();
     expect(store.conflict).toBeNull();
     expect(store.invalid).toBeNull();

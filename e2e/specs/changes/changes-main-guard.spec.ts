@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import path from "node:path";
 
 import { api, startChange, chatCheckpoint } from "../../fixtures/daemon";
 import { expect, test } from "../../fixtures/orso";
@@ -90,7 +91,11 @@ test("local-only project edits main with no Start a change dialog", async ({
 
   await chatCheckpoint({ origin, token, projectId: localId }, "edit the notes");
 
-  await expect(page.getByRole("dialog", { name: "Start a change first" })).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  // The message was sent on main and its checkpoint is there: no draft was started.
+  const dir = path.join(orso.tmp, "projects", localId);
+  expect(git(dir, ["branch", "--format=%(refname:short)"])).toBe("main");
+  expect(git(dir, ["log", "-1", "--format=%s", "main"])).toMatch(/^checkpoint:/);
   await page.goto(`${origin}/p/${localId}/history`);
   await expect(page.getByTestId("checkpoint-item").first()).toContainText("the notes", {
     timeout: 60_000,

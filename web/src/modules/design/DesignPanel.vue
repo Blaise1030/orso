@@ -1,13 +1,11 @@
 <script setup lang="ts">
-import { defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { defineAsyncComponent, onBeforeUnmount, onMounted, watch } from "vue";
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from "vue-router";
 import UAlert from "@nuxt/ui/components/Alert.vue";
 import UBadge from "@nuxt/ui/components/Badge.vue";
 import UButton from "@nuxt/ui/components/Button.vue";
 import UEmpty from "@nuxt/ui/components/Empty.vue";
 import UIcon from "@nuxt/ui/components/Icon.vue";
-import { NewChangeDialog } from "@/modules/changes";
-import type { Change } from "@/core/types";
 import { askAgentToApplyDesign } from "./agentRequests";
 import DesignTokensForm from "./DesignTokensForm.vue";
 import { useDesignStore } from "./store";
@@ -17,19 +15,12 @@ import { loadMarkdownBodyEditor } from "@/modules/content";
 const MarkdownBodyEditor = defineAsyncComponent(loadMarkdownBodyEditor);
 const props = defineProps<{ projectId: string }>();
 const store = useDesignStore();
-const showNewChange = ref(false);
-// Saving on the live site asks for a task through the New task dialog (no inline alert); closing it
-// without creating one leaves the draft as it is.
-watch(() => store.needsChange, needs => { if (needs) showNewChange.value = true; });
-watch(showNewChange, open => { if (!open && store.needsChange) store.needsChange = false; });
-
 
 watch(() => props.projectId, id => void store.open(id), { immediate: true });
 onBeforeRouteLeave(() => store.canLeave());
 onBeforeRouteUpdate(() => store.canLeave());
 
 async function save() { try { await store.save(); } catch { /* recorded on the store; the draft stays */ } }
-async function resume(change: Change) { try { await store.resumeSave(change.branch); } catch { /* recorded on the store */ } }
 
 function beforeUnload(event: BeforeUnloadEvent) { if (store.dirty) { event.preventDefault(); event.returnValue = ""; } }
 onMounted(() => window.addEventListener("beforeunload", beforeUnload));
@@ -150,7 +141,6 @@ onBeforeUnmount(() => window.removeEventListener("beforeunload", beforeUnload));
           </div>
         </div>
       </div>
-      <NewChangeDialog v-model:open="showNewChange" :project-id="props.projectId" :heading="store.needsChange ? 'Create a task to save' : undefined" :notice="store.needsChange ? 'You\'re on the live site, which can\'t be edited directly. Your design edits are kept and saved on the new task.' : undefined" @created="resume" />
     </template>
     <p v-else-if="store.loading" class="text-muted flex items-center gap-2 p-4 text-sm">
       <UIcon name="i-hugeicons-loading-03" class="size-4 animate-spin" /> Loading design…

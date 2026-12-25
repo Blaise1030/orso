@@ -92,7 +92,10 @@ function draftName(): string {
 
 async function save() {
   try {
-    await store.saveDraft(store.creating ? currentBranch() : undefined);
+    // An entry opened on the Live site is saved on the draft a chat message or an upload started
+    // since; while this panel starts one itself, its own retry carries the edit.
+    const moved = !startingDraft && store.entry?.branch === changes.defaultBranch;
+    await store.saveDraft(store.creating || moved ? currentBranch() : undefined);
     showInUrl();
   } catch { /* recorded on the store; the draft stays */ }
 }

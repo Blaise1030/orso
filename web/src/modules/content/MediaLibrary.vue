@@ -14,7 +14,7 @@ import { useMediaLibraryStore } from "./mediaStore";
 
 /**
  * The project's media library: its files with thumbnails, folder by folder. `manage` (the Media
- * page) uploads and deletes on the active change; `pick` (the image dialog) selects one image to
+ * page) uploads and deletes on the open draft, or starts one on the Live site; `pick` (the image dialog) selects one image to
  * insert. Picking writes nothing: the dialog's own Upload new keeps a new file pending until Save.
  */
 const props = withDefaults(defineProps<{
@@ -33,7 +33,7 @@ const emit = defineEmits<{ pick: [file: MediaFile] }>();
 const media = useMediaLibraryStore();
 const changes = useChangesStore();
 const daemon = useDaemon();
-const branch = computed(() => changes.active?.branch ?? null);
+const branch = computed(() => changes.active?.branch ?? changes.defaultBranch);
 const IMAGE = /\.(png|jpe?g|webp|gif|avif|svg)$/i;
 const pickImagesOnly = computed(() => props.imagesOnly ?? props.mode === "pick");
 
@@ -105,8 +105,7 @@ const confirmContent = { "data-testid": "media-delete-dialog" } as ModalProps["c
         icon="i-hugeicons-cloud-upload"
         label="Upload"
         :loading="media.busy"
-        :disabled="!branch"
-        :title="branch ? 'Upload images to the library' : 'Start a change to upload files'"
+        title="Upload images to the library"
         data-testid="media-upload"
         @click="fileInput?.click()"
       />
@@ -148,8 +147,8 @@ const confirmContent = { "data-testid": "media-delete-dialog" } as ModalProps["c
               icon="i-hugeicons-delete-02"
               class="absolute top-1.5 right-1.5 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
               :aria-label="`Delete ${file.name}`"
-              :disabled="!branch || media.busy"
-              :title="branch ? `Delete ${file.name}` : 'Start a change to delete files'"
+              :disabled="media.busy"
+              :title="`Delete ${file.name}`"
               data-testid="media-delete"
               @click="deleting = file"
             />
@@ -160,8 +159,7 @@ const confirmContent = { "data-testid": "media-delete-dialog" } as ModalProps["c
         <UButton type="button" color="neutral" variant="outline" size="sm" label="Show more" :loading="media.loading" data-testid="media-more" @click="media.more()" />
       </div>
     </div>
-    <p v-if="!branch && mode === 'manage'" class="text-muted text-xs" data-testid="media-needs-change">Start a change to upload or delete files.</p>
-    <UModal :ui="{ content: 'max-w-md' }" v-model:open="confirmOpen" title="Delete file?" :description="deleting ? `${deleting.name} is removed from the library on this change. Entries that use it will show a broken image.` : ''" :content="confirmContent">
+    <UModal :ui="{ content: 'max-w-md' }" v-model:open="confirmOpen" title="Delete file?" :description="deleting ? `${deleting.name} is removed from the library. Entries that use it will show a broken image.` : ''" :content="confirmContent">
       <template #footer>
         <div class="flex w-full justify-end gap-2">
           <UButton type="button" color="neutral" variant="outline" label="Cancel" data-testid="media-delete-cancel" @click="deleting = null" />

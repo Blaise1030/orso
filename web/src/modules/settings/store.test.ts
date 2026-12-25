@@ -11,6 +11,7 @@ const toastMock = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn(), dismiss:
 vi.mock("@/lib/toast", () => ({ toast: toastMock }));
 import { parse, stringify } from "yaml";
 import { jsonToYaml, settingsText, useSettingsStore, YAML_SCHEMA_COMMENT } from "./store";
+import { useChangesStore } from "@/modules/changes";
 
 const defaults = { root: ".", installDir: ".", install: "npm install --no-audit --no-fund --no-progress", dev: "npm run dev -- --port {port} --host {host} --ignore-lock", mergeMethod: "squash" as const, prLabels: ["orso"] };
 /** A project on `orso.yml`; `source` follows `settings` unless given. */
@@ -140,21 +141,36 @@ describe("settings store", () => {
     expect(sent).toEqual({ project: "p", branch: "content/a", source: stringify({ install: "pnpm install" }) });
   });
 
-  it("CHANGE_REQUIRED sets needsChange and keeps the draft; resumeSave retries on the new branch", async () => {
+  it("a save the Live site refuses starts the draft \"Site settings\" and lands on it", async () => {
     const saveSettings = vi.fn()
       .mockRejectedValueOnce(new ApiError("CHANGE_REQUIRED", "create a change", 409))
-      .mockResolvedValueOnce(doc({ settings: { ...base, dev: "x {port}" }, hash: "h2", branch: "change/x" }));
-    const { store } = setup({ saveSettings });
+      .mockResolvedValueOnce(doc({ settings: { ...base, dev: "x {port}" }, hash: "h2", branch: "content/site-settings" }));
+    const createChange = vi.fn(async (_p: string, title: string) => ({ branch: "content/site-settings", title }));
+    const { store } = setup({ settings: vi.fn(async () => doc({ branch: "main" })), saveSettings, createChange });
+    useChangesStore().projectId = "p";
     await store.open("p");
     edit(store, { ...base, dev: "x {port}" });
-    await expect(store.save()).rejects.toBeInstanceOf(ApiError);
-    expect(store.needsChange).toBe(true);
-    expect(parse(store.text).dev).toBe("x {port}");
-    await store.resumeSave("change/x");
-    expect(saveSettings).toHaveBeenLastCalledWith(expect.objectContaining({ branch: "change/x", hash: "h1" }));
-    expect(store.needsChange).toBe(false);
-    expect(store.doc?.branch).toBe("change/x");
+    await store.save();
+    expect(createChange.mock.calls).toEqual([["p", "Site settings"]]);
+    expect(saveSettings).toHaveBeenCalledTimes(2);
+    expect(saveSettings).toHaveBeenLastCalledWith(expect.objectContaining({ branch: "content/site-settings", hash: "h1", source: stringify({ ...base, dev: "x {port}" }) }));
+    expect(store.doc?.branch).toBe("content/site-settings");
     expect(store.dirty).toBe(false);
+    expect(store.changedOnDisk).toBe(false);
+  });
+
+  it("a draft that can't start toasts why and keeps the edit", async () => {
+    const { store } = setup({
+      settings: vi.fn(async () => doc({ branch: "main" })),
+      saveSettings: vi.fn().mockRejectedValue(new ApiError("CHANGE_REQUIRED", "create a change", 409)),
+      createChange: vi.fn(async () => { throw new Error("Couldn't reach GitHub"); }),
+    });
+    useChangesStore().projectId = "p";
+    await store.open("p");
+    edit(store, { ...base, dev: "x {port}" });
+    await expect(store.save()).rejects.toThrow("Couldn't reach GitHub");
+    expect(toastMock.error).toHaveBeenCalledWith("Couldn't save settings", { id: "settings-save", description: "Couldn't reach GitHub" });
+    expect(parse(store.text).dev).toBe("x {port}");
   });
 
   it("stale_content sets conflict and keeps the draft", async () => {
@@ -190,9 +206,8 @@ describe("settings store", () => {
       expect(store.error).toBeNull();
     });
 
-    it("refusals the panel answers itself (Create Change, conflict, problems) toast nothing", async () => {
+    it("refusals the panel answers itself (conflict, problems) toast nothing", async () => {
       for (const refusal of [
-        new ApiError("CHANGE_REQUIRED", "create a change", 409),
         new ApiError("CONFLICT", "file changed", 409, { reason: "stale_content" }),
         new ApiError("BADREQ", "invalid settings", 400, { reason: "invalid_settings", details: [{ path: ["root"], message: "nope" }] }),
       ]) {

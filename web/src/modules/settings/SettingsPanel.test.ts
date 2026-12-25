@@ -12,21 +12,6 @@ vi.mock("@/core/daemon", () => ({ useDaemon: () => h.daemon }));
 const toastMock = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn(), dismiss: vi.fn() }));
 vi.mock("@/lib/toast", () => ({ toast: toastMock }));
 
-// Creating the change is NewChangeDialog's job; the stub only reports one created.
-vi.mock("@/modules/changes/NewChangeDialog.vue", async () => {
-  const { defineComponent, h: el } = await import("vue");
-  return {
-    __esModule: true,
-    default: defineComponent({
-      props: { open: Boolean, projectId: String },
-      emits: ["created", "update:open"],
-      setup: (props, { emit }) => () => props.open
-        ? el("button", { "data-testid": "new-change-stub", onClick: () => emit("created", { branch: "content/new" }) })
-        : null,
-    }),
-  };
-});
-
 // CodeMirror is covered by settingsLint.test.ts; here the editor is a textarea that reports its problems.
 vi.mock("./SettingsEditor.vue", async () => {
   const { defineComponent, h: el } = await import("vue");
@@ -51,6 +36,7 @@ vi.mock("./SettingsEditor.vue", async () => {
 
 import SettingsPanel from "./SettingsPanel.vue";
 import { useSettingsStore } from "./store";
+import { useChangesStore } from "@/modules/changes";
 import { useProjectsStore } from "@/modules/projects";
 
 const defaults = { root: ".", installDir: ".", install: "npm install --no-audit --no-fund --no-progress", dev: "npm run dev -- --port {port} --host {host} --ignore-lock", mergeMethod: "squash" as const, prLabels: ["orso"] };
@@ -163,22 +149,24 @@ describe("SettingsPanel", () => {
     w.unmount();
   });
 
-  it("on main asks for a change, then saves on the branch it creates", async () => {
+  it("on the Live site Save lands on a new draft, asking nothing", async () => {
     const { ApiError } = await import("@/core/api");
     const saveSettings = vi.fn()
       .mockRejectedValueOnce(new ApiError("CHANGE_REQUIRED", "Start a task first", 409))
       .mockResolvedValueOnce(doc({ settings: { root: "site" }, hash: "h2", branch: "content/new" }));
-    const { w } = await setup({ saveSettings });
+    const { w } = await setup({
+      settings: vi.fn(async () => doc({ branch: "main" })), saveSettings,
+      createChange: vi.fn(async (_p: string, title: string) => ({ branch: "content/new", title })),
+    });
+    useChangesStore().projectId = "site";
     await type(w, { root: "site" });
     await el(w, "settings-save").trigger("click");
     await flushPromises();
-    // No inline alert: the New task dialog opens by itself.
-    expect(w.find('[data-testid="settings-needs-change"]').exists()).toBe(false);
-    await el(w, "new-change-stub").trigger("click");
-    await flushPromises();
+    expect(document.body.querySelector("[role=dialog]")).toBeNull();
     expect(saveSettings).toHaveBeenLastCalledWith(expect.objectContaining({ branch: "content/new", source: stringify({ root: "site" }) }));
-    expect(w.find('[data-testid="settings-needs-change"]').exists()).toBe(false);
     expect(useSettingsStore().dirty).toBe(false);
+    // The save landed, so the dev server's restart is shown.
+    expect(el(w, "settings-devserver").text()).toContain("starting");
     w.unmount();
   });
 
