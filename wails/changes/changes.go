@@ -300,6 +300,11 @@ func branchValues(dir, key string) map[string]string {
 // its own, which its place in the default branch alone can't tell from a merged one.
 func startKey(branch string) string { return "branch." + branch + ".orsoStart" }
 
+func isEmptyDraft(dir, branch string) bool {
+	start, _ := git(dir, "config", "--get", startKey(branch))
+	return strings.TrimSpace(start) != "" && TipIs(dir, branch, strings.TrimSpace(start))
+}
+
 // followStart keeps an empty draft empty when orso moved it without adding work (it caught up, or
 // that was undone).
 func followStart(dir string, m refMove) {
@@ -373,6 +378,10 @@ func List(dir string) ([]Change, error) {
 	out, _ := git(dir, args...)
 	names := storedTitles(dir)
 	starts := branchValues(dir, "orsostart")
+	github := ""
+	if len(starts) > 0 {
+		github, _ = revParse(dir, "refs/remotes/origin/"+DefaultBranch(dir))
+	}
 	list := []Change{}
 	for _, line := range strings.Split(out, "\n") {
 		f := strings.Split(strings.TrimSpace(line), "\t")
@@ -386,6 +395,11 @@ func List(dir string) ([]Change, error) {
 		}
 		if !strings.HasPrefix(branch, "content/") && !pickedUp {
 			continue
+		}
+		// The assistant or a terminal brought in the latest with git itself: still nothing of its own.
+		if start := starts[branch]; start != "" && start != tip && tip == github {
+			starts[branch] = tip
+			followStart(dir, refMove{branch, start, tip})
 		}
 		// Tip reachable from the default branch: already merged, unless nothing was saved on it yet.
 		if starts[branch] != tip && ok(dir, "merge-base", "--is-ancestor", branch, live) {

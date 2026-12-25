@@ -152,6 +152,22 @@ describe("newDraft", () => {
     expect(store.active).toEqual(NEW);
   });
 
+  it("never takes a new entry for untouched when something was typed", async () => {
+    setup(A);
+    const content = useContentStore();
+    await content.open("site");
+    await content.selectCollection("blog");
+    content.startCreate("blog");
+    expect(content.untouched).toBe(true);
+    content.commitMessage = "Add a page";
+    expect(content.untouched).toBe(false);
+    content.commitMessage = "";
+    content.draftFields = { title: "Typed" };
+    // The collection left orso.yml meanwhile: what changed can't be told any more.
+    content.collections = [];
+    expect(content.untouched).toBe(false);
+  });
+
   it("waits for a save already on its way instead of sending it twice", async () => {
     let finish!: () => void;
     const updateContentEntry = vi.fn(() => new Promise((r) => { finish = () => r(entry("Typed")); }));

@@ -521,8 +521,9 @@ export const useContentStore = defineStore("content", () => {
   }
   /** True while a new entry is being filled in; nothing exists on disk until it is saved. */
   const creating = computed(() => !!creation.value);
-  /** A new entry nobody typed in: there is nothing to save. */
-  const untouched = computed(() => !!creation.value && !dirty.value && creation.value.slug === creation.value.firstSlug);
+  /** A new entry nobody typed in: there is nothing to save. Without its fields' rules, edits can't be told apart. */
+  const untouched = computed(() => !!creation.value && !dirty.value && (!!descriptor.value || !!draftItems.value)
+    && !commitMessage.value.trim() && creation.value.slug === creation.value.firstSlug);
   /** The project's live branch (its default branch, `main` unless the repo's is another); set by the panel from the Changes store. */
   const liveBranch = ref("main");
   /**

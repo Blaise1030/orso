@@ -765,3 +765,31 @@ func TestAnEmptyDraftStaysListedWhenItCatchesUp(t *testing.T) {
 	must(GetLatest(o.dir, nil))
 	inList("after Get latest", news)
 }
+
+// The assistant and a terminal get the latest with git itself, not through orso.
+func TestAnEmptyDraftStaysListedWhenGitMergesTheLatest(t *testing.T) {
+	o := openable(t)
+	empty := must(Create(o.dir, "New draft")).Branch
+	pushToRemoteMain(t, o.tmp, "news.md", "fresh\n")
+	gitCLI(t, o.dir, "fetch", "-q", "origin", "main")
+	gitCLI(t, o.dir, "merge", "-q", "origin/main")
+	must(List(o.dir)) // the switcher refreshes after a turn
+	pushToRemoteMain(t, o.tmp, "more.md", "more\n")
+	gitCLI(t, o.dir, "fetch", "-q", "origin", "main:main")
+	if l := must(List(o.dir)); len(l) != 1 || l[0].Branch != empty {
+		t.Fatal(l)
+	}
+}
+
+// The merged pull request of an earlier draft with the same name is in main, so in every new draft too.
+func TestAnEmptyDraftHasNoPullRequest(t *testing.T) {
+	dir := latestClone(t, t.TempDir())
+	b := must(Create(dir, "New draft")).Branch
+	if PRMatches(dir, b, rev(t, dir, "main")) {
+		t.Fatal("an empty draft took over an old pull request")
+	}
+	commitFile(t, dir, "post.md", "post\n", "first save")
+	if !PRMatches(dir, b, rev(t, dir, b)) {
+		t.Fatal("a draft's own pull request doesn't match")
+	}
+}
