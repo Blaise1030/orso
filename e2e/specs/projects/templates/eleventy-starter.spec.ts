@@ -38,6 +38,8 @@ test("an 11ty site runs in the preview, and its posts are listed, edited and add
   const dialog = page.getByRole("dialog", { name: /^New .+ site$/ });
   await expect(dialog.getByRole("heading", { name: "New 11ty site" })).toBeVisible();
   await dialog.getByPlaceholder("Project name").fill("Eleventy Site");
+  // Only the starter is under test: no repository on GitHub.
+  await dialog.getByRole("checkbox", { name: "Also create a private GitHub repository" }).uncheck();
   await dialog.getByRole("button", { name: "Create project" }).click();
   await expect(page).toHaveURL(/\/p\/eleventy-site\//, { timeout: 120_000 });
   const id = "eleventy-site";

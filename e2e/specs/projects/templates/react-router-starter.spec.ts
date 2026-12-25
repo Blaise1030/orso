@@ -41,6 +41,8 @@ test("a Remix (React Router) site runs in the preview, and its posts are listed,
   const dialog = page.getByRole("dialog", { name: /^New .+ site$/ });
   await expect(dialog.getByRole("heading", { name: "New Remix (React Router) site" })).toBeVisible();
   await dialog.getByPlaceholder("Project name").fill("Remix Site");
+  // Only the starter is under test: no repository on GitHub.
+  await dialog.getByRole("checkbox", { name: "Also create a private GitHub repository" }).uncheck();
   await dialog.getByRole("button", { name: "Create project" }).click();
   await expect(page).toHaveURL(/\/p\/remix-site\//, { timeout: 300_000 });
   const id = "remix-site";

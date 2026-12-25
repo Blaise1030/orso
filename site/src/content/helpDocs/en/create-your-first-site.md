@@ -13,15 +13,26 @@ The quickest way to start is one of orso's templates. Each one comes with a home
 
 1. Open orso. On the Projects screen, choose **New project…**. Under **Create from a template**, each framework has its own row with its logo.
 2. Choose **Create** on the template you want.
-3. Give your site a name, then choose **Create project**.
+3. Give your site a name.
+4. If you're signed in to GitHub, **Also create a private GitHub repository** is ticked. Leave it ticked to upload the site to a new private repository in your GitHub account. Untick it to keep the site on your Mac only.
+5. Choose **Create project**.
 
-orso downloads the template, installs the site's dependencies and starts the live preview. The first time can take a minute.
+orso downloads the template, installs the site's dependencies, puts the site on GitHub if you left the box ticked, then opens it and starts the live preview. The first time can take a minute.
 
 New to orso? The last step of the setup, **Your first site**, offers the same templates. Choose **Start from a template** there instead.
 
-## Where your project lives
+### If the site was created but isn't on GitHub
 
-The new project lives on your Mac only, so you can't share a preview of it or publish it from orso yet.
+The dialog stays open and says why. Your site is safe on your Mac.
+
+- Choose **Retry** to go on from the step that failed. orso doesn't create a second site or repository.
+- If orso needs your permission, choose **Approve on GitHub**, accept orso's new permissions there, then come back and choose **Retry**.
+- If you already have a repository with the site's name, choose **Open site**. Then put it on GitHub under another name, or in that repository, as described below.
+- Choose **Open site** to go on without GitHub for now. If the upload was the step that failed, the site is already linked to its new repository: choose **Share preview** in a task to try the upload again.
+
+## Put a site on GitHub later
+
+A project that isn't on GitHub lives on your Mac only, so you can't share a preview of it or publish it from orso yet.
 
 To put it on GitHub, open the project's **⋮** menu on the Projects screen and choose **Connect to GitHub**. Sign in to GitHub if orso asks. Then put the site in a new repository or in one you already have.
 

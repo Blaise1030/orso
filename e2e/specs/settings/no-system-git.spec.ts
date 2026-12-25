@@ -79,6 +79,8 @@ test("onboarding, the starter and an assistant commit never run a git from PATH"
   await page.getByRole("button", { name: "New project…" }).click();
   await page.getByTestId("template-astro-starter").click();
   await page.getByPlaceholder("Project name").fill("My first site");
+  // Only the starter is under test: no repository on GitHub.
+  await page.getByRole("checkbox", { name: "Also create a private GitHub repository" }).uncheck();
   await page.getByRole("button", { name: "Create project" }).click();
   // Creating the starter runs its real `npm install`, which takes a while on a cold cache.
   await expect(page).toHaveURL(/\/p\//, { timeout: 120_000 });

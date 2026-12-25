@@ -2,7 +2,8 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
-import { api, type orsoEnv } from "../../fixtures/daemon";
+import { api, type orsoEnv, startorso } from "../../fixtures/daemon";
+import { STUB_USER } from "../../fixtures/githubStub";
 import { expect, test } from "../../fixtures/orso";
 
 /**
@@ -77,6 +78,8 @@ test("the gallery's Astro card opens with Enter, names the template and creates 
   await expect(dialog.getByRole("heading", { name: "New Astro site" })).toBeVisible();
 
   await dialog.getByPlaceholder("Project name").fill("Gallery Site");
+  // Only the starter is under test: no repository on GitHub.
+  await dialog.getByRole("checkbox", { name: "Also create a private GitHub repository" }).uncheck();
   await dialog.getByRole("button", { name: "Create project" }).click();
   await expect(page).toHaveURL(/\/p\/gallery-site\//, { timeout: 300_000 });
   expect(fs.existsSync(path.join(orso.tmp, "projects", "gallery-site", "orso.yml"))).toBe(true);
@@ -100,6 +103,7 @@ test("a failed download keeps the New project dialog open with the error, and a 
   const dialog = page.getByRole("dialog", { name: /^New .+ site$/ });
   const name = dialog.getByPlaceholder("Project name");
   await name.fill("Offline Site");
+  await dialog.getByRole("checkbox", { name: "Also create a private GitHub repository" }).uncheck();
   const failed = page.waitForResponse((r) => r.url().endsWith("/api/projects") && r.request().method() === "POST");
   await dialog.getByRole("button", { name: "Create project" }).click();
   expect((await failed).status()).toBe(502);
@@ -118,6 +122,73 @@ test("a failed download keeps the New project dialog open with the error, and a 
   await dialog.getByRole("button", { name: "Create project" }).click();
   await expect(page).toHaveURL(/\/p\/offline-site\//, { timeout: 300_000 });
   await expect(dialog).toBeHidden();
+});
+
+const rev = (cwd: string, ref: string) =>
+  execFileSync("git", ["rev-parse", "--verify", "-q", ref], { cwd, encoding: "utf8" }).trim();
+
+// Create-repo spec F2.1, F2.3 (docs/specs/2026-12-25-create-github-repo.md)
+test("signed in, a new site is created, put in a private GitHub repository and opened", async ({ orso, page }) => {
+  // Create runs `npm install` for the template, as above.
+  test.setTimeout(600_000);
+  const repo = `${STUB_USER.login}/shared-site`;
+  const bare = path.join(orso.tmp, "git", STUB_USER.login, "shared-site.git");
+  await page.goto(`${orso.origin}/?t=${orso.token}`);
+  await page.getByRole("button", { name: "New project…" }).click();
+  await page.getByTestId("template-gallery").getByRole("button", { name: /^Astro/ }).click();
+  const dialog = page.getByRole("dialog", { name: "New Astro site" });
+  await dialog.getByPlaceholder("Project name").fill("Shared Site");
+  await expect(dialog.getByRole("checkbox", { name: "Also create a private GitHub repository" })).toBeChecked();
+  expect(orso.github.createRepoPosts()).toEqual([]);
+  await dialog.getByRole("button", { name: "Create project" }).click();
+
+  await expect(page).toHaveURL(/\/p\/shared-site\//, { timeout: 300_000 });
+  await expect(dialog).toBeHidden();
+  expect(orso.github.createRepoPosts()).toEqual([{ name: "shared-site", private: true, auto_init: false }]);
+  expect(rev(bare, "refs/heads/main")).toBe(rev(path.join(orso.tmp, "projects", "shared-site"), "refs/heads/main"));
+  await page.goto(orso.origin);
+  await expect(page.getByTestId("project-shared-site")).toContainText(repo);
+});
+
+// Create-repo spec F2.5, F2.8
+test("when GitHub refuses the repository, the new site is kept: Retry asks again, and Open site opens it", async ({ page }) => {
+  // Create runs `npm install` for the template, as above.
+  test.setTimeout(600_000);
+  // Signed in as orso's app would be, so there is a page to approve it on.
+  const orso = await startorso({ env: { ORSO_GITHUB_APP_SLUG: "projectorso" } });
+  try {
+    orso.github.setCreateRepoRefused(true);
+    await page.goto(`${orso.origin}/?t=${orso.token}`);
+    await page.getByRole("button", { name: "New project…" }).click();
+    await page.getByTestId("template-gallery").getByRole("button", { name: /^11ty/ }).click();
+    const dialog = page.getByRole("dialog", { name: "New 11ty site" });
+    await dialog.getByPlaceholder("Project name").fill("Refused Site");
+    await dialog.getByRole("button", { name: "Create project" }).click();
+
+    const alert = dialog.getByRole("alert");
+    await expect(alert).toContainText("orso needs your permission to create repositories", { timeout: 300_000 });
+    await expect(dialog).toContainText("Refused Site was created, but it isn't on GitHub.");
+    await expect(dialog.getByRole("link", { name: "Approve on GitHub" })).toHaveAttribute(
+      "href",
+      `${orso.github.baseUrl}/apps/projectorso/installations/new`,
+    );
+    const again = page.waitForResponse((r) => r.url().endsWith("/api/github/repos") && r.request().method() === "POST");
+    await dialog.getByRole("button", { name: "Retry" }).click();
+    expect((await again).status()).toBe(403);
+    await expect(alert).toContainText("orso needs your permission to create repositories");
+    await expect(dialog).toHaveAttribute("data-state", "open");
+
+    await dialog.getByRole("button", { name: "Open site" }).click();
+    await expect(page).toHaveURL(/\/p\/refused-site\//);
+    expect((await projects(orso)).filter((p) => p.id.startsWith("refused-site"))).toHaveLength(1);
+
+    await page.goto(orso.origin);
+    await page.getByRole("button", { name: "Actions for Refused Site" }).click();
+    await page.getByRole("menuitem", { name: "Connect to GitHub" }).click();
+    await expect(page.getByRole("dialog").getByRole("textbox", { name: "Repository name" })).toHaveValue("refused-site");
+  } finally {
+    await orso.stop();
+  }
 });
 
 async function templates(orso: orsoEnv): Promise<unknown[]> {

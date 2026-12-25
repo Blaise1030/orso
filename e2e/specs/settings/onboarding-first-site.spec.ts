@@ -56,6 +56,8 @@ test("a new user picks a template in onboarding, names the site, and the project
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("heading", { name: "New Astro site" })).toBeVisible();
   await dialog.getByPlaceholder("Project name").fill("First Site");
+  // Only the starter is under test: no repository on GitHub.
+  await dialog.getByRole("checkbox", { name: "Also create a private GitHub repository" }).uncheck();
   await dialog.getByRole("button", { name: "Create project" }).click();
 
   await expect(page).toHaveURL(/\/p\/first-site\//, { timeout: 300_000 });
