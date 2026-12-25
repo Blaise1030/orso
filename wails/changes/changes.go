@@ -280,10 +280,20 @@ func branchTitle(dir, branch string) string {
 // maxTitle: a draft's name becomes its pull request's title, which GitHub caps at 256 characters.
 const maxTitle = 256
 
-// Rename stores title as the draft's name, on one line. ifNew leaves a draft that isn't called
-// "New draft" any more as it is. The branch keeps its name.
+// Rename stores title as the draft's name, on one line; the branch keeps its name. ifNew is for the
+// app naming a draft after its first save: it leaves one not called "New draft" any more as it is,
+// drops "New post:" as Create does, and cuts a long title.
 func Rename(dir, branch, title string, ifNew bool) (*Change, error) {
 	title = strings.Join(strings.Fields(title), " ")
+	if ifNew {
+		title, _ = DisplayTitle(title)
+		if r := []rune(title); len(r) > maxTitle {
+			title = string(r[:maxTitle])
+		}
+	}
+	if strings.ContainsFunc(title, unicode.IsControl) {
+		return nil, platform.BadReq("The name has characters that can't be used.")
+	}
 	if title == "" {
 		return nil, platform.BadReq("Give the draft a name.")
 	}

@@ -15,6 +15,9 @@ type TurnEndDeps struct {
 	StateDir string
 	// SyncTurnEnd is changes::sync_chat::on_turn_end, run for a sync chat's turn (nil: ignored).
 	SyncTurnEnd func(TurnEnded)
+	// Saved is told that a turn's edits were saved, and what a draft is called after the message it
+	// answered (nil: ignored).
+	Saved func(projectID, name string)
 }
 
 // WireTurnEnd checkpoints the agent's edits after each finished turn and records the result
@@ -37,6 +40,7 @@ func WireTurnEnd(m *Manager, d TurnEndDeps) {
 func turnEnd(m *Manager, d TurnEndDeps, ended TurnEnded) {
 	// No preview.reload: the dev server hot-reloads edits, and a remount would drop the page's state.
 	d.Events.Emit("content.refresh", map[string]any{"projectId": ended.ProjectID})
+	asked := answered(m.History(ended.ProjectID, ended.ChatID))
 	summary := ended.Summary
 	if p, err := d.Projects.Get(ended.ProjectID); err == nil {
 		if files, err := checkpoints.ChangedPaths(p.Dir); err == nil && len(files) > 0 {
@@ -52,6 +56,9 @@ func turnEnd(m *Manager, d TurnEndDeps, ended TurnEnded) {
 		fmt.Fprintf(os.Stderr, "orso: checkpoint after chat turn failed: %v\n", err)
 		m.Record(ended.ProjectID, ended.ChatID, CheckpointChunk("", "", nil, err.Error()))
 	case out.Committed != nil:
+		if name := draftName(asked); d.Saved != nil && name != "" {
+			d.Saved(ended.ProjectID, name)
+		}
 		m.Record(ended.ProjectID, ended.ChatID, CheckpointChunk(out.Committed.Sha, out.Committed.Summary, out.Files, ""))
 	case out.Blocked != "":
 		m.Record(ended.ProjectID, ended.ChatID, CheckpointChunk("", "", nil, out.Blocked))

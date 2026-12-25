@@ -5,13 +5,12 @@ import { flushPromises } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { createFakeDaemon, type FakeDaemon } from "@/test/fakeDaemon";
 import { ApiError } from "@/core/api";
-import type { Change, SettingsDoc, UiChunk } from "@/core/types";
+import type { Change, SettingsDoc } from "@/core/types";
 
 const h = vi.hoisted(() => ({ daemon: null as unknown as FakeDaemon }));
 vi.mock("@/core/daemon", () => ({ useDaemon: () => h.daemon }));
 vi.mock("@/lib/toast", () => ({ toast: { info: vi.fn(), success: vi.fn(), warning: vi.fn(), error: vi.fn(), dismiss: vi.fn(), loading: vi.fn() } }));
 
-import { useChatStore } from "@/modules/chat";
 import { useContentStore } from "@/modules/content";
 import { useDesignStore } from "@/modules/design";
 import { useSettingsStore } from "@/modules/settings";
@@ -24,8 +23,6 @@ const BLOG = { name: "blog", kind: "markdown", editable: true, reason: null, fie
 let names: Record<string, string>;
 /** The branch checked out in the project. */
 let branch: string;
-let transcript: UiChunk[];
-let hasEdits: boolean;
 /** Like the daemon: `ifNew` renames only a draft still called "New draft", and answers with its name. */
 const renameChange = vi.fn(async (_project: string, on: string, title: string, opts?: { ifNew: boolean }): Promise<Change> => {
   if (!opts?.ifNew || names[on] === "New draft") names[on] = title;
@@ -39,8 +36,6 @@ const design = (body: string) => ({ exists: true, tokens: {}, body, hash: body, 
 function setup(active: Change | null = NEW, api: Record<string, unknown> = {}) {
   branch = active?.branch ?? "main";
   names = active ? { [active.branch]: active.title } : {};
-  transcript = [];
-  hasEdits = false;
   h.daemon = createFakeDaemon({
     tree: async () => ({ entries: [] }),
     listContentCollections: async () => [BLOG],
@@ -57,9 +52,8 @@ function setup(active: Change | null = NEW, api: Record<string, unknown> = {}) {
     design: async () => design("Body"),
     saveDesign: async (d: { body: string }) => design(d.body),
     createChange: async () => { branch = "content/new-draft-2"; names[branch] = "New draft"; return { branch, title: "New draft" }; },
-    changeHasEdits: async () => hasEdits,
-    chatHistory: async () => ({ id: "c1", chunks: transcript, running: false }),
-    listChats: async () => ({ chats: [], running: null }),
+    changeHasEdits: async () => true,
+    activeChange: async () => ({ branch, title: names[branch]! }),
     renameChange,
     ...api,
   });
@@ -101,10 +95,8 @@ async function saveDesign() {
   await useDesignStore().save();
 }
 
-const user = (text: string): UiChunk => ({ type: "user_text", session_id: "s", text });
-const ended: UiChunk = { type: "turn_end", session_id: "s", stop_reason: "end_turn" };
-async function turnEnds() {
-  h.daemon.emit({ type: "chat.turn", projectId: "site", chatId: "c1" });
+async function turnEnds(projectId = "site") {
+  h.daemon.emit({ type: "chat.turn", projectId, chatId: "c1" });
   await flushPromises();
 }
 
@@ -135,29 +127,27 @@ describe("a New draft's first save names it (F4.3)", () => {
     expect(store.active?.title).toBe("About us");
   });
 
-  it("a chat turn that saved edits, after the message it answered; one that only talked doesn't", async () => {
+  it("a chat turn that saved edits: the daemon named it, and this window shows that", async () => {
     const store = setup();
-    useChatStore();
-    transcript = [user("What is on the homepage?"), ended];
     await turnEnds();
-    expect(renameChange).not.toHaveBeenCalled();
     expect(store.active?.title).toBe("New draft");
-
-    // A follow-up was sent before the save was announced: it isn't what was saved.
-    transcript = [...transcript, user("Make the homepage hero shorter and punchier please"), ended, user("Thanks, now the footer")];
-    hasEdits = true;
+    names["content/new-draft"] = "Shorter hero";
+    await turnEnds("other");
+    expect(store.active?.title).toBe("New draft");
     await turnEnds();
-    expect(store.active).toEqual({ branch: "content/new-draft", title: "Make the homepage hero shorter and…" });
+    expect(store.active).toEqual({ branch: "content/new-draft", title: "Shorter hero" });
+    expect(renameChange).not.toHaveBeenCalled();
   });
 
-  it("a turn in another project's chat names nothing here", async () => {
-    setup();
-    useChatStore();
-    transcript = [user("Shorter hero"), ended];
-    hasEdits = true;
-    h.daemon.emit({ type: "chat.turn", projectId: "other", chatId: "c1" });
+  it("a turn that ends as the writer opens another draft leaves that one's name alone", async () => {
+    let answer!: (c: Change) => void;
+    const store = setup(NEW, { activeChange: () => new Promise<Change>((r) => { answer = r; }) });
+    h.daemon.emit({ type: "chat.turn", projectId: "site", chatId: "c1" });
+    expect(answer).toBeTypeOf("function");
+    store.active = { branch: "content/new-draft-2", title: "New draft" };
+    answer({ branch: "content/new-draft", title: "Shorter hero" });
     await flushPromises();
-    expect(renameChange).not.toHaveBeenCalled();
+    expect(store.active).toEqual({ branch: "content/new-draft-2", title: "New draft" });
   });
 
   it("the second save, a named draft and one named after something else keep their name", async () => {
@@ -169,10 +159,6 @@ describe("a New draft's first save names it (F4.3)", () => {
 
     const named = setup({ branch: "content/launch", title: "Launch" });
     await saveSettings();
-    hasEdits = true;
-    transcript = [user("Shorter hero"), ended];
-    useChatStore();
-    await turnEnds();
     expect(named.active?.title).toBe("Launch");
   });
 
@@ -246,6 +232,19 @@ describe("renameDraft (F4.4)", () => {
     await store.renameDraft("content/a", "B");
     expect(store.active?.title).toBe("Launch post");
     expect(store.items.map((c) => c.title)).toEqual(["Launch post", "B"]);
+  });
+
+  it("a list read before the rename doesn't bring the old name back", async () => {
+    const answers: ((l: { changes: Change[] }) => void)[] = [];
+    const store = setup(NEW, { listChanges: () => new Promise((r) => { answers.push(r); }) });
+    const listing = store.list("site");
+    await store.renameDraft("content/new-draft", "Launch post");
+    answers[0]!({ changes: [NEW] });
+    answers[1]?.({ changes: [{ ...NEW, title: "Launch post" }] });
+    await listing;
+    await flushPromises();
+    expect(store.items.map((c) => c.title)).toEqual(["Launch post"]);
+    expect(store.listing).toBe(false);
   });
 
   it("rejects when the daemon refuses, the name unchanged", async () => {

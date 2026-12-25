@@ -63,6 +63,44 @@ func TestRenameIfNewNamesOnlyADraftStillCalledNewDraft(t *testing.T) {
 	}
 }
 
+// F4.3: the first save names a New draft as a save on the live site names the draft it starts:
+// "New post:" isn't part of the name. A title too long for a pull request is cut, not refused.
+func TestRenameIfNewNamesTheDraftAsStartingOneDoes(t *testing.T) {
+	for title, want := range map[string]string{
+		"New post: Spring colours": "Spring colours",
+		strings.Repeat("é", 300):   strings.Repeat("é", 256),
+	} {
+		p := newGHProject(t)
+		p.gh.signedIn = false
+		p.call("POST", "/api/changes", map[string]any{"project": "site"})
+		if s, v := p.call("PATCH", "/api/changes/content%2Fnew-draft", map[string]any{"project": "site", "title": title, "ifNew": true}); s != 200 || v["title"] != want {
+			t.Fatal(title, s, v)
+		}
+	}
+}
+
+// F4.3: a turn that saved names the open draft while it's still called "New draft", and nothing else.
+func TestNameNewDraftNamesTheOpenDraftOnce(t *testing.T) {
+	p := newGHProject(t)
+	p.gh.signedIn = false
+	p.svc.NameNewDraft("site", "Shorter hero") // on content/launch, which has a name
+	if got := must(Active(p.dir)); got.Title != "Launch" {
+		t.Fatal(got)
+	}
+	p.call("POST", "/api/changes", map[string]any{"project": "site"})
+	p.svc.NameNewDraft("site", "Shorter hero")
+	p.svc.NameNewDraft("site", "Now the footer")
+	if got := must(Active(p.dir)); got.Title != "Shorter hero" {
+		t.Fatal(got)
+	}
+	gitCLI(t, p.dir, "checkout", "-q", "main")
+	p.svc.NameNewDraft("site", "On the live site")
+	p.svc.NameNewDraft("nope", "No such project")
+	if got := gitCLI(t, p.dir, "config", "--get-regexp", "orsotitle"); strings.Contains(got, "live site") {
+		t.Fatal(got)
+	}
+}
+
 // F4.3: a deleted draft takes its name with it, so a New draft that gets its branch name is new again.
 func TestANewDraftDoesNotInheritADeletedDraftsName(t *testing.T) {
 	p := newGHProject(t)
@@ -117,6 +155,7 @@ func TestRenameRefusesWhatItCannotName(t *testing.T) {
 		status     int
 	}{
 		{"no title", renameLaunch, map[string]any{"project": "site"}, 400},
+		{"a character no name has", renameLaunch, map[string]any{"project": "site", "title": "a\x00b"}, 400},
 		{"blank title", renameLaunch, map[string]any{"project": "site", "title": " \n "}, 400},
 		{"too long", renameLaunch, map[string]any{"project": "site", "title": strings.Repeat("é", 257)}, 400},
 		{"no project", renameLaunch, map[string]any{"title": "A"}, 400},

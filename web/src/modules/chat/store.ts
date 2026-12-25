@@ -224,30 +224,13 @@ export const useChatStore = defineStore("chat", () => {
     if (activeChatId(projectId) === chatId) newChat(projectId);
   }
 
-  /** What a draft is called after a message, going by the typed words only. */
-  const draftNameFor = (body: string) => chatDraftName(splitAttachments(splitPageContext(body).text).text);
-
-  /** A turn ended on a New draft that has saved edits now: name it after the message that turn answered (F4.3). */
-  async function nameNewDraft(projectId: string, chatId: string) {
-    const changes = useChangesStore();
-    const branch = changes.active?.branch;
-    if (changes.projectId !== projectId || !branch || !changes.isNewDraft(projectId, branch)) return;
-    try {
-      if (!(await daemon.api.changeHasEdits(projectId, branch))) return;
-      const { chunks } = await daemon.api.chatHistory(projectId, chatId);
-      // A follow-up may have been sent already: only what came before the turn's end counts.
-      const answered = chunks.slice(0, chunks.map((c) => c.type).lastIndexOf("turn_end")).reverse();
-      const asked = answered.find((c) => c.type === "user_text");
-      if (asked) await changes.nameNewDraft(projectId, branch, draftNameFor(asked.text));
-    } catch { /* it stays a New draft until the next save */ }
-  }
-
   /**
    * Send a message. On the Live site it starts a draft named after the typed words, and is sent
    * once that exists. `onFail` hears of each failed try, and whether the Live site refused it.
    */
   function sendMessage(projectId: string, chatId: string, body: string, onFail?: (refused: boolean) => void) {
-    return onDraft(projectId, draftNameFor(body), useChangesStore().defaultBranch, async () => {
+    const typed = splitAttachments(splitPageContext(body).text).text;
+    return onDraft(projectId, chatDraftName(typed), useChangesStore().defaultBranch, async () => {
       try { await daemon.api.sendChatMessage(projectId, chatId, body); }
       catch (e) { onFail?.(e instanceof ApiError && e.code === "CHANGE_REQUIRED"); throw e; }
     });
@@ -301,7 +284,6 @@ export const useChatStore = defineStore("chat", () => {
     daemon.on("chat.turn", (e) => {
       clearChatSending(e.projectId, e.chatId);
       void drainBackground(e.projectId, e.chatId);
-      void nameNewDraft(e.projectId, e.chatId);
       if (e.projectId in chats.value) void load(e.projectId);
     }),
   ];

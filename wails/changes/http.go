@@ -332,6 +332,18 @@ func (s *Service) rename(w http.ResponseWriter, r *http.Request) {
 	platform.Reply(w, http.StatusOK, change, err)
 }
 
+// NameNewDraft names the open draft after a chat turn that saved edits on it, if it's still called
+// "New draft". Best effort: a later save names it otherwise.
+func (s *Service) NameNewDraft(project, name string) {
+	p, err := s.Projects.Get(project)
+	if err != nil {
+		return
+	}
+	if active, err := Active(p.Dir); err == nil && active != nil {
+		_, _ = Rename(p.Dir, active.Branch, name, true)
+	}
+}
+
 // pickable: the task PRs the Tasks list offers as remote rows: any head but the project's
 // default branch live, once each.
 func pickable(pulls []TaskPull, live string) []TaskPull {

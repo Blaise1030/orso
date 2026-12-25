@@ -533,7 +533,10 @@ export const useChangesStore = defineStore("changes", () => {
     const id = projectId.value;
     if (!id) throw new Error("No project is open");
     const { title } = await daemon.api.renameChange(id, branch, name);
-    if (projectId.value === id) showName(branch, title);
+    if (projectId.value !== id) return;
+    showName(branch, title);
+    // A list on its way may have been read before the rename.
+    if (listing.value) void list(id).catch(() => undefined);
   }
   /** Whether `branch` is a New draft nothing has named yet, as far as this window knows. */
   function isNewDraft(id: string, branch: string): boolean {
@@ -1090,7 +1093,16 @@ export const useChangesStore = defineStore("changes", () => {
   const offCheckpoint = daemon.on("checkpoint.created", (e) => {
     if (e.projectId === projectId.value && active.value) void refreshEdits();
   });
+  // A turn that saved edits on a New draft had the daemon name it.
+  const offChatTurn = daemon.on("chat.turn", (e) => {
+    const branch = active.value?.branch;
+    if (e.projectId !== projectId.value || !branch || !isNewDraft(e.projectId, branch)) return;
+    void daemon.api.activeChange(e.projectId).then((c) => {
+      if (projectId.value === e.projectId && c.branch === branch && isNewDraft(e.projectId, branch)) showName(branch, c.title);
+    }).catch(() => undefined);
+  });
   onScopeDispose(() => {
+    offChatTurn();
     offDepsInstalling();
     offDevserverStatus();
     offCheckpoint();
@@ -1242,7 +1254,6 @@ export const useChangesStore = defineStore("changes", () => {
     ensureDraft,
     newDraft,
     renameDraft,
-    isNewDraft,
     nameNewDraft,
     switchTo,
     confirmSwitch,
