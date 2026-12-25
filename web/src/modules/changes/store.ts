@@ -649,6 +649,13 @@ export const useChangesStore = defineStore("changes", () => {
     await Promise.all([refreshTreeAndPreview(active.value?.branch ?? defaultBranch.value), list(id).catch(() => undefined)]);
   }
 
+  /** The daemon moved these drafts of `id`: re-read them, and the site's files when the open one moved. */
+  async function draftsMoved(id: string, branches: string[]) {
+    if (projectId.value !== id || !branches.length) return;
+    await Promise.all([load(id), list(id).catch(() => undefined)]);
+    if (projectId.value === id && active.value && branches.includes(active.value.branch)) await refreshTreeAndPreview();
+  }
+
   /** Get latest: pull `main` and merge it into every open change, then refresh every view. */
   async function getLatest(id: string): Promise<ChangesUpdate> {
     updating.value = true;
@@ -1139,6 +1146,7 @@ export const useChangesStore = defineStore("changes", () => {
     cancelSwitch,
     getLatest,
     applyUpdate,
+    draftsMoved,
     followActive,
     loadConflicts,
     openConflict,

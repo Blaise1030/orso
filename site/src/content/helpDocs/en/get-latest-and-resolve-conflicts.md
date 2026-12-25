@@ -7,6 +7,12 @@ order: 4
 
 When other people publish to the same site, your task can fall behind the live site. **Sync with live site** brings their published work into your task.
 
+## When you open a project
+
+When you open a site that's on GitHub, orso brings the live site into your tasks by itself and says **Updated with the latest site changes**. Choose **Undo** in that note to put your tasks back as they were; orso then leaves them until something new is published.
+
+Some tasks are left for you to sync yourself: one that clashes with the live site, one you've sent for review, and the open one if it has unsaved edits or the assistant is working on it.
+
 ## Sync your task
 
 Move the pointer to the bottom edge of the window and choose the task's name to open its menu, then **Sync with live site**. On the live site it's the sync icon button in the same place. orso brings in everything published to the live site since you started your task. Most of the time this happens without any questions. The button isn't shown on a task you picked up from a pull request on a branch orso didn't start; see [Pick up a teammate's task](/help/edit-your-first-page/#pick-up-a-teammates-task).

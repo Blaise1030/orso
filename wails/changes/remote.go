@@ -7,6 +7,7 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"sync"
 	"unicode"
 
 	"github.com/Blaise1030/orso/wails/platform"
@@ -187,7 +188,10 @@ func Push(dir, branch, commit string, env []string) error {
 	if _, err := run(dir, env, "push", "origin", commit+":refs/heads/"+branch); err != nil {
 		return err
 	}
-	_, _ = git(dir, "branch", "--set-upstream-to=origin/"+branch, branch) // -u needs a branch, not a commit
+	// -u needs a branch, not a commit, and --set-upstream-to fails in a single-branch clone, where this
+	// is the only trace of the push (mayBeOnGitHub).
+	_, _ = git(dir, "config", "branch."+branch+".remote", "origin")
+	_, _ = git(dir, "config", "branch."+branch+".merge", "refs/heads/"+branch)
 	return nil
 }
 
@@ -346,6 +350,17 @@ func Cleanup(dir, branch string, pr PRMerge, env []string) (mainUpdated bool, er
 	if fetched && !isAncestor(dir, "refs/heads/"+live, latest) {
 		return false, platform.Conflict("Local " + live + " has commits that aren't on GitHub, so it can't be updated")
 	}
+	l := platform.Lock(dir)
+	l.Lock()
+	unlock := sync.OnceFunc(l.Unlock)
+	defer unlock()
+	// The checks above ran without the lock, and work may have been saved while waiting for it.
+	if err := ensureClean(dir, "cleaning up"); err != nil {
+		return false, err
+	}
+	if !TipIs(dir, branch, tip) {
+		return false, platform.Conflict("This change was just edited — check it, then try again")
+	}
 	original, err := currentBranch(dir)
 	if err != nil {
 		return false, err
@@ -367,10 +382,10 @@ func Cleanup(dir, branch string, pr PRMerge, env []string) (mainUpdated bool, er
 	}
 	// Best effort: delete the merged branch on GitHub too, but only while it is where we last
 	// saw it (a lease), so someone's newer push is never thrown away.
-	if remote {
-		if pushed, err := revParse(dir, "refs/remotes/origin/"+branch); err == nil {
-			_, _ = run(dir, env, "push", "--force-with-lease=refs/heads/"+branch+":"+pushed, "origin", ":refs/heads/"+branch)
-		}
+	pushed, seen := revParse(dir, "refs/remotes/origin/"+branch)
+	unlock() // the push waits on GitHub
+	if remote && seen == nil {
+		_, _ = run(dir, env, "push", "--force-with-lease=refs/heads/"+branch+":"+pushed, "origin", ":refs/heads/"+branch)
 	}
 	return fetched || !remote, nil
 }

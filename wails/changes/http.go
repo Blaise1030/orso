@@ -79,6 +79,7 @@ func (s *Service) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/changes/leave", s.leave)
 	mux.HandleFunc("POST /api/changes/update", s.update)
 	mux.HandleFunc("POST /api/changes/pull-main", s.pullMain)
+	mux.HandleFunc("POST /api/changes/undo-update", s.undoUpdate)
 	mux.HandleFunc("GET /api/changes/sync", s.syncNeeded)
 	mux.HandleFunc("GET /api/changes/live", s.live)
 	mux.HandleFunc("GET /api/changes/conflicts", s.listConflicts)
@@ -944,8 +945,9 @@ func (s *Service) update(w http.ResponseWriter, r *http.Request) {
 	platform.Reply(w, http.StatusOK, res, err)
 }
 
-// POST /api/changes/pull-main {project} → {updated, reason?}: on opening a project, GitHub's
-// default branch fast-forwards the local one, without a checkout.
+// POST /api/changes/pull-main {project} → {updated, reason?, drafts?}: on opening a project,
+// GitHub's default branch fast-forwards the local one, without a checkout, then goes into the
+// drafts that take it cleanly (updateDraftsOnOpen).
 func (s *Service) pullMain(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Project *string `json:"project"`
@@ -958,6 +960,7 @@ func (s *Service) pullMain(w http.ResponseWriter, r *http.Request) {
 	if err == nil {
 		p, err = s.Projects.Get(*req.Project)
 	}
+	deadline := time.Now().Add(pullMainFetchLimit)
 	var env []string
 	if err == nil && p.Repo != "" {
 		env, _ = s.GitHub.GitEnv() // signed out: nil env, so git uses the user's own credentials
@@ -965,6 +968,9 @@ func (s *Service) pullMain(w http.ResponseWriter, r *http.Request) {
 	var res *Pulled
 	if err == nil {
 		res, err = PullMain(p.Dir, env, s.anyRunning(*req.Project))
+	}
+	if err == nil && res.Reason != "no-remote" && res.Reason != "unreachable" {
+		res.Drafts = s.updateDraftsOnOpen(*req.Project, p, deadline)
 	}
 	platform.Reply(w, http.StatusOK, res, err)
 }
