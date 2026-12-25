@@ -435,16 +435,14 @@ describe("ChangesBranchPicker", () => {
       const lw = () => document.body.querySelector<HTMLElement>('[data-branch="content/lw"] [data-testid="change-pr-state"]');
       const retry = () => document.body.querySelector<HTMLElement>('[data-testid="changes-retry"]');
       store.pullsState = "checking";
-      await flushPromises();
-      expect(lw()?.textContent?.trim()).toBe("Checking…");
+      await vi.waitFor(() => expect(lw()?.textContent?.trim()).toBe("Checking…"));
       expect(retry()).toBeNull();
       store.pullsState = "failed";
-      await flushPromises();
-      expect(lw()?.textContent?.trim()).toBe("Unknown");
+      await vi.waitFor(() => expect(lw()?.textContent?.trim()).toBe("Unknown"));
       retry()!.click();
       await flushPromises();
       expect(store.pullsState).toBe("answered");
-      expect(lw()?.textContent?.trim()).toBe("Not shared");
+      await vi.waitFor(() => expect(lw()?.textContent?.trim()).toBe("Not shared"));
       wrapper.unmount();
     });
 
