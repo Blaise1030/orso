@@ -708,7 +708,7 @@ func workflowChanges(paths []string) error {
 	for _, path := range paths {
 		details = append(details, map[string]any{"path": []string{"workflow"}, "message": path})
 	}
-	return platform.Conflict("This draft changes GitHub workflow files. Confirm them before they reach GitHub.").
+	return platform.Conflict("Nothing was sent: the draft changes GitHub workflow files. Share or publish it again to confirm them.").
 		WithReason("workflow_changes").WithDetails(details)
 }
 

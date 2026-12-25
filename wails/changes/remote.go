@@ -101,9 +101,9 @@ func advanceChange(dir, branch, old, target string) error {
 	return AdvanceBranch(dir, branch, old, target)
 }
 
-// unsentWorkflows are the files under .github/workflows that tip, a commit of branch, changes and GitHub doesn't have
-// that way yet: origin/branch doesn't make the same change. A deleted file counts, and a rename is
-// both its names.
+// unsentWorkflows are the files under .github/workflows that tip, a commit of branch, changes and
+// GitHub doesn't have that way yet: they differ from the live branch, and origin/branch doesn't make
+// the same change. A deleted file counts, and a rename is both its names.
 func unsentWorkflows(dir, branch, tip string, env []string) ([]string, error) {
 	shared := "refs/remotes/origin/" + branch
 	// The assistant's git can move origin/<live> in this clone, so ask GitHub where it is.
@@ -114,8 +114,18 @@ func unsentWorkflows(dir, branch, tip string, env []string) ([]string, error) {
 		}
 	}
 	paths, err := draftWorkflows(dir, tip)
-	if err != nil || len(paths) == 0 || !WasPushed(dir, branch) {
-		return paths, err
+	if err != nil || len(paths) == 0 {
+		return nil, err
+	}
+	if ok(dir, "rev-parse", "--verify", "--quiet", live) {
+		differ, err := changedWorkflows(dir, live, tip)
+		if err != nil {
+			return nil, err
+		}
+		paths = slices.DeleteFunc(paths, func(p string) bool { return !slices.Contains(differ, p) })
+	}
+	if !WasPushed(dir, branch) {
+		return paths, nil
 	}
 	sent, err := draftWorkflows(dir, shared)
 	if err != nil {

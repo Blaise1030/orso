@@ -110,7 +110,9 @@ export const useChangesStore = defineStore("changes", () => {
   /** A switch paused for confirmation because a chat turn is running. */
   const pendingSwitch = ref<PendingSwitch | null>(null);
   /** Share or Publish paused: the workflow files the writer must allow first, and their answer. */
-  const pendingWorkflows = ref<{ files: string[]; action: "Share" | "Publish"; answer: (allow: boolean) => void } | null>(null);
+  const pendingWorkflows = ref<{ files: string[]; action: string; answer: (allow: boolean) => void } | null>(null);
+  /** The draft on screen, as `project/branch`, while a dialog there can ask about its workflows. */
+  const workflowDialogOn = ref<string | null>(null);
   /** Share failed with expired/missing auth — show a sign-in prompt. */
   const needsSignIn = ref(false);
   /** PR state / checks / preview URL of the active change; null without a PR. */
@@ -880,16 +882,26 @@ export const useChangesStore = defineStore("changes", () => {
 
   /**
    * Run `send`, and when the daemon says the draft changes workflow files, ask the writer and send
-   * it again if they allow it. Null when they cancel: nothing was pushed.
+   * it again if they allow it. Null when they cancel: nothing was pushed. Off that draft by then,
+   * there is nobody to ask, so the refusal is thrown.
    */
-  async function askingAboutWorkflows<T>(action: "Share" | "Publish", send: (...allow: [true?]) => Promise<T>): Promise<T | null> {
+  async function askingAboutWorkflows<T>(draft: string, action: string, send: (...allow: [true?]) => Promise<T>): Promise<T | null> {
     try {
       return await send();
     } catch (e) {
-      if (!(e instanceof ApiError) || e.reason !== "workflow_changes") throw e;
+      if (!(e instanceof ApiError) || e.reason !== "workflow_changes" || workflowDialogOn.value !== draft) throw e;
       const files = (e.details ?? []).map((d) => d.message);
-      const allowed = await new Promise<boolean>((answer) => (pendingWorkflows.value = { files, action, answer }));
-      pendingWorkflows.value = null;
+      const allowed = await new Promise<boolean>((resolve) => {
+        pendingWorkflows.value?.answer(false); // one question at a time: the newer one wins
+        pendingWorkflows.value = {
+          files,
+          action,
+          answer: (allow) => {
+            pendingWorkflows.value = null;
+            resolve(allow);
+          },
+        };
+      });
       return allowed ? await send(true) : null;
     }
   }
@@ -901,7 +913,7 @@ export const useChangesStore = defineStore("changes", () => {
     needsSignIn.value = false;
     protectionHint.value = null;
     try {
-      const result = await askingAboutWorkflows("Share", (...allow) => daemon.api.shareChange(id, branch, title, ...allow));
+      const result = await askingAboutWorkflows(`${id}/${branch}`, "Send to GitHub", (...allow) => daemon.api.shareChange(id, branch, title, ...allow));
       if (!result) return null;
       projectId.value = id;
       if (result.conflict) {
@@ -1027,7 +1039,7 @@ export const useChangesStore = defineStore("changes", () => {
     publishing.value = true;
     needsSignIn.value = false;
     try {
-      const sent = await askingAboutWorkflows("Publish", async (...allow) => ({ result: await daemon.api.publishChange(id, branch, title, ...allow) }));
+      const sent = await askingAboutWorkflows(`${id}/${branch}`, "Publish", async (...allow) => ({ result: await daemon.api.publishChange(id, branch, title, ...allow) }));
       if (!sent) return "cancelled";
       const { result } = sent;
       projectId.value = id;
@@ -1083,6 +1095,7 @@ export const useChangesStore = defineStore("changes", () => {
     error,
     pendingSwitch,
     pendingWorkflows,
+    workflowDialogOn,
     needsSignIn,
     status,
     deploy,

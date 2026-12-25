@@ -43,7 +43,7 @@ test("Share asks before a workflow change reaches GitHub, and pushes only once c
   expect(orso.github.pullsPosts()).toHaveLength(0);
 
   await sharePreview(page);
-  await dialog.getByRole("button", { name: "Share" }).click();
+  await dialog.getByRole("button", { name: "Send to GitHub" }).click();
   await expectShared(page);
   expect(git(orso.bareRemote, "rev-parse", `refs/heads/${branch}`)).toBe(git(orso.projectDir, "rev-parse", branch));
 });

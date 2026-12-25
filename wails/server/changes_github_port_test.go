@@ -124,7 +124,7 @@ func TestRealGithubHTTPCleanupAsksGithubThroughTheCLIAfterASquashMerge(t *testin
 		t.Fatal(err)
 	}
 	changesCommitFile(t, dir, "launch.md", "launch\n")
-	if err := changes.Push(dir, c.Branch, nil); err != nil {
+	if err := changes.Push(dir, c.Branch, c.Branch, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(gh+".head", []byte(changesGit(t, dir, "rev-parse", c.Branch)), 0o644); err != nil {

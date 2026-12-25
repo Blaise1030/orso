@@ -169,6 +169,10 @@ func TestShareDoesNotAskAboutWorkflowContentAlreadyOnGitHub(t *testing.T) {
 			p.liveGit(t, "mv", deployYML, ".github/workflows/renamed.yml")
 			p.getLatest(t)
 		},
+		"changed on the live branch in the same way": func(t *testing.T, p *ghProject) {
+			p.draftWorkflow(t, "same\n")
+			p.liveWorkflow(t, "same\n")
+		},
 		"beside the workflows folder, not in it": func(t *testing.T, p *ghProject) {
 			os.MkdirAll(filepath.Join(p.dir, ".github/workflows-old"), 0o755)
 			commitFile(t, p.dir, ".github/workflows-old/x.yml", "x\n", "old")

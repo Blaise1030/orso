@@ -91,7 +91,7 @@ test("a finished combine with a workflow change isn't pushed until Share is conf
   const dialog = page.getByTestId("workflow-changes");
   await expect(dialog).toContainText(".github/workflows/deploy.yml");
   expect(git(orso.bareRemote, ["rev-parse", `refs/heads/${branch}`])).toBe(before);
-  await dialog.getByRole("button", { name: "Share" }).click();
+  await dialog.getByRole("button", { name: "Send to GitHub" }).click();
   await expect.poll(() => git(orso.bareRemote, ["rev-parse", `refs/heads/${branch}`])).toBe(git(orso.projectDir, ["rev-parse", branch]));
 });
 

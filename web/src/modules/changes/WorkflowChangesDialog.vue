@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, watch } from "vue";
+import { computed, onBeforeUnmount, watch } from "vue";
 import type { ModalProps } from "@nuxt/ui";
 import UButton from "@nuxt/ui/components/Button.vue";
 import UModal from "@nuxt/ui/components/Modal.vue";
@@ -11,9 +11,19 @@ const store = useChangesStore();
 const content = { "data-testid": "workflow-changes" } as ModalProps["content"];
 
 const cancel = () => store.pendingWorkflows?.answer(false);
-// Leaving the project is a Cancel: Share would otherwise wait for an answer forever.
-watch(() => props.projectId, cancel);
-onBeforeUnmount(cancel);
+const draft = computed(() => (store.active ? `${props.projectId}/${store.active.branch}` : null));
+// Leaving the draft is a Cancel: the dialog must never ask about one that isn't on screen.
+watch(draft, (now) => {
+  cancel();
+  store.workflowDialogOn = now;
+}, { immediate: true });
+onBeforeUnmount(() => {
+  cancel();
+  if (store.workflowDialogOn === draft.value) store.workflowDialogOn = null;
+});
+
+/** Control and text-direction characters can make one file name look like another. */
+const visible = (file: string) => file.replace(/[\p{Cc}\p{Cf}]/gu, (c) => `\\u{${c.codePointAt(0)!.toString(16)}}`);
 </script>
 
 <template>
@@ -27,7 +37,7 @@ onBeforeUnmount(cancel);
   >
     <template v-if="store.pendingWorkflows" #body>
       <ul class="list-disc space-y-1 pl-5 font-mono text-sm break-all">
-        <li v-for="file in store.pendingWorkflows.files" :key="file">{{ file }}</li>
+        <li v-for="file in store.pendingWorkflows.files" :key="file">{{ visible(file) }}</li>
       </ul>
     </template>
     <template v-if="store.pendingWorkflows" #footer>

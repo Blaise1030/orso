@@ -595,6 +595,72 @@ describe("TaskActions on a draft that changes a workflow", () => {
     expect(markChangeReady).not.toHaveBeenCalled();
   });
 
+  /** A Share whose refusal arrives only when `refuse` is called. */
+  function slowRefusal() {
+    let refuse!: () => void;
+    const shareChange = vi.fn(
+      (_project: string, _branch: string, _title?: string, _allowWorkflows?: boolean) =>
+        new Promise((_resolve, reject) => {
+          refuse = () =>
+            reject(new ApiError("CONFLICT", "Workflow files changed.", 409, {
+              reason: "workflow_changes",
+              details: [{ path: ["workflow"], message: FILE }],
+            }));
+        }),
+    );
+    return { shareChange, refuse: () => refuse() };
+  }
+
+  it.each([
+    ["another draft", async (_w: { setProps: (p: object) => Promise<void> }, store: ReturnType<typeof useChangesStore>) => {
+      store.active = { branch: "content/other", title: "Other" };
+    }],
+    ["another project", async (w: { setProps: (p: object) => Promise<void> }) => w.setProps({ projectId: "other" })],
+    ["a page without the task's menu", async (w: { unmount: () => void }) => w.unmount()],
+  ] as [string, (w: never, store: ReturnType<typeof useChangesStore>) => Promise<void>][])(
+    "asks nothing and says so when the writer moved to %s before the answer",
+    async (_where, move) => {
+      const { shareChange, refuse } = slowRefusal();
+      const { wrapper, store } = await mountActions(task, null, { api: { shareChange } });
+      vi.mocked(toast.error).mockClear();
+      await openMenu(wrapper);
+      await click("share-preview");
+      await move(wrapper as never, store);
+      await flushPromises();
+      refuse();
+      await flushPromises();
+      expect(dialog().exists()).toBe(false);
+      expect(toast.error).toHaveBeenCalledWith("Workflow files changed.");
+      expect(store.sharing).toBe(false);
+      expect(shareChange).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it("a second question cancels the first, so neither action stays stuck", async () => {
+    const shareChange = refusedUntilAllowed(SHARED);
+    const publishChange = refusedUntilAllowed(null);
+    const { store } = await mountActions(task, pr("draft"), { api: { shareChange, publishChange } });
+    void store.publish("site", "content/pricing");
+    void store.share("site", "content/pricing");
+    await flushPromises();
+    await click("workflow-changes-cancel");
+    expect(dialog().exists()).toBe(false);
+    expect([store.publishing, store.sharing]).toEqual([false, false]);
+  });
+
+  it("shows hidden characters in a file name", async () => {
+    const shareChange = vi.fn(async () => {
+      throw new ApiError("CONFLICT", "Workflow files changed.", 409, {
+        reason: "workflow_changes",
+        details: [{ path: ["workflow"], message: ".github/workflows/a\u202Elmy.yml" }],
+      });
+    });
+    const { wrapper } = await mountActions(task, null, { api: { shareChange } });
+    await openMenu(wrapper);
+    await click("share-preview");
+    expect(dialog().text()).toContain(".github/workflows/a\\u{202e}lmy.yml");
+  });
+
   it("leaving the project while it asks counts as Cancel", async () => {
     const shareChange = refusedUntilAllowed(SHARED);
     const { wrapper, store } = await mountActions(task, null, { api: { shareChange } });
