@@ -39,6 +39,7 @@ const pr = (state: PrStatus["state"], extra: Partial<PrStatus> = {}): PrStatus =
   number: 7, url: "https://github.com/acme/site/pull/7", state, checks: "failing", previewUrl: "https://pr-7.site.test",
   mergeable: true, mergeableState: "clean", upToDate: false, ...extra,
 });
+const DIFF = "diff --git a/x.md b/x.md\n--- a/x.md\n+++ b/x.md\n@@ -1 +1 @@\n-old\n+new\n";
 const session = {
   id: "s1", projectId: "site", branch: active.branch, tip: "a", incoming: "b", base: "c", choices: {},
   files: [{ path: "src/hero.mdx", binary: false, oursOid: "d", theirsOid: "e", baseOid: "f", patch: "--- a/x\n+++ b/x\n@@ -1 +1 @@\n-old\n+new\n" }],
@@ -64,7 +65,11 @@ enableAutoUnmount(afterEach);
 
 const body = () => new DOMWrapper(document.body);
 async function draw(component: Component, props: Record<string, unknown> = {}) {
-  mount({ render: () => h(TooltipProvider, null, () => h(component, { projectId: "site", repo: "acme/site", ...props })) }, { attachTo: document.body });
+  mount({ render: () => h(TooltipProvider, null, () => h(component, { projectId: "site", repo: "acme/site", ...props })) }, {
+    attachTo: document.body,
+    // A real tooltip draws its text only on hover; this one always has it, for readText.
+    global: { stubs: { UTooltip: { props: ["text"], template: `<div :data-tooltip="text"><slot /></div>` } } },
+  });
   await flushPromises();
 }
 async function open(testid: string) {
@@ -112,8 +117,12 @@ const states: [name: string, shows: string, draw: () => Promise<unknown>][] = [
   ["the clean up button", "Clean up", async () => { onDraft(pr("merged")); await draw(CleanupChangeButton); }],
   ["the protection hint", "Branch settings", async () => { onDraft().protectionHint = protectionHint; await draw(ProtectionHint); }],
   ["the sync button", "ync", async () => { await draw(GetLatestButton); }],
-  ["the Changes page on a draft", "No changes from the live site", async () => { onDraft(); await draw(ChangesPage); }],
-  ["the Changes page on the live site", "No changes from the live site", async () => { await draw(ChangesPage); }],
+  ["the Changes page with edits", "1 file changed", async () => {
+    onDraft();
+    Object.assign((d.daemon as { api: object }).api, { branchDiff: async () => ({ base: "origin/main", branch: active.branch, diff: DIFF }) });
+    await draw(ChangesPage);
+  }],
+  ["the Changes page with nothing changed", "No changes from the live site", async () => { await draw(ChangesPage); }],
   ["the conflict page while stopping", "Yes, stop", async () => { await useChangesStore().openConflict("site", "s1"); await draw(ConflictView); await click("abandon-conflict"); }],
   ["the delete dialog", "Delete “Pricing refresh”?", async () => { onDraft(pr("open")); await draw(DeleteChangeDialog, { change: { ...active, prState: "open" } }); }],
   ["the rename dialog", "Draft name", async () => { await draw(RenameDraftDialog, { change: active }); }],
@@ -121,8 +130,8 @@ const states: [name: string, shows: string, draw: () => Promise<unknown>][] = [
     useChangesStore().pendingSwitch = { projectId: "site", branch: null, fromTitle: "Pricing refresh", toTitle: "Hero" };
     await draw(ConfirmSwitchDialog);
   }],
-  ["the pull request title sheet", "Publish", async () => { await draw(PrTitleSheet, { open: true, name: "Pricing refresh", action: "Publish" }); }],
-  ["the workflow question", "deploy.yml", async () => {
+  ["the pull request title sheet", "Reviewers see this title", async () => { await draw(PrTitleSheet, { open: true, name: "Pricing refresh", action: "Publish" }); }],
+  ["the workflow question", "changes what GitHub runs", async () => {
     onDraft().pendingWorkflows = { files: [".github/workflows/deploy.yml"], action: "Share preview", answer: () => {} };
     await draw(WorkflowChangesDialog);
   }],

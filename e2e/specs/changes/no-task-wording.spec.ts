@@ -63,6 +63,10 @@ test("nothing a writer opens says task, and a draft post keeps its Draft badge",
   git(projectDir, ["commit", "-q", "-m", "Launch"]);
   await page.reload();
   await expect(page.getByTestId("active-change")).toHaveText("Launch week", { timeout: 60_000 });
+  await openPrMenu(page);
+  await expect(page.getByRole("menu")).toContainText("Switch draft…");
+  await expectNoTask(page);
+  await page.keyboard.press("Escape");
   await sharePreview(page);
   await expectShared(page);
   await openPrMenu(page);

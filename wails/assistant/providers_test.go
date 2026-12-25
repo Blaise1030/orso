@@ -108,7 +108,7 @@ func TestGuideSaysDraftsStartOnTheirOwn(t *testing.T) {
 		t.Error("the git guide doesn't rule out asking the person to start a draft")
 	}
 	rest := strings.ReplaceAll(g, never, "")
-	if m := regexp.MustCompile(`(?i)ask the person to (create|start|make)[^.]*`).FindString(rest); m != "" {
+	if m := regexp.MustCompile(`(?i)\b(ask|tell|have|let) (them|the (person|writer|user)) (to )?(create|start|make|open|(choose|click|press|pick) New draft)\b[^.]*`).FindString(rest); m != "" {
 		t.Errorf("the guide has the assistant say: %q", m)
 	}
 }

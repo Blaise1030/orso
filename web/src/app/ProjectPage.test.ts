@@ -258,8 +258,8 @@ describe("ProjectPage", () => {
 
   it("toasts checkpoint.blocked for the open project", async () => {
     await mountAt("/p/a");
-    h.daemon.emit({ type: "checkpoint.blocked", projectId: "a", reason: "Start a task first" });
-    expect(h.toastError).toHaveBeenCalledWith("Start a task first");
+    h.daemon.emit({ type: "checkpoint.blocked", projectId: "a", reason: "Start a draft first" });
+    expect(h.toastError).toHaveBeenCalledWith("Start a draft first");
   });
 
   it("ignores checkpoint.blocked for another project", async () => {
@@ -537,7 +537,7 @@ describe("project shortcuts", () => {
 });
 
 it("says draft, never task, on the live site and on a draft, with the real draft controls (F8.1)", async () => {
-  const real = { ChangesBranchPicker: false, GetLatestButton: false, TaskActions: false };
+  const real = { ChangesBranchPicker: false, GetLatestButton: false, TaskActions: false, ProjectPageHeading: false };
   const w = await mountAt("/p/a/preview", { listChanges: vi.fn(async () => ({ changes: [], defaultBranch: "main" })) }, real);
   expect(readText(w.element.parentElement!)).toContain("main");
   expect(readText(w.element.parentElement!)).not.toMatch(/task/i);
@@ -545,4 +545,13 @@ it("says draft, never task, on the live site and on a draft, with the real draft
   await flushPromises();
   expect(readText(w.element.parentElement!)).toContain("Pricing refresh");
   expect(readText(w.element.parentElement!)).not.toMatch(/task/i);
+});
+
+it.each(["/p/a/preview", "/p/a/review", "/p/a/history", "/p/a/plugins"])("says nothing about tasks on %s, nor while Git downloads (F8.1)", async (path) => {
+  const w = await mountAt(path, {}, { ProjectPageHeading: false });
+  expect(w.find("[data-testid='workspace']").exists()).toBe(true);
+  expect(readText(w.element.parentElement!)).not.toMatch(/task/i);
+  const waiting = await mountAt(path, gitDownloading(40), { ProjectPageHeading: false });
+  expect(readText(waiting.element.parentElement!)).toContain("Downloading Git…");
+  expect(readText(waiting.element.parentElement!)).not.toMatch(/task/i);
 });

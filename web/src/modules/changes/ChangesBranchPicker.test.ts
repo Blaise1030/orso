@@ -581,7 +581,7 @@ describe("ChangesBranchPicker", () => {
 
     it("keeps the dialog open and reports a refusal", async () => {
       const refuse = vi.fn(async () => {
-        throw new Error("You don't have permission to close this task's pull request");
+        throw new Error("You don't have permission to close this draft's pull request");
       });
       const { store, wrapper } = mountWithChanges(refuse);
       await openMenu(wrapper);
@@ -589,7 +589,7 @@ describe("ChangesBranchPicker", () => {
       await flushPromises();
       document.body.querySelector<HTMLElement>('[data-testid="delete-change-confirm"]')!.click();
       await flushPromises();
-      expect(h.toastError).toHaveBeenCalledWith("You don't have permission to close this task's pull request");
+      expect(h.toastError).toHaveBeenCalledWith("You don't have permission to close this draft's pull request");
       expect(document.body.querySelector('[data-testid="delete-change"]')).not.toBeNull();
       expect(store.items.map((c) => c.branch)).toContain("content/draft");
     });

@@ -11,7 +11,7 @@ import CoachMarks, { type CoachStep } from "./CoachMarks.vue";
 enableAutoUnmount(afterEach);
 
 const STEPS: CoachStep[] = [
-  { anchors: ['[data-testid="a"]'], title: "Edits happen on a task", body: "one" },
+  { anchors: ['[data-testid="a"]'], title: "Your edits go on a draft", body: "one" },
   { anchors: ['[data-testid="missing"]'], title: "Not on screen", body: "skipped" },
   { anchors: ['[data-testid="b"]'], title: "Review, then publish", body: "three" },
 ];
@@ -46,7 +46,7 @@ const click = async (id: string) => { (document.querySelector(`[data-testid="${i
 describe("CoachMarks", () => {
   it("walks the steps on screen, skipping missing ones, and is not shown again", async () => {
     await start();
-    expect(card()?.textContent).toContain("Edits happen on a task");
+    expect(card()?.textContent).toContain("Your edits go on a draft");
     expect(card()?.textContent).toContain("1 of 2");
     await click("coach-next");
     expect(card()?.textContent).toContain("Review, then publish");
@@ -68,7 +68,7 @@ describe("CoachMarks", () => {
     (w.vm as unknown as { start(): void }).start();
     vi.advanceTimersByTime(700);
     await flushPromises();
-    expect(card()?.textContent).toContain("Edits happen on a task");
+    expect(card()?.textContent).toContain("Your edits go on a draft");
   });
 
   it("can be skipped", async () => {

@@ -318,7 +318,7 @@ it("writes the Reviews / Drafts key the Ctrl way outside macOS (F3.1)", async ()
 
 it.each(["/p/site/preview", "/p/site/review"])("says nothing about tasks on %s (F8.1)", async (path) => {
   const { w } = await setup(path, 2);
-  if (w.find('[data-testid="rail-tabs"]').exists()) await openMenu(w);
+  if (path.endsWith("/preview")) await openMenu(w);
   const text = readText();
   expect(text).toContain("Drafts");
   expect(text).not.toMatch(/task/i);
