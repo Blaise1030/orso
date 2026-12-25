@@ -138,14 +138,15 @@ func (s *Service) starter() (*Starter, error) {
 }
 
 func (s *Service) save(req saveRequest) (*Doc, error) {
-	root, err := s.root(*req.Project)
+	p, err := s.Projects.Get(*req.Project)
 	if err != nil {
 		return nil, err
 	}
+	root := p.Dir
 	lock, _ := s.locks.LoadOrStore(root, &sync.Mutex{})
 	lock.(*sync.Mutex).Lock()
 	defer lock.(*sync.Mutex).Unlock()
-	if err := requireContentChange(root, *req.Branch); err != nil {
+	if _, err := changes.RequireOpened(root, p.Repo, *req.Branch); err != nil {
 		return nil, err
 	}
 	tokens, err := tokensFromJSON(req.Tokens)
@@ -446,22 +447,6 @@ func writeAtomic(target string, data []byte, mode fs.FileMode) error {
 	if err != nil {
 		_ = os.Remove(tmp)
 		return platform.FromIO(err)
-	}
-	return nil
-}
-
-// requireContentChange: content edits need an active change, and it must be the branch the
-// editor opened.
-func requireContentChange(root, opened string) error {
-	active, err := changes.Active(root)
-	if err != nil {
-		return err
-	}
-	if active == nil {
-		return platform.ChangeRequired("Start a change first — the live site can't be edited directly")
-	}
-	if active.Branch != opened {
-		return platform.Conflict(fmt.Sprintf("The project is now on %s; the entry was opened on %s", active.Branch, opened)).WithReason("branch_changed")
 	}
 	return nil
 }
