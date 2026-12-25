@@ -106,6 +106,25 @@ describe("newDraft", () => {
     expect(useDesignStore().draftBody).toBe("Body");
   });
 
+  it("creates a new entry that was never saved on the draft it leaves (F3.2)", async () => {
+    // Like the daemon: a create for any branch but the one checked out is refused.
+    const createContentEntry = async (c: { branch: string; fields: { title: string } }) => {
+      if (c.branch !== branch) throw new ApiError("CONFLICT", "The project moved to another branch", 409, { reason: "branch_changed" });
+      calls.push(`new entry ${c.fields.title} on ${c.branch}`);
+      return entry(c.fields.title);
+    };
+    const store = setup(A, { createContentEntry });
+    const content = useContentStore();
+    await content.open("site");
+    await content.selectCollection("blog");
+    content.startCreate("blog");
+    content.draftFields = { title: "Fresh" };
+    expect(content.creating).toBe(true);
+    await store.newDraft();
+    expect(calls).toEqual(["new entry Fresh on content/a", 'create "" in site']);
+    expect(store.active).toEqual(NEW);
+  });
+
   it("waits for a save already on its way instead of sending it twice", async () => {
     let finish!: () => void;
     const updateContentEntry = vi.fn(() => new Promise((r) => { finish = () => r(entry("Typed")); }));
