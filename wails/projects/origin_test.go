@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // F1.1, F1.2: the repo is read from origin, parsed against the GitHub git URL.
@@ -19,6 +20,20 @@ func TestOriginRepoParsesGitHubOriginsAndRejectsTheRest(t *testing.T) {
 		{"base with trailing slash", "https://github.com/", "https://github.com/owner/name.git", "owner/name"},
 		{"ssh with .git", "https://github.com", "git@github.com:owner/name.git", "owner/name"},
 		{"ssh without .git", "https://github.com", "git@github.com:owner/name", "owner/name"},
+		{"ssh url", "https://github.com", "ssh://git@github.com/owner/name.git", "owner/name"},
+		{"ssh url without .git", "https://github.com", "ssh://git@github.com/owner/name", "owner/name"},
+		{"ssh url with a port", "https://github.com", "ssh://git@github.com:22/owner/name.git", "owner/name"},
+		{"ssh over the https port", "https://github.com", "ssh://git@ssh.github.com:443/owner/name.git", "owner/name"},
+		{"ssh without a user", "https://github.com", "github.com:owner/name.git", "owner/name"},
+		{"ssh with a slash first", "https://github.com", "git@github.com:/owner/name.git", "owner/name"},
+		{"https with a user", "https://github.com", "https://ada@github.com/owner/name.git", "owner/name"},
+		{"https with a token", "https://github.com", "https://ada:secret@github.com/owner/name", "owner/name"},
+		{"host in capitals", "https://github.com", "https://GitHub.com/owner/name.git", "owner/name"},
+		{"trailing slash", "https://github.com", "https://github.com/owner/name/", "owner/name"},
+		{"ssh url elsewhere", "https://github.com", "ssh://git@gitlab.com/owner/name.git", ""},
+		{"github as the user", "https://github.com", "https://github.com@evil.example/owner/name.git", ""},
+		{"ssh url against a file base", "file:///tmp/git", "ssh://git@github.com/owner/name.git", ""},
+		{"another port on the host", "http://127.0.0.1:4000", "http://127.0.0.1:5000/owner/name.git", ""},
 		{"file base", "file:///tmp/git", "file:///tmp/git/owner/name.git", "owner/name"},
 		{"file base without .git", "file:///tmp/git", "file:///tmp/git/owner/name", "owner/name"},
 		{"ssh against a file base", "file:///tmp/git", "git@github.com:owner/name.git", ""},
@@ -35,6 +50,7 @@ func TestOriginRepoParsesGitHubOriginsAndRejectsTheRest(t *testing.T) {
 		{"escaped slash in name", "https://github.com", "https://github.com/owner/na%2Fme.git", ""},
 		{"dots and dashes", "https://github.com", "https://github.com/my-org/my.site_1.git", "my-org/my.site_1"},
 	}
+	fakeSSH(t, "exit 1") // the machine's own ssh config must not answer
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			dir := t.TempDir()
@@ -44,6 +60,58 @@ func TestOriginRepoParsesGitHubOriginsAndRejectsTheRest(t *testing.T) {
 				t.Fatalf("originRepo(%q against %q) = %q, want %q", c.origin, c.gitURL, got, c.want)
 			}
 		})
+	}
+}
+
+// fakeSSH puts an ssh that runs script first on PATH.
+func fakeSSH(t *testing.T, script string) {
+	t.Helper()
+	bin := t.TempDir()
+	if err := os.WriteFile(filepath.Join(bin, "ssh"), []byte("#!/bin/sh\n"+script+"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+}
+
+// An SSH host alias is whatever the user's ssh config says it is.
+func TestOriginRepoFollowsAnSSHAlias(t *testing.T) {
+	ran := filepath.Join(t.TempDir(), "ran")
+	fakeSSH(t, `echo "$@" >> '`+ran+`'
+case "$2" in
+  github-work|github.com-work) echo "user git"; echo "hostname github.com" ;;
+  gh443) echo "hostname ssh.github.com"; echo "port 443" ;;
+  slow) exec sleep 30 ;;
+  *) echo "hostname $2" ;;
+esac`)
+	for origin, want := range map[string]string{
+		"git@github-work:owner/name.git":       "owner/name",
+		"git@github.com-work:owner/name.git":   "owner/name",
+		"ssh://git@github-work/owner/name.git": "owner/name",
+		"gh443:owner/name.git":                 "owner/name",
+		"git@gitlab.com:owner/name.git":        "",
+		"git@slow:owner/name.git":              "",
+	} {
+		dir := t.TempDir()
+		gitCLI(t, dir, "init", "-q")
+		gitCLI(t, dir, "remote", "add", "origin", origin)
+		start := time.Now()
+		if got := originRepo(dir, "https://github.com"); got != want {
+			t.Errorf("originRepo(%q) = %q, want %q", origin, got, want)
+		}
+		if took := time.Since(start); took > 5*time.Second {
+			t.Errorf("%s took %s", origin, took)
+		}
+	}
+	// Never an option, never for a plain GitHub address or a local path.
+	os.Remove(ran)
+	for _, origin := range []string{"-oProxyCommand=x:owner/name.git", "ssh://-oProxyCommand=x/owner/name", "git@github.com:owner/name.git", "/srv/a:b/name.git", "https://gitlab.com/owner/name.git"} {
+		dir := t.TempDir()
+		gitCLI(t, dir, "init", "-q")
+		gitCLI(t, dir, "config", "remote.origin.url", origin)
+		originRepo(dir, "https://github.com")
+	}
+	if b, err := os.ReadFile(ran); err == nil {
+		t.Fatalf("ssh was asked: %s", b)
 	}
 }
 
