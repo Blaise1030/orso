@@ -1687,6 +1687,22 @@ describe("ChatPanel", () => {
       expect(w.findAll("[data-testid='chat-queued-item']")).toHaveLength(0);
     });
 
+    it("a message queued in another chat starts a draft and is sent once", async () => {
+      const w = await mountPanel();
+      await send(w, "first");
+      const id = useChatStore().activeChatId("p1")!;
+      await typeIntoPrompt(w, PROMPT);
+      await w.get("[data-testid='chat-queue']").trigger("click");
+      useChatStore().newChat("p1");
+      await flushPromises();
+      liveSite = refused;
+      finish(id, [{ type: "turn_end", session_id: "s", stop_reason: "end_turn" }]);
+      await vi.waitFor(() => expect(messagePosts()).toHaveLength(3));
+      expect(createdDrafts()).toEqual([{ project: "p1", title: "Make the homepage hero shorter and…" }]);
+      expect(histories[id]!.chunks.filter((c) => c.type === "user_text").map((c) => splitPageContext(String(c.text)).text)).toEqual(["first", PROMPT]);
+      expect(useChatStore().isQueuePaused("p1", id)).toBe(false);
+    });
+
     it("names the draft from the typed words, not the page context or attached files around them", async () => {
       liveSite = refused;
       const w = await mountPanel();
@@ -1706,6 +1722,21 @@ describe("ChatPanel", () => {
       expect(w.get("[data-testid='chat-error']").text()).toBe("Couldn't reach GitHub");
       expect(promptText(w)).toBe(PROMPT);
       expect(messagePosts()).toHaveLength(1);
+    });
+
+    it("a message whose draft can't start goes back above what was typed since", async () => {
+      liveSite = refused;
+      draftFailure = json({ error: { code: "UNKNOWN", message: "Couldn't reach GitHub" } }, 500);
+      const w = await mountPanel();
+      let release!: () => void;
+      messageGate = new Promise<void>((resolve) => { release = resolve; });
+      await send(w, PROMPT);
+      await vi.waitFor(() => expect(messagePosts()).toHaveLength(1));
+      await typeIntoPrompt(w, "And the footer");
+      release();
+      await vi.waitFor(() => expect(w.find("[data-testid='chat-error']").exists()).toBe(true));
+      const id = useChatStore().activeChatId("p1")!;
+      expect(useChatStore().draft("p1", id)).toBe(`${PROMPT}\n\nAnd the footer`);
     });
 
     it("a queued message whose draft can't start stays in the queue only", async () => {

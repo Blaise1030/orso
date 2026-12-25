@@ -4,7 +4,7 @@ import { useRoute } from "vue-router";
 import type { UIMessage } from "ai";
 import { toast } from "@/lib/toast";
 import { errorMessage } from "@orso/utils";
-import { ApiError, GIT_WAITING, mapErrorResponse } from "@/core/api";
+import { GIT_WAITING, mapErrorResponse } from "@/core/api";
 import { useDaemon } from "@/core/daemon";
 import type { ChatHistory as ChatHistoryData, UiChunk } from "@/core/types";
 import UAlert from "@nuxt/ui/components/Alert.vue";
@@ -16,7 +16,7 @@ import UIcon from "@nuxt/ui/components/Icon.vue";
 import UChatShimmer from "@nuxt/ui/components/ChatShimmer.vue";
 import { useProjectsStore } from "@/modules/projects";
 import { useAssistantStore, openAssistantSetup } from "@/modules/assistant";
-import { chatDraftName, onDraft, useChangesStore } from "@/modules/changes";
+import { useChangesStore } from "@/modules/changes";
 import { useAgentProvidersStore } from "@/modules/chat/providers";
 import { DEVICE_WIDTH } from "@/components/ui/browser-frame";
 import { usePreviewStore } from "@/modules/preview";
@@ -28,7 +28,7 @@ import ChatQuestion from "./ChatQuestion.vue";
 import ChatHistory from "./ChatHistory.vue";
 import ChatMessage from "./ChatMessage.vue";
 import ChatTranscript from "./ChatTranscript.vue";
-import { attachmentMessage, splitAttachments } from "./attachments";
+import { attachmentMessage } from "./attachments";
 import { createTranscript, type Transcript } from "./chunks";
 import {
   clearStickyPageContext,
@@ -635,12 +635,7 @@ async function sendNow(text: string): Promise<boolean> {
       ];
       clampWindow();
     }
-    // On the Live site the message starts a draft named after it, and is sent once that exists.
-    const typed = splitAttachments(splitPageContext(trimmed).text).text;
-    await onDraft(props.projectId, chatDraftName(typed), changes.defaultBranch, async () => {
-      try { await daemon.api.sendChatMessage(props.projectId, id, trimmed); }
-      catch (e) { refused = e instanceof ApiError && e.code === "CHANGE_REQUIRED"; throw e; }
-    });
+    await store.sendMessage(props.projectId, id, trimmed, (byLiveSite) => { refused = byLiveSite; });
     // A chat is created by its first message; refresh the list so the new session
     // shows (with its title and running mark) before the turn ends.
     void store.load(props.projectId);
@@ -652,8 +647,11 @@ async function sendNow(text: string): Promise<boolean> {
       const message = errorMessage(e);
       errorText.value = mapErrorResponse(0, message, message).message;
     }
-    // Put a refused prompt back so the writer can try again; a queued one goes back to the queue.
-    if (refused && !fromQueue && !store.draft(props.projectId, id)) store.setDraft(props.projectId, id, splitPageContext(trimmed).text);
+    // Put a refused prompt back, above anything typed since; a queued one goes back to the queue.
+    if (refused && !fromQueue) {
+      const typed = store.draft(props.projectId, id);
+      store.setDraft(props.projectId, id, [splitPageContext(trimmed).text, typed].filter(Boolean).join("\n\n"));
+    }
     if (id && store.queued[props.projectId]?.[id]?.length) store.setQueuePaused(props.projectId, id, true);
     return false;
   } finally {
