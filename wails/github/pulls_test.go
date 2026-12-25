@@ -391,6 +391,28 @@ func TestDeployIsUnknownWithoutADeployCheck(t *testing.T) {
 	}
 }
 
+// F3.3: the Astro starter's run without Cloudflare secrets (its "cloudflare" job passes, "deploy"
+// is skipped) deployed nothing, so it isn't live.
+func TestDeployIsNotSetUpWhenEveryDeployCheckWasSkipped(t *testing.T) {
+	skipped, passed := named("deploy", "completed", "skipped"), named("deploy preview", "completed", "success")
+	for _, c := range []struct {
+		name string
+		runs []apiCheckRun
+		want DeployState
+	}{
+		{"skipped beside a passing secrets check", []apiCheckRun{named("cloudflare", "completed", "success"), skipped}, "not_set_up"},
+		{"every deploy skipped", []apiCheckRun{skipped, named("publish", "completed", "skipped")}, "not_set_up"},
+		{"skipped then passed", []apiCheckRun{skipped, passed}, "live"},
+		{"passed then skipped", []apiCheckRun{passed, skipped}, "live"},
+		{"skipped and running", []apiCheckRun{skipped, named("release", "in_progress")}, "building"},
+		{"skipped and failed", []apiCheckRun{skipped, named("release", "completed", "failure")}, "failed"},
+	} {
+		if got := deployStateOf(c.runs); got != c.want {
+			t.Errorf("%s: %s, want %s", c.name, got, c.want)
+		}
+	}
+}
+
 type write struct {
 	method, path string
 	body         obj

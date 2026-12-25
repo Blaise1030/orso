@@ -353,7 +353,8 @@ func TestPathsAreOneLineAndRooted(t *testing.T) {
 
 func TestPreviewStatePrefersADeploymentThenTheDeployCheck(t *testing.T) {
 	if previewState(ptr("https://x"), "failed") != "ready" || previewState(nil, "building") != "deploying" ||
-		previewState(nil, "failed") != "failed" || previewState(nil, "live") != "none" || previewState(nil, "unknown") != "none" {
+		previewState(nil, "failed") != "failed" || previewState(nil, "live") != "none" || previewState(nil, "unknown") != "none" ||
+		previewState(nil, "not_set_up") != "none" {
 		t.Fatal()
 	}
 }

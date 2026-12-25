@@ -1554,6 +1554,40 @@ describe("changes store deploy tracking", () => {
     }
   });
 
+  // F3.3: the deploy was skipped because no host is connected, so nothing went live.
+  it("says the site isn't connected to a host when its deploy was skipped, with the help article", async () => {
+    vi.useFakeTimers();
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    const deployStatus = vi.fn(async () => ({ state: "not_set_up" }));
+    const store = deployStore({ deployStatus });
+    store.active = { branch: "content/lw", title: "LW" };
+    try {
+      await store.publish("site", "content/lw");
+      store.stopStatusPolling();
+      await vi.advanceTimersByTimeAsync(DEPLOY_POLL_MS);
+      expect(h.toastInfo).toHaveBeenCalledWith(
+        "Published, but this site isn't connected to a host yet.",
+        expect.objectContaining({ id: "orso-deploy" }),
+      );
+      expect(h.toastSuccess).not.toHaveBeenCalled();
+      expect(h.toastError).not.toHaveBeenCalled();
+      expect(store.deploy).toBe("not_set_up");
+
+      h.toastInfo.mock.calls[0]![1].actions[0].onClick();
+      expect(open).toHaveBeenCalledWith(
+        "https://projectorso.cc/help/publish-to-cloudflare/",
+        "_blank",
+        "noopener,noreferrer",
+      );
+
+      // Settled: no timer keeps asking GitHub.
+      await vi.advanceTimersByTimeAsync(DEPLOY_POLL_MS * 3);
+      expect(deployStatus).toHaveBeenCalledTimes(1);
+    } finally {
+      store.stopDeployTracking();
+    }
+  });
+
   it("gives up on a deploy that never reports, without claiming it shipped", async () => {
     vi.useFakeTimers();
     const deployStatus = vi.fn(async () => ({ state: "unknown" }));

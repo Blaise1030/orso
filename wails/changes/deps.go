@@ -23,6 +23,7 @@ const (
 	DeployBuilding = "building"
 	DeployLive     = "live"
 	DeployFailed   = "failed"
+	DeployNotSetUp = "not_set_up"
 )
 
 // BranchProtection is whether main has a protection rule (src/github BranchProtection).

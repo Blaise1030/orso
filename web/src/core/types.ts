@@ -264,8 +264,8 @@ export interface PrStatus {
   sentBack?: { reviewer: string; comment: string } | null;
 }
 
-/** Whether the deploy a publish set off has shipped. */
-export type DeployState = "unknown" | "building" | "live" | "failed";
+/** Whether the deploy a publish set off has shipped; `not_set_up` when every deploy check was skipped. */
+export type DeployState = "unknown" | "building" | "live" | "failed" | "not_set_up";
 
 /** `state` of `GET /api/projects/{id}/deploy`. */
 export interface DeployStatus {
