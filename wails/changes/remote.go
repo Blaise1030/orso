@@ -105,29 +105,26 @@ func advanceChange(dir, branch, old, target string) error {
 // GitHub doesn't have that way yet: they differ from the live branch, and origin/branch doesn't make
 // the same change. A deleted file counts, and a rename is both its names.
 func unsentWorkflows(dir, branch, tip string, env []string) ([]string, error) {
-	shared := "refs/remotes/origin/" + branch
-	// The assistant's git can move origin/<live> in this clone, so ask GitHub where it is.
-	live := "refs/remotes/origin/" + DefaultBranch(dir)
-	if _, err := run(dir, env, "fetch", "origin", "+refs/heads/"+DefaultBranch(dir)+":"+live); err != nil {
-		if _, missing := revParse(dir, live); missing == nil {
-			return nil, err
-		}
+	live, err := gitHubTip(dir, DefaultBranch(dir), env)
+	if err != nil {
+		return nil, err
 	}
-	paths, err := draftWorkflows(dir, tip)
+	paths, err := draftWorkflows(dir, live, tip)
 	if err != nil || len(paths) == 0 {
 		return nil, err
 	}
-	if ok(dir, "rev-parse", "--verify", "--quiet", live) {
+	if live != "" {
 		differ, err := changedWorkflows(dir, live, tip)
 		if err != nil {
 			return nil, err
 		}
 		paths = slices.DeleteFunc(paths, func(p string) bool { return !slices.Contains(differ, p) })
 	}
-	if !WasPushed(dir, branch) {
-		return paths, nil
+	shared, err := gitHubTip(dir, branch, env)
+	if err != nil || shared == "" {
+		return paths, err
 	}
-	sent, err := draftWorkflows(dir, shared)
+	sent, err := draftWorkflows(dir, live, shared)
 	if err != nil {
 		return nil, err
 	}
@@ -137,19 +134,40 @@ func unsentWorkflows(dir, branch, tip string, env []string) ([]string, error) {
 	}), err
 }
 
+// gitHubTip is the commit GitHub has for branch, fetched when missing here, or "" when GitHub has no
+// such branch. The clone's refs/remotes/origin can't answer this: the assistant's git can move them.
+func gitHubTip(dir, branch string, env []string) (string, error) {
+	ref := "refs/heads/" + branch
+	out, err := run(dir, env, "ls-remote", "origin", ref)
+	if err != nil {
+		return "", err
+	}
+	for _, line := range strings.Split(out, "\n") {
+		sha, name, _ := strings.Cut(strings.TrimSpace(line), "\t")
+		if name != ref {
+			continue
+		}
+		if !ok(dir, "cat-file", "-e", sha+"^{commit}") {
+			_, err = run(dir, env, "fetch", "origin", ref)
+		}
+		return sha, err
+	}
+	return "", nil
+}
+
 // asPushed makes git read commits as a push sends them: replace refs change only what git shows.
 var asPushed = []string{"GIT_NO_REPLACE_OBJECTS=1"}
 
-// draftWorkflows are the workflow files ref changed itself: since it last met the live branch, so
-// not what only came from there. With no live branch to compare with, every one it has.
-func draftWorkflows(dir, ref string) ([]string, error) {
-	base, err := run(dir, asPushed, "merge-base", "refs/remotes/origin/"+DefaultBranch(dir), ref)
+// draftWorkflows are the workflow files commit changed itself: since it last met live, the live
+// branch's tip, so not what only came from there. With nothing in common, every one it has.
+func draftWorkflows(dir, live, commit string) ([]string, error) {
+	base, err := run(dir, asPushed, "merge-base", live, commit)
 	if err != nil {
 		if base, err = run(dir, asPushed, "hash-object", "-t", "tree", "/dev/null"); err != nil { // the empty tree
 			return nil, err
 		}
 	}
-	return changedWorkflows(dir, strings.TrimSpace(base), ref)
+	return changedWorkflows(dir, strings.TrimSpace(base), commit)
 }
 
 // changedWorkflows are the files under .github/workflows that differ between commits a and b.

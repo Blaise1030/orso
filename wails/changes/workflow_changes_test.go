@@ -173,6 +173,9 @@ func TestShareDoesNotAskAboutWorkflowContentAlreadyOnGitHub(t *testing.T) {
 			p.draftWorkflow(t, "same\n")
 			p.liveWorkflow(t, "same\n")
 		},
+		"in the clone's copy of a live branch GitHub no longer has": func(t *testing.T, p *ghProject) {
+			gitCLI(t, p.remote, "branch", "-m", "main", "trunk")
+		},
 		"beside the workflows folder, not in it": func(t *testing.T, p *ghProject) {
 			os.MkdirAll(filepath.Join(p.dir, ".github/workflows-old"), 0o755)
 			commitFile(t, p.dir, ".github/workflows-old/x.yml", "x\n", "old")
@@ -236,8 +239,8 @@ func TestFinishingACombineDoesNotPushAWorkflowChange(t *testing.T) {
 	}
 }
 
-// F4.4: with no copy of the live branch to compare with, every workflow file waits for the writer.
-func TestADraftWithNoLiveBranchToCompareWithDoesNotPushItsWorkflows(t *testing.T) {
+// F4.4: a clone with no copy of the live branch still leaves a workflow change for the writer.
+func TestACloneWithNoCopyOfTheLiveBranchDoesNotPushAWorkflowChange(t *testing.T) {
 	p := newGHProject(t)
 	gitCLI(t, p.dir, "update-ref", "-d", "refs/remotes/origin/HEAD")
 	gitCLI(t, p.dir, "update-ref", "-d", "refs/remotes/origin/main")
@@ -299,26 +302,46 @@ func TestShareAsksWhenAReplaceRefHidesTheWorkflow(t *testing.T) {
 	}
 }
 
+// wrapGit puts a git on PATH that runs script, where "$real" is the real git.
+func wrapGit(t *testing.T, script string) {
+	t.Helper()
+	bin := t.TempDir()
+	script = "#!/bin/sh\nreal='" + must(exec.LookPath("git")) + "'\nonce='" + bin + "/once'\n" + script
+	if err := os.WriteFile(filepath.Join(bin, "git"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+}
+
+// F4.3: the assistant moves the clone's copies of GitHub's branches while the check runs.
+func TestShareAsksWhenTheLocalCopiesMoveDuringTheCheck(t *testing.T) {
+	p := newGHProject(t)
+	p.draftWorkflow(t, "mine\n")
+	before := p.tip(t)
+	wrapGit(t, `"$real" "$@"; code=$?
+case " $* " in *" origin "*)
+  cd "`+p.dir+`" && "$real" fetch -q . +HEAD:refs/remotes/origin/main +HEAD:refs/remotes/origin/content/launch ;;
+esac
+exit $code
+`)
+	if s, v := p.send("share", false); s != 409 || !reflect.DeepEqual(workflowPaths(v), []string{deployYML}) || p.tip(t) != before {
+		t.Fatal(s, v)
+	}
+}
+
 // F4.3: the assistant commits a workflow after the check, just as the push starts.
 func TestShareDoesNotPushAWorkflowCommittedAfterTheCheck(t *testing.T) {
 	p := newGHProject(t)
 	commitFile(t, p.dir, "more.md", "more\n", "more")
 	checked := rev(t, p.dir, "HEAD")
-	real := must(exec.LookPath("git"))
-	bin := t.TempDir()
-	script := `#!/bin/sh
-case " $* " in *" push "*)
-  if [ ! -e "` + bin + `/done" ]; then
-    touch "` + bin + `/done"
-    cd "` + p.dir + `" && mkdir -p .github/workflows && echo mine > ` + deployYML + ` && "` + real + `" add -A && "` + real + `" -c commit.gpgsign=false commit -qm late
+	wrapGit(t, `case " $* " in *" push "*)
+  if [ ! -e "$once" ]; then
+    touch "$once"
+    (cd "`+p.dir+`" && mkdir -p .github/workflows && echo mine > `+deployYML+` && "$real" add -A && "$real" -c commit.gpgsign=false commit -qm late)
   fi ;;
 esac
-exec "` + real + `" "$@"
-`
-	if err := os.WriteFile(filepath.Join(bin, "git"), []byte(script), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+exec "$real" "$@"
+`)
 	p.send("share", false)
 	if rev(t, p.dir, "HEAD") == checked {
 		t.Fatal("the late commit should have been made during the push")
