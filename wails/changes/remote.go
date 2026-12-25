@@ -188,7 +188,10 @@ func Push(dir, branch, commit string, env []string) error {
 	if _, err := run(dir, env, "push", "origin", commit+":refs/heads/"+branch); err != nil {
 		return err
 	}
-	_, _ = git(dir, "branch", "--set-upstream-to=origin/"+branch, branch) // -u needs a branch, not a commit
+	// -u needs a branch, not a commit, and --set-upstream-to fails in a single-branch clone, where this
+	// is the only trace of the push (mayBeOnGitHub).
+	_, _ = git(dir, "config", "branch."+branch+".remote", "origin")
+	_, _ = git(dir, "config", "branch."+branch+".merge", "refs/heads/"+branch)
 	return nil
 }
 

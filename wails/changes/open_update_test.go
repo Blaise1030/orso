@@ -579,7 +579,7 @@ func TestUndoLeavesADraftWhoseUpdateIsAlreadyOnGitHub(t *testing.T) {
 	draft := changeWithEdit(t, o.dir, "First", "first.md", "one\n")
 	pushToRemoteMain(t, o.tmp, "news.md", "fresh\n")
 	drafts := o.open()
-	must(0, Push(o.dir, draft, nil))
+	must(0, Push(o.dir, draft, drafts[draft], nil))
 	if undone, kept := o.undo(drafts); len(undone) != 0 || !slices.Equal(kept, []string{draft}) || rev(t, o.dir, draft) != drafts[draft] {
 		t.Fatal(undone, kept)
 	}
@@ -600,11 +600,16 @@ func TestOpeningSeesANewEntryWhateverGitStatusIsSetToShow(t *testing.T) {
 // A single-branch clone keeps no origin/<branch>, so only git's upstream shows a push.
 func TestOpeningSkipsADraftInReviewInASingleBranchClone(t *testing.T) {
 	p := newGHProject(t)
-	gitCLI(t, p.dir, "update-ref", "-d", "refs/remotes/origin/content/launch")
-	tip := rev(t, p.dir, "content/launch")
+	gitCLI(t, p.dir, "config", "remote.origin.fetch", "+refs/heads/main:refs/remotes/origin/main")
+	draft := changeWithEdit(t, p.dir, "Single", "single.md", "one\n")
+	tip := rev(t, p.dir, draft)
+	must(0, Push(p.dir, draft, tip, nil))
+	if refExists(p.dir, "refs/remotes/origin/"+draft) {
+		t.Fatal("the clone kept the pushed branch, so this tests nothing")
+	}
 	pushTeammateMain(t, p.tmp, p.remote)
-	p.gh.set("", fakePR{Number: 7, Branch: "content/launch", SHA: tip})
-	if got := openProject(t, p.app); len(got) != 0 || rev(t, p.dir, "content/launch") != tip {
+	p.gh.set("", fakePR{Number: 7, Branch: draft, SHA: tip})
+	if got := openProject(t, p.app); got[draft] != "" || rev(t, p.dir, draft) != tip {
 		t.Fatal(got)
 	}
 }
