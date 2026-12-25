@@ -267,3 +267,15 @@ func TestAChatThatCombinesDoesNotPushAWorkflowChange(t *testing.T) {
 		t.Fatal("the combine was pushed")
 	}
 }
+
+// F4.3: the assistant's git may fetch anything, so origin/main in the clone can be made to hold
+// the draft's own commits. GitHub's main is what counts.
+func TestShareAsksWhenTheLocalCopyOfTheLiveBranchIsWrong(t *testing.T) {
+	p := newGHProject(t)
+	p.draftWorkflow(t, "mine\n")
+	gitCLI(t, p.dir, "fetch", "-q", ".", "HEAD:refs/remotes/origin/main")
+	before := p.tip(t)
+	if s, v := p.send("share", false); s != 409 || !reflect.DeepEqual(workflowPaths(v), []string{deployYML}) || p.tip(t) != before {
+		t.Fatal(s, v)
+	}
+}

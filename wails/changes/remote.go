@@ -104,8 +104,15 @@ func advanceChange(dir, branch, old, target string) error {
 // unsentWorkflows are the files under .github/workflows that branch changes and GitHub doesn't have
 // that way yet: origin/branch doesn't make the same change. A deleted file counts, and a rename is
 // both its names.
-func unsentWorkflows(dir, branch string) ([]string, error) {
+func unsentWorkflows(dir, branch string, env []string) ([]string, error) {
 	tip, shared := "refs/heads/"+branch, "refs/remotes/origin/"+branch
+	// The assistant's git can move origin/<live> in this clone, so ask GitHub where it is.
+	live := "refs/remotes/origin/" + DefaultBranch(dir)
+	if _, err := run(dir, env, "fetch", "origin", "+refs/heads/"+DefaultBranch(dir)+":"+live); err != nil {
+		if _, missing := revParse(dir, live); missing == nil {
+			return nil, err
+		}
+	}
 	paths, err := draftWorkflows(dir, tip)
 	if err != nil || len(paths) == 0 || !WasPushed(dir, branch) {
 		return paths, err

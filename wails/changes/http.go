@@ -686,7 +686,7 @@ func (s *Service) pushAfterCombining(id string, p platform.Project, branch strin
 		return s.Conflicts.Start(p.Dir, id, branch, integration.Incoming)
 	}
 	if !allowWorkflows {
-		paths, err := unsentWorkflows(p.Dir, branch)
+		paths, err := unsentWorkflows(p.Dir, branch, env)
 		if err != nil {
 			return nil, err
 		}
