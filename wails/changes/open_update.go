@@ -49,7 +49,7 @@ func (s *Service) updateDraftsOnOpen(id string, p platform.Project, deadline tim
 		return nil
 	}
 	ready := s.notInReview(p, draftsWithout(p.Dir, main), deadline)
-	updated, err := updateDrafts(p.Dir, main, ready, s.anyRunning(id), deadline)
+	updated, err := updateDrafts(p.Dir, main, ready, func() bool { return s.anyRunning(id) }, deadline)
 	if err != nil {
 		log.Printf("orso: cannot update every draft of %s on opening it: %v", id, err)
 	}
@@ -120,8 +120,8 @@ func mayBeOnGitHub(dir, b string) bool {
 
 // updateDrafts merges main into each draft that takes it cleanly, of those in ready. The
 // checked-out draft moves with its files, and only when nothing in it is unsaved and no agent
-// works in it (leaveCheckout). updated is right even with an error.
-func updateDrafts(dir, main string, ready map[string]bool, leaveCheckout bool, deadline time.Time) (updated []DraftUpdate, err error) {
+// works in it (agentIn). updated is right even with an error.
+func updateDrafts(dir, main string, ready map[string]bool, agentIn func() bool, deadline time.Time) (updated []DraftUpdate, err error) {
 	l := platform.Lock(dir)
 	l.Lock()
 	defer l.Unlock()
@@ -133,6 +133,7 @@ func updateDrafts(dir, main string, ready map[string]bool, leaveCheckout bool, d
 	if err != nil {
 		return nil, err
 	}
+	inUse := func() bool { return agentIn() || !untouched(dir) }
 	live := DefaultBranch(dir)
 	var others []refMove
 	var open *refMove
@@ -140,7 +141,7 @@ func updateDrafts(dir, main string, ready map[string]bool, leaveCheckout bool, d
 		if !ready[b] || elsewhere[b] || time.Now().After(deadline) {
 			continue
 		}
-		if b == current && (leaveCheckout || !untouched(dir)) {
+		if b == current && inUse() {
 			continue
 		}
 		tip, err := revParse(dir, "refs/heads/"+b)
@@ -184,8 +185,9 @@ func updateDrafts(dir, main string, ready map[string]bool, leaveCheckout bool, d
 	if err := move(others, func() error { return updateRefs(dir, others, false) }); err != nil {
 		return updated, err
 	}
-	if open == nil {
-		return updated, nil
+	// Asked again: merging took a while, and the writer or a terminal may have moved on.
+	if now, err := currentBranch(dir); open == nil || err != nil || now != current || inUse() {
+		return updated, err
 	}
 	return updated, move([]refMove{*open}, func() error {
 		// Plain --ff-only would replace an ignored file (a local .env) that main now has.

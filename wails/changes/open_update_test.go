@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/Blaise1030/orso/wails/platform"
+	"github.com/Blaise1030/orso/wails/platform/gittest"
 )
 
 // opened is a site cloned to dir from tmp/remote.git, with its daemon.
@@ -651,5 +652,28 @@ func TestOpeningWaitsNoLongerThanTheLimitForASigner(t *testing.T) {
 	}
 	if d := time.Since(start); d > 6500*time.Millisecond {
 		t.Fatal("opening took", d)
+	}
+}
+
+// Merging can take seconds, and the writer keeps typing: the signer here saves an edit meanwhile.
+func TestOpeningLeavesAnEditSavedWhileItMerges(t *testing.T) {
+	o := openable(t)
+	draft := changeWithEdit(t, o.dir, "First", "first.md", "one\n")
+	tip := rev(t, o.dir, draft)
+	pushToRemoteMain(t, o.tmp, "news.md", "fresh\n")
+	sign, _ := gittest.FakeSigner(t, true)
+	file, signer := filepath.Join(o.dir, "first.md"), filepath.Join(o.tmp, "signer")
+	if err := os.WriteFile(signer, []byte("#!/bin/sh\necho unsaved > '"+file+"'\nexec '"+sign+"' \"$@\"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	gitCLI(t, o.dir, "config", "commit.gpgsign", "true")
+	gitCLI(t, o.dir, "config", "gpg.program", signer)
+	gitCLI(t, o.dir, "config", "user.signingkey", "ABC123")
+	got := o.open()
+	if read(t, file) != "unsaved\n" {
+		t.Fatal("the signer never ran, or its edit is gone")
+	}
+	if len(got) != 0 || rev(t, o.dir, draft) != tip || exists(filepath.Join(o.dir, "news.md")) {
+		t.Fatal(got)
 	}
 }
