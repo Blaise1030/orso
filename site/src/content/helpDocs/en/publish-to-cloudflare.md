@@ -29,6 +29,8 @@ If you renamed the Worker, for example by changing `name` in `wrangler.toml`, se
 
 Until both secrets are there, nothing is built or deployed. The workflow still passes on GitHub, with a notice that says which secret is missing. When you publish a task, orso says **Published, but this site isn't connected to a host yet.**
 
+Sites made with an older version of the template still show a failed workflow until the secrets are there.
+
 ## 3. Deploy
 
 [Publish a task](/help/publish-your-changes/), or re-run the **Deploy Cloudflare Workers** workflow from the repo's **Actions** tab. When it finishes, your site's address is on the repo's **Deployments** page on GitHub.

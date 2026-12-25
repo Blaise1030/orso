@@ -294,6 +294,8 @@ export const useChangesStore = defineStore("changes", () => {
   async function load(id: string) {
     if (projectId.value !== id) {
       stopStatusPolling();
+      // It stays until closed, and "this site" would now mean the wrong one.
+      if (deploy.value === "not_set_up") toast.dismiss(DEPLOY_TOAST_ID);
       active.value = null;
       prUrl.value = null;
       status.value = null;

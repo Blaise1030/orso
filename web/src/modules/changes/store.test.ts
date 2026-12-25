@@ -1588,6 +1588,23 @@ describe("changes store deploy tracking", () => {
     }
   });
 
+  it("closes the not-connected message when another project opens", async () => {
+    vi.useFakeTimers();
+    const store = deployStore({ deployStatus: vi.fn(async () => ({ state: "not_set_up" })) });
+    store.active = { branch: "content/lw", title: "LW" };
+    try {
+      await store.publish("site", "content/lw");
+      await vi.advanceTimersByTimeAsync(DEPLOY_POLL_MS);
+      await store.load("site");
+      expect(h.toastDismiss).not.toHaveBeenCalledWith("orso-deploy");
+      await store.load("other");
+      expect(h.toastDismiss).toHaveBeenCalledWith("orso-deploy");
+    } finally {
+      store.stopStatusPolling();
+      store.stopDeployTracking();
+    }
+  });
+
   it("gives up on a deploy that never reports, without claiming it shipped", async () => {
     vi.useFakeTimers();
     const deployStatus = vi.fn(async () => ({ state: "unknown" }));
