@@ -453,6 +453,21 @@ describe("ChangesBranchPicker", () => {
       wrapper.unmount();
     });
 
+    it("renames the draft whose row was picked, not the current one", async () => {
+      const { store, wrapper, renameChange } = mountWithDrafts();
+      await openMenu(wrapper);
+      rowRename("feature/x")!.click();
+      await flushPromises();
+      expect((find("rename-draft-input") as HTMLInputElement).value).toBe("Feature");
+      await type("Navigation");
+      find("rename-draft-submit")!.click();
+      await flushPromises();
+      expect(renameChange.mock.calls).toEqual([["site", "feature/x", "Navigation"]]);
+      expect(store.items.map((c) => c.title)).toEqual(["LW", "Navigation", "Theirs"]);
+      expect(store.active?.title).toBe("LW");
+      wrapper.unmount();
+    });
+
     it("says why it was refused and keeps what was typed", async () => {
       const { store, wrapper } = mountWithDrafts(vi.fn(async () => { throw new Error("disk full"); }));
       await openRename(wrapper);

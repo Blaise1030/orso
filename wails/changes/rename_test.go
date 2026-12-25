@@ -63,6 +63,33 @@ func TestRenameIfNewNamesOnlyADraftStillCalledNewDraft(t *testing.T) {
 	}
 }
 
+// F4.3: a deleted draft takes its name with it, so a New draft that gets its branch name is new again.
+func TestANewDraftDoesNotInheritADeletedDraftsName(t *testing.T) {
+	p := newGHProject(t)
+	p.gh.signedIn = false
+	draft := "/api/changes/content%2Fnew-draft"
+	start := func() {
+		t.Helper()
+		if s, v := p.call("POST", "/api/changes", map[string]any{"project": "site"}); s != 201 || v["branch"] != "content/new-draft" {
+			t.Fatal(s, v)
+		}
+	}
+	start()
+	if s, v := p.call("PATCH", draft, map[string]any{"project": "site", "title": "Launch post"}); s != 200 {
+		t.Fatal(s, v)
+	}
+	if s, v := p.call("DELETE", draft+"?project=site", nil); s != 200 {
+		t.Fatal(s, v)
+	}
+	start()
+	if got := must(Get(p.dir, "content/new-draft")); got.Title != "New draft" {
+		t.Fatal(got)
+	}
+	if s, v := p.call("PATCH", draft, map[string]any{"project": "site", "title": "Design", "ifNew": true}); s != 200 || v["title"] != "Design" {
+		t.Fatal(s, v)
+	}
+}
+
 // What the writer types is the name: not an option for git, not cut at a line break, not stripped
 // of a "New post:" as the title a draft starts with is.
 func TestRenameKeepsWhatWasTyped(t *testing.T) {

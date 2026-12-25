@@ -97,7 +97,9 @@ describe("demo review and publish", () => {
     expect(await rename({ title: "Design", ifNew: true })).toBe("Launch week");
     expect(await rename({ title: "Launch post" })).toBe("Launch post");
     expect((await call<{ title: string }>("GET", "/api/changes/active")).body.title).toBe("Launch post");
-    expect(await rename({ title: "New draft" })).toBe("New draft");
+    await call("POST", `${BRANCH}/publish`);
+    await call("POST", `${BRANCH}/cleanup`);
+    await call("POST", "/api/changes", { project: "demo", title: "" });
     expect(await rename({ title: "Design", ifNew: true })).toBe("Design");
   });
 

@@ -67,6 +67,9 @@ test("New draft is named by its first save, and a rename shows in the switcher a
   await expect(page.getByTestId("active-change")).toHaveText("Launch post");
   row = await draftRow(page, "content/new-draft");
   await expect(row).toContainText("Launch post");
+  await page.keyboard.press("Escape");
+  await clickInTaskMenu(page, "ready-for-review");
+  await expect(page.getByTestId("pr-title-input")).toHaveValue("Launch post");
 
   await page.reload();
   await expect(page.getByTestId("active-change")).toHaveText("Launch post", { timeout: 60_000 });
