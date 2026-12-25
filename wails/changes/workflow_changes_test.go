@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"reflect"
 	"testing"
+
+	"github.com/Blaise1030/orso/wails/platform"
 )
 
 // Orso creates the GitHub repository, F4.3 and F4.4 (#625): a draft whose workflow changes aren't
@@ -25,6 +27,28 @@ func (p *ghProject) liveWorkflow(t *testing.T, content string) {
 	commitFile(t, live, deployYML, content, "live workflow")
 	gitCLI(t, live, "push", "-q", "origin", "main")
 	gitCLI(t, p.dir, "fetch", "-q", "origin")
+}
+
+// liveGit runs git in the teammate's copy of main and pushes the result.
+func (p *ghProject) liveGit(t *testing.T, args ...string) {
+	t.Helper()
+	live := filepath.Join(p.tmp, "live")
+	gitCLI(t, live, args...)
+	gitCLI(t, live, "commit", "-q", "-m", "live change")
+	gitCLI(t, live, "push", "-q", "origin", "main")
+	gitCLI(t, p.dir, "fetch", "-q", "origin")
+}
+
+// getLatest merges GitHub's main into the draft.
+func (p *ghProject) getLatest(t *testing.T) {
+	t.Helper()
+	gitCLI(t, p.dir, "merge", "-q", "--no-edit", "origin/main")
+}
+
+// neverShared makes the draft one GitHub has never seen.
+func (p *ghProject) neverShared(t *testing.T) {
+	t.Helper()
+	gitCLI(t, p.dir, "push", "-q", "origin", ":content/launch")
 }
 
 func (p *ghProject) draftWorkflow(t *testing.T, content string) {
@@ -86,7 +110,7 @@ func TestShareAndPublishAskBeforePushingAWorkflowChange(t *testing.T) {
 			t.Run(action+" "+e.name, func(t *testing.T) {
 				p := newGHProject(t)
 				p.liveWorkflow(t, "live\n")
-				gitCLI(t, p.dir, "merge", "-q", "--no-edit", "origin/main")
+				p.getLatest(t)
 				os.MkdirAll(filepath.Join(p.dir, ".github/workflows"), 0o755)
 				e.edit(t, p)
 				before := p.tip(t)
@@ -112,12 +136,42 @@ func TestShareDoesNotAskAboutWorkflowContentAlreadyOnGitHub(t *testing.T) {
 	for name, setup := range map[string]func(t *testing.T, p *ghProject){
 		"brought in from the live branch": func(t *testing.T, p *ghProject) {
 			p.liveWorkflow(t, "live\n")
-			gitCLI(t, p.dir, "merge", "-q", "--no-edit", "origin/main")
+			p.getLatest(t)
 		},
 		"newer on the live branch than in the draft": func(t *testing.T, p *ghProject) {
 			p.liveWorkflow(t, "live\n")
-			gitCLI(t, p.dir, "merge", "-q", "--no-edit", "origin/main")
+			p.getLatest(t)
 			p.liveWorkflow(t, "newer\n")
+		},
+		"brought in from the live branch by a draft never shared": func(t *testing.T, p *ghProject) {
+			p.neverShared(t)
+			p.liveWorkflow(t, "live\n")
+			p.getLatest(t)
+		},
+		"newer on the live branch than in a draft never shared": func(t *testing.T, p *ghProject) {
+			p.neverShared(t)
+			p.liveWorkflow(t, "live\n")
+			p.getLatest(t)
+			p.liveWorkflow(t, "newer\n")
+		},
+		"deleted on the live branch": func(t *testing.T, p *ghProject) {
+			p.liveWorkflow(t, "live\n")
+			p.getLatest(t)
+			p.send("share", false)
+			p.liveGit(t, "rm", "-q", deployYML)
+			p.getLatest(t)
+		},
+		"renamed on the live branch": func(t *testing.T, p *ghProject) {
+			p.liveWorkflow(t, "live\n")
+			p.getLatest(t)
+			p.send("share", false)
+			p.liveGit(t, "mv", deployYML, ".github/workflows/renamed.yml")
+			p.getLatest(t)
+		},
+		"beside the workflows folder, not in it": func(t *testing.T, p *ghProject) {
+			os.MkdirAll(filepath.Join(p.dir, ".github/workflows-old"), 0o755)
+			commitFile(t, p.dir, ".github/workflows-old/x.yml", "x\n", "old")
+			commitFile(t, p.dir, ".github/dependabot.yml", "x\n", "dependabot")
 		},
 		"allowed in an earlier share": func(t *testing.T, p *ghProject) {
 			p.draftWorkflow(t, "mine\n")
@@ -128,6 +182,8 @@ func TestShareDoesNotAskAboutWorkflowContentAlreadyOnGitHub(t *testing.T) {
 		"pushed to the draft by a teammate": func(t *testing.T, p *ghProject) {
 			mate := filepath.Join(p.tmp, "mate")
 			gitCLI(t, p.tmp, "clone", "-q", p.remote, "mate")
+			gitCLI(t, mate, "config", "user.name", "Grace")
+			gitCLI(t, mate, "config", "user.email", "grace@example.com")
 			os.MkdirAll(filepath.Join(mate, ".github/workflows"), 0o755)
 			p.teammateEdits(t, deployYML, "theirs\n")
 		},
@@ -147,10 +203,10 @@ func TestShareDoesNotAskAboutWorkflowContentAlreadyOnGitHub(t *testing.T) {
 func TestShareAsksWhenTheDraftChangedAWorkflowTheLiveBranchChangedToo(t *testing.T) {
 	p := newGHProject(t)
 	p.liveWorkflow(t, "a\nb\nc\nd\ne\n")
-	gitCLI(t, p.dir, "merge", "-q", "--no-edit", "origin/main")
+	p.getLatest(t)
 	p.draftWorkflow(t, "a\nb\nc\nd\nmine\n")
 	p.liveWorkflow(t, "live\nb\nc\nd\ne\n")
-	gitCLI(t, p.dir, "merge", "-q", "--no-edit", "origin/main")
+	p.getLatest(t)
 	if s, v := p.send("share", false); s != 409 || !reflect.DeepEqual(workflowPaths(v), []string{deployYML}) {
 		t.Fatal(s, v)
 	}
@@ -167,7 +223,7 @@ func TestFinishingACombineDoesNotPushAWorkflowChange(t *testing.T) {
 	if out := gitCLI(t, p.remote, "ls-tree", "-r", "--name-only", "content/launch", ".github"); out != "" {
 		t.Fatal("the workflow reached GitHub:", out)
 	}
-	if s, v := p.send("share", false); s != 409 || errReason(v) != "workflow_changes" {
+	if s, v := p.send("share", false); s != 409 || errReason(v) != "workflow_changes" || !reflect.DeepEqual(workflowPaths(v), []string{deployYML}) {
 		t.Fatal(s, v)
 	}
 	if p.send("share", true); !p.pushed(t) {
@@ -187,5 +243,27 @@ func TestADraftWithNoLiveBranchToCompareWithDoesNotPushItsWorkflows(t *testing.T
 	p.draftWorkflow(t, "mine\n")
 	if p.svc.pushIfShared("site", "content/launch") || p.pushed(t) {
 		t.Fatal("the workflow was pushed")
+	}
+}
+
+// F4.4: a workflow the assistant adds while it combines isn't pushed when its chat ends either.
+func TestAChatThatCombinesDoesNotPushAWorkflowChange(t *testing.T) {
+	h := newSyncSetup(t, "", "true")
+	remote := filepath.Join(h.tmp, "remote.git")
+	gitq(t, h.tmp, "init", "-q", "--bare", remote)
+	gitq(t, h.dir, "remote", "add", "origin", remote)
+	gitq(t, h.dir, "push", "-q", "-u", "origin", "content/page")
+	before := rev(t, remote, "content/page")
+	h.svc.Projects = platform.ProjectMap{"site": {Dir: h.dir, Repo: "acme/site"}, "other": {Dir: h.tmp}}
+	h.svc.GitHub = &fakeGitHub{signedIn: true}
+	h.provider("fake-resolve-workflow", "mkdir -p .github/workflows && echo mine > "+deployYML+"\n"+resolveTheirs)
+	chat := must(h.svc.StartSync("site", h.session, "fake-resolve-workflow"))
+	h.waitForPhase(chat, PhaseCombined)
+	h.waitForGone(chat)
+	if out := gitq(t, h.dir, "ls-tree", "-r", "--name-only", "content/page", ".github"); out != deployYML {
+		t.Fatal("the combine should hold the workflow:", out)
+	}
+	if rev(t, remote, "content/page") != before {
+		t.Fatal("the combine was pushed")
 	}
 }

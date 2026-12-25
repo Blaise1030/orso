@@ -469,13 +469,14 @@ describe("TaskActions before the site is on GitHub", () => {
 // Orso creates the GitHub repository, F4.3 (docs/specs/2026-12-25-create-github-repo.md).
 describe("TaskActions on a draft that changes a workflow", () => {
   const FILE = ".github/workflows/deploy.yml";
+  const OTHER = ".github/workflows/nightly.yml";
   /** The daemon's answers: refused until the call carries allowWorkflows (the last argument). */
   const refusedUntilAllowed = (answer: unknown) =>
     vi.fn(async (_project: string, _branch: string, _title?: string, allowWorkflows?: boolean) => {
       if (allowWorkflows) return answer;
       throw new ApiError("CONFLICT", "Workflow files changed.", 409, {
         reason: "workflow_changes",
-        details: [{ path: ["workflow"], message: FILE }],
+        details: [{ path: ["workflow"], message: FILE }, { path: ["workflow"], message: OTHER }],
       });
     });
   const SHARED = { branch: "content/pricing", title: "Pricing refresh", prUrl: "https://github.com/acme/site/pull/1" };
@@ -494,6 +495,7 @@ describe("TaskActions on a draft that changes a workflow", () => {
     await click("share-preview");
     expect(dialog().exists(), "the workflow dialog").toBe(true);
     expect(dialog().text()).toContain(FILE);
+    expect(dialog().text()).toContain(OTHER);
     expect(dialog().text()).toContain("the repository's secrets");
     expect(shareChange.mock.calls).toEqual([["site", "content/pricing", undefined]]);
 
@@ -515,6 +517,7 @@ describe("TaskActions on a draft that changes a workflow", () => {
     await click("pr-title-submit");
     expect(dialog().exists(), "the workflow dialog").toBe(true);
     expect(dialog().text()).toContain(FILE);
+    expect(dialog().text()).toContain(OTHER);
     expect(dialog().text()).toContain("the repository's secrets");
     expect(cleanupChange).not.toHaveBeenCalled();
 
@@ -543,6 +546,38 @@ describe("TaskActions on a draft that changes a workflow", () => {
     expect(call).toHaveBeenCalledTimes(1);
     expect(store.sharing || store.publishing).toBe(false);
     expect(toast.error).not.toHaveBeenCalled();
+    // Publish keeps the menu open while it runs.
+    if (!body().find(`[data-testid="${item}"]`).exists()) await openMenu(wrapper);
+    await click(item);
+    expect(dialog().exists(), "the workflow dialog, asked again").toBe(true);
+  });
+
+  it("Escape counts as Cancel", async () => {
+    const shareChange = refusedUntilAllowed(SHARED);
+    const { wrapper, store } = await mountActions(task, null, { api: { shareChange } });
+    await openMenu(wrapper);
+    await click("share-preview");
+    expect(dialog().exists(), "the workflow dialog").toBe(true);
+    await dialog().trigger("keydown", { key: "Escape" });
+    await flushPromises();
+    expect(dialog().exists()).toBe(false);
+    expect(store.sharing).toBe(false);
+    expect(shareChange).toHaveBeenCalledTimes(1);
+  });
+
+  it("confirming Send for review shares with the title, then asks for the review", async () => {
+    const shareChange = refusedUntilAllowed(SHARED);
+    const markChangeReady = vi.fn(async () => pr("open"));
+    const { wrapper, store } = await mountActions(task, null, { api: { shareChange, markChangeReady } });
+    await openMenu(wrapper);
+    await click("ready-for-review");
+    await click("pr-title-submit");
+    expect(dialog().exists(), "the workflow dialog").toBe(true);
+    expect(markChangeReady).not.toHaveBeenCalled();
+    await click("workflow-changes-confirm");
+    expect(shareChange.mock.calls.slice(1)).toEqual([["site", "content/pricing", "Pricing refresh", true]]);
+    expect(markChangeReady).toHaveBeenCalledWith("site", "content/pricing");
+    store.stopStatusPolling();
   });
 
   it("cancelling Send for review asks nobody for a review", async () => {
