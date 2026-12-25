@@ -515,6 +515,20 @@ describe("ConnectGithubDialog, Create repository", () => {
     expect(testid("connect-github-done")?.textContent).toContain("Your site is on GitHub");
   });
 
+  it("F4.2: through gh or an OAuth App, shows GitHub's own words and nothing to approve", async () => {
+    const said = "GitHub says: refusing to allow an OAuth App to create or update workflow";
+    mountDialog(ADA, {
+      connectProject: vi.fn().mockRejectedValue(new ApiError("GIT_ERR", said, 500, { reason: "push_failed" })),
+      githubStatus: vi.fn(async () => ({ configured: true, deviceFlow: true, source: "oauth", user: ADA, manageAccessUrl: "https://github.com/x" })),
+    });
+    await pick("ada/blog");
+    button("Confirm")!.click();
+    await flushPromises();
+    expect(testid("connect-github-detail")?.textContent).toContain(said);
+    expect(document.body.textContent).not.toContain("Approve on GitHub");
+    expect(button("Retry"), "a Retry button").toBeDefined();
+  });
+
   it("F4.2: with no link to the app's settings, says who to ask and still offers Retry", async () => {
     mountDialog(ADA, { connectProject: vi.fn().mockRejectedValue(workflowRefused()) });
     await pick("ada/blog");

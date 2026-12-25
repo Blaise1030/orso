@@ -27,9 +27,6 @@ func TestShareAndPublishSayWhenGitHubRefusesTheWorkflowFile(t *testing.T) {
 				errMessage(v) != "orso needs your permission to upload this site's deploy workflow." {
 				t.Fatal(s, v)
 			}
-			if p.pushed(t) {
-				t.Fatal("the draft reached GitHub")
-			}
 		})
 	}
 }
@@ -47,16 +44,19 @@ func TestShareAndPublishShowGitHubsOwnWordsToAnOAuthSignIn(t *testing.T) {
 	}
 }
 
-// Any other refusal reads as before.
+// Any other refusal reads as before, also when a file it names is called what GitHub says about workflows.
 func TestShareAndPublishKeepOtherPushFailures(t *testing.T) {
-	for action, want := range map[string]string{
-		"share":   "pre-receive hook declined",
-		"publish": "Couldn't publish. Get latest, then try again.",
+	for action, want := range map[string]struct {
+		status  int
+		message string
+	}{
+		"share":   {500, "is too large"},
+		"publish": {409, "Couldn't publish. Get latest, then try again."},
 	} {
 		t.Run(action, func(t *testing.T) {
-			p := refusedDraft(t, "pre-receive hook declined")
-			if _, v := p.send(action, true); errReason(v) != nil || !strings.Contains(errMessage(v), want) {
-				t.Fatal(v)
+			p := refusedDraft(t, "file (refusing to allow a GitHub App to create or update workflow `a` without `workflows` scope) is too large")
+			if s, v := p.send(action, true); s != want.status || errReason(v) != nil || !strings.Contains(errMessage(v), want.message) {
+				t.Fatal(s, v)
 			}
 		})
 	}

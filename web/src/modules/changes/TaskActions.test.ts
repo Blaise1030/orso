@@ -678,19 +678,31 @@ describe("TaskActions on a draft that changes a workflow", () => {
 describe("TaskActions when GitHub refuses the draft's workflow file", () => {
   const MESSAGE = "orso needs your permission to upload this site's deploy workflow.";
   const URL = "https://github.com/apps/projectorso/installations/new";
-  const refuse = () =>
-    vi.fn(async () => {
-      throw new ApiError("GIT_ERR", MESSAGE, 500, { reason: "workflow_not_allowed" });
+  /** As the daemon answers: asks about the workflow first, then says GitHub refused it. */
+  const refuse = (refusal = new ApiError("GIT_ERR", MESSAGE, 500, { reason: "workflow_not_allowed" })) =>
+    vi.fn(async (_project: string, _branch: string, _title?: string, allowWorkflows?: boolean) => {
+      if (allowWorkflows) throw refusal;
+      throw new ApiError("CONFLICT", "Workflow files changed.", 409, {
+        reason: "workflow_changes",
+        details: [{ path: ["workflow"], message: ".github/workflows/deploy.yml" }],
+      });
     });
   const status = (manageAccessUrl?: string) =>
     vi.fn(async () => ({ configured: true, deviceFlow: true, source: "oauth", user: { login: "ada", id: 1, name: null, avatarUrl: "" }, manageAccessUrl }));
-  /** Clicks `item` in the task's menu and returns the one error toast it leaves. */
+  async function confirmWorkflows() {
+    await new DOMWrapper(document.body).get('[data-testid="workflow-changes-confirm"]').trigger("click");
+    await flushPromises();
+  }
+  /** Clicks `item` in the task's menu, confirms, and returns the one error toast it leaves. */
   async function clickFor(item: string, api: Record<string, unknown>) {
-    const { wrapper } = await mountActions(task, pr("draft"), { api });
+    const { wrapper, store } = await mountActions(task, pr("draft"), { api });
     vi.mocked(toast.error).mockClear();
     await (await openMenu(wrapper)).get(`[data-testid="${item}"]`).trigger("click");
     await flushPromises();
+    await confirmWorkflows();
     expect(toast.error).toHaveBeenCalledTimes(1);
+    // The writer can click it again once approved.
+    expect([store.sharing, store.publishing]).toEqual([false, false]);
     return vi.mocked(toast.error).mock.calls[0]!;
   }
 
@@ -719,15 +731,26 @@ describe("TaskActions when GitHub refuses the draft's workflow file", () => {
     expect(options?.actions).toBeUndefined();
   });
 
+  it.each([
+    ["Share", "share-preview", "shareChange"],
+    ["Publish", "publish-change", "publishChange"],
+  ])("%s through gh or an OAuth App shows GitHub's words, with nothing to approve", async (_, item, call) => {
+    const said = "GitHub says: refusing to allow an OAuth App to create or update workflow";
+    const [message, options] = await clickFor(item, { [call]: refuse(new ApiError("GIT_ERR", said, 500)), githubStatus: status(URL) });
+    expect(message).toBe(said);
+    expect(options?.actions).toBeUndefined();
+  });
+
   it("Send for review explains it too, and asks nobody for a review", async () => {
-    const markReadyForReview = vi.fn();
-    const { wrapper } = await mountActions(task, null, { api: { shareChange: refuse(), githubStatus: status(URL), markReadyForReview, changeHasEdits: vi.fn(async () => true) } });
+    const markChangeReady = vi.fn();
+    const { wrapper } = await mountActions(task, null, { api: { shareChange: refuse(), githubStatus: status(URL), markChangeReady, changeHasEdits: vi.fn(async () => true) } });
     vi.mocked(toast.error).mockClear();
     await (await openMenu(wrapper)).get('[data-testid="ready-for-review"]').trigger("click");
     await flushPromises();
     await new DOMWrapper(document.body).get('[data-testid="pr-title-submit"]').trigger("click");
     await flushPromises();
+    await confirmWorkflows();
     expect(vi.mocked(toast.error).mock.calls.map(([m, o]) => [m, o?.actions?.[0]?.label])).toEqual([[MESSAGE, "Approve on GitHub"]]);
-    expect(markReadyForReview).not.toHaveBeenCalled();
+    expect(markChangeReady).not.toHaveBeenCalled();
   });
 });

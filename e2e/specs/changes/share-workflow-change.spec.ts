@@ -4,7 +4,8 @@ import path from "node:path";
 
 import type { Page } from "@playwright/test";
 
-import { startChange, type orsoEnv } from "../../fixtures/daemon";
+import { refusePushes, remoteHooksConfig, WORKFLOW_REFUSAL } from "../../fixtures/bareRemote";
+import { startChange, startorso, type orsoEnv } from "../../fixtures/daemon";
 import { clickInTaskMenu, expect, expectShared, notifications, openChangePanel, sharePreview, test } from "../../fixtures/orso";
 
 const git = (cwd: string, ...args: string[]) =>
@@ -62,4 +63,34 @@ test("Publish asks before a workflow change reaches GitHub, and publishes only o
 
   await dialog.getByRole("button", { name: "Publish" }).click();
   await expect.poll(() => orso.github.mergeCalls().length).toBe(1);
+});
+
+// F4.5 (#622)
+test("when GitHub refuses the confirmed workflow, Share says orso needs permission, and works once it's approved", async ({
+  page,
+}, testInfo) => {
+  fs.mkdirSync(testInfo.outputPath(), { recursive: true });
+  const orso = await startorso({
+    env: { ORSO_GITHUB_APP_SLUG: "projectorso", GIT_CONFIG_GLOBAL: remoteHooksConfig(testInfo.outputPath()) },
+  });
+  try {
+    const branch = await draftWithAWorkflow(orso, page);
+    refusePushes(orso.bareRemote, WORKFLOW_REFUSAL);
+    const dialog = page.getByTestId("workflow-changes");
+
+    await sharePreview(page);
+    await dialog.getByRole("button", { name: "Send to GitHub" }).click();
+    const toast = notifications(page).locator("li");
+    await expect(toast).toContainText("orso needs your permission to upload this site's deploy workflow.");
+    await expect(toast.getByRole("button", { name: "Approve on GitHub" })).toBeVisible();
+    expect(git(orso.bareRemote, "branch", "--list", branch)).toBe("");
+
+    refusePushes(orso.bareRemote, null);
+    await sharePreview(page);
+    await dialog.getByRole("button", { name: "Send to GitHub" }).click();
+    await expectShared(page);
+    expect(git(orso.bareRemote, "rev-parse", `refs/heads/${branch}`)).toBe(git(orso.projectDir, "rev-parse", branch));
+  } finally {
+    await orso.stop();
+  }
 });
