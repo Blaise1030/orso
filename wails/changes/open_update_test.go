@@ -773,8 +773,10 @@ func TestAnEmptyDraftStaysListedWhenGitMergesTheLatest(t *testing.T) {
 	pushToRemoteMain(t, o.tmp, "news.md", "fresh\n")
 	gitCLI(t, o.dir, "fetch", "-q", "origin", "main")
 	gitCLI(t, o.dir, "merge", "-q", "origin/main")
-	must(List(o.dir)) // the switcher refreshes after a turn
 	pushToRemoteMain(t, o.tmp, "more.md", "more\n")
+	gitCLI(t, o.dir, "fetch", "-q", "origin", "main:main")
+	gitCLI(t, o.dir, "merge", "-q", "main")
+	pushToRemoteMain(t, o.tmp, "last.md", "last\n")
 	gitCLI(t, o.dir, "fetch", "-q", "origin", "main:main")
 	if l := must(List(o.dir)); len(l) != 1 || l[0].Branch != empty {
 		t.Fatal(l)
@@ -791,5 +793,35 @@ func TestAnEmptyDraftHasNoPullRequest(t *testing.T) {
 	commitFile(t, dir, "post.md", "post\n", "first save")
 	if !PRMatches(dir, b, rev(t, dir, b)) {
 		t.Fatal("a draft's own pull request doesn't match")
+	}
+}
+
+func TestAnEmptyDraftStaysListedAfterRestoringAnOlderCheckpoint(t *testing.T) {
+	dir := latestClone(t, t.TempDir())
+	commitFile(t, dir, "live.md", "live\n", "main moves on")
+	gitCLI(t, dir, "push", "-q", "origin", "main")
+	empty := must(Create(dir, "New draft")).Branch
+	gitCLI(t, dir, "reset", "-q", "--hard", "HEAD~1") // as checkpoints.Restore does
+	if l := must(List(dir)); len(l) != 1 || l[0].Branch != empty {
+		t.Fatal(l)
+	}
+}
+
+// A published draft that then catches up with main sits exactly on it, like an empty one.
+func TestAPublishedDraftThatGetsTheLatestIsNotEmpty(t *testing.T) {
+	o := openable(t)
+	b := changeWithEdit(t, o.dir, "Launch", "launch.md", "launch\n")
+	work := rev(t, o.dir, b)
+	push := pusher(t, o.tmp)
+	gitCLI(t, push, "pull", "-q", "--ff-only", "origin", "main")
+	gitCLI(t, push, "fetch", "-q", o.dir, b)
+	gitCLI(t, push, "merge", "-q", "--no-ff", "-m", "Merge launch", "FETCH_HEAD")
+	gitCLI(t, push, "push", "-q", "origin", "main")
+	must(GetLatest(o.dir, nil))
+	if rev(t, o.dir, b) != rev(t, o.dir, "origin/main") {
+		t.Fatal("the draft didn't catch up")
+	}
+	if l := must(List(o.dir)); len(l) != 0 || !PRMatches(o.dir, b, work) {
+		t.Fatal("a published draft counts as empty", l)
 	}
 }

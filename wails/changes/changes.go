@@ -279,38 +279,45 @@ func storedTitle(dir, branch string) string {
 }
 
 // storedTitles is every branch's stored name, in one git call.
-func storedTitles(dir string) map[string]string { return branchValues(dir, "orsotitle") }
-
-// branchValues is every branch's branch.<name>.<key> from the repo's config; key in lower case, as git lists it.
-func branchValues(dir, key string) map[string]string {
-	out, _ := git(dir, "config", "--get-regexp", `^branch\..*\.`+key+`$`)
-	values := map[string]string{}
+func storedTitles(dir string) map[string]string {
+	out, _ := git(dir, "config", "--get-regexp", `^branch\..*\.orsotitle$`)
+	names := map[string]string{}
 	for _, line := range strings.Split(out, "\n") {
-		name, value, _ := strings.Cut(strings.TrimSpace(line), " ")
-		branch, isKey := strings.CutPrefix(name, "branch.")
-		branch, hasSuffix := strings.CutSuffix(branch, "."+key)
+		key, value, _ := strings.Cut(strings.TrimSpace(line), " ")
+		branch, isKey := strings.CutPrefix(key, "branch.")
+		branch, hasSuffix := strings.CutSuffix(branch, ".orsotitle")
 		if isKey && hasSuffix && strings.TrimSpace(value) != "" {
-			values[branch] = strings.TrimSpace(value)
+			names[branch] = strings.TrimSpace(value)
 		}
 	}
-	return values
+	return names
 }
 
-// startKey is where a draft's first commit is kept. While its tip is still there it has nothing of
-// its own, which its place in the default branch alone can't tell from a merged one.
+// startKey is where the commit a draft started from is kept.
 func startKey(branch string) string { return "branch." + branch + ".orsoStart" }
 
+// isEmptyDraft: nothing was ever saved on a draft orso started. Its place in the default branch alone
+// can't tell it from a merged one, so git's log of the branch does: since the start it only moved
+// along (the latest was brought in, or that was undone), by orso, the assistant or a terminal.
 func isEmptyDraft(dir, branch string) bool {
 	start, _ := git(dir, "config", "--get", startKey(branch))
-	return strings.TrimSpace(start) != "" && TipIs(dir, branch, strings.TrimSpace(start))
-}
-
-// followStart keeps an empty draft empty when orso moved it without adding work (it caught up, or
-// that was undone).
-func followStart(dir string, m refMove) {
-	if start, _ := git(dir, "config", "--get", startKey(m.branch)); strings.TrimSpace(start) == m.old {
-		_, _ = git(dir, "config", startKey(m.branch), m.new)
+	if start = strings.TrimSpace(start); start == "" {
+		return false
 	}
+	if TipIs(dir, branch, start) {
+		return true
+	}
+	moves, _ := git(dir, "reflog", "show", "--format=%H %gs", "refs/heads/"+branch) // newest first
+	for _, line := range strings.Split(moves, "\n") {
+		tip, how, _ := strings.Cut(strings.TrimSpace(line), " ")
+		if tip == start {
+			return true
+		}
+		if !strings.HasSuffix(how, ": Fast-forward") && !strings.HasPrefix(how, "branch: Reset to ") && !strings.HasPrefix(how, "reset: moving to ") {
+			return false
+		}
+	}
+	return false
 }
 
 // readableBranch is the branch name made readable: content/fix-hero is "Fix hero".
@@ -371,24 +378,18 @@ func RequireOpened(dir, repo, opened string) (string, error) {
 func List(dir string) ([]Change, error) {
 	live := "refs/heads/" + DefaultBranch(dir)
 	marked := markedBranches(dir)
-	args := []string{"for-each-ref", "--sort=-committerdate", "--format=%(refname:short)\t%(committerdate:unix)\t%(objectname)", "refs/heads/content/"}
+	args := []string{"for-each-ref", "--sort=-committerdate", "--format=%(refname:short)\t%(committerdate:unix)", "refs/heads/content/"}
 	for _, b := range marked {
 		args = append(args, "refs/heads/"+b)
 	}
 	out, _ := git(dir, args...)
 	names := storedTitles(dir)
-	starts := branchValues(dir, "orsostart")
-	github := ""
-	if len(starts) > 0 {
-		github, _ = revParse(dir, "refs/remotes/origin/"+DefaultBranch(dir))
-	}
 	list := []Change{}
 	for _, line := range strings.Split(out, "\n") {
-		f := strings.Split(strings.TrimSpace(line), "\t")
-		if len(f) != 3 {
+		branch, ts, found := strings.Cut(strings.TrimSpace(line), "\t")
+		if !found {
 			continue
 		}
-		branch, ts, tip := f[0], f[1], f[2]
 		pickedUp := false
 		for _, m := range marked {
 			pickedUp = pickedUp || m == branch
@@ -396,13 +397,8 @@ func List(dir string) ([]Change, error) {
 		if !strings.HasPrefix(branch, "content/") && !pickedUp {
 			continue
 		}
-		// The assistant or a terminal brought in the latest with git itself: still nothing of its own.
-		if start := starts[branch]; start != "" && start != tip && tip == github {
-			starts[branch] = tip
-			followStart(dir, refMove{branch, start, tip})
-		}
 		// Tip reachable from the default branch: already merged, unless nothing was saved on it yet.
-		if starts[branch] != tip && ok(dir, "merge-base", "--is-ancestor", branch, live) {
+		if ok(dir, "merge-base", "--is-ancestor", branch, live) && !isEmptyDraft(dir, branch) {
 			if pickedUp {
 				_ = unmarkTask(dir, branch) // best effort: the next list tries again
 			}

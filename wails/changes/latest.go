@@ -220,7 +220,6 @@ func apply(dir, current string, plan []refMove, live string) error {
 			_ = updateRefs(dir, others, true)
 			return err
 		}
-		followStart(dir, *active)
 	}
 	return nil
 }
