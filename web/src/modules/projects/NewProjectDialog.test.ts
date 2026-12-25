@@ -12,6 +12,7 @@ vi.mock("@/core/daemon", () => ({ useDaemon: () => h.daemon }));
 vi.mock("@/lib/toast", () => ({ toast: { info: vi.fn(), success: vi.fn(), error: vi.fn() } }));
 
 import { toast } from "@/lib/toast";
+import { useGithubStore } from "@/modules/github";
 import NewProjectDialog from "./NewProjectDialog.vue";
 import { useProjectsStore } from "./store";
 
@@ -246,7 +247,8 @@ describe("NewProjectDialog, on GitHub", () => {
 
   it("F2.5: when the upload failed, says why, and Retry only uploads again", async () => {
     const connectProject = vi.fn().mockRejectedValueOnce(pushFailed).mockResolvedValueOnce(linked);
-    const d = await open({ connectProject });
+    // There is a page to approve on, so only the reason keeps it away.
+    const d = await open({ githubStatus: vi.fn(async () => signedInAs(ADA, APP_URL)), connectProject });
     await create();
     expect(dialogText()).toContain("Bakery was created, but it isn't on GitHub.");
     expect(alertText()).toContain("linked to ada/bakery-2, but it wasn't uploaded");
@@ -286,8 +288,6 @@ describe("NewProjectDialog, on GitHub", () => {
     });
     await create();
     expect(alertText()).toBe("You already have a repository named bakery-2.");
-    // There is no name field or list here: the way on is Connect to GitHub.
-    expect(dialogText()).not.toContain("list below");
     expect(dialogText()).toContain("Connect to GitHub");
     expect(api.connectProject).not.toHaveBeenCalled();
     await press("Open site");
@@ -304,9 +304,47 @@ describe("NewProjectDialog, on GitHub", () => {
     await create();
     expect(dialogText()).toContain("Bakery was created, but it isn't on GitHub.");
     expect(document.body.querySelector("[data-testid='github-guide']")).not.toBeNull();
+    expect(button("Open site")).toBeDefined();
+    // Nothing to retry until then.
     expect(button("Retry")).toBeUndefined();
-    await press("Open site");
+
+    api.githubStatus.mockResolvedValue(signedInAs(ADA));
+    api.createGithubRepo.mockImplementation(async (name: string) => repo(`ada/${name}`));
+    await useGithubStore().load();
+    await flushPromises();
+    await press("Retry");
+    expect(api.createProject).toHaveBeenCalledTimes(1);
+    expect(api.connectProject).toHaveBeenCalledExactlyOnceWith("bakery-2", "ada/bakery-2");
     expect(d.emitted("created")).toEqual([[SITE]]);
+  });
+
+  it("F2.5: any other refusal is an ordinary error, with GitHub's words and Retry", async () => {
+    await open({
+      githubStatus: vi.fn(async () => signedInAs(ADA, APP_URL)),
+      createGithubRepo: vi.fn().mockRejectedValue(new ApiError("GITHUB_ERR", "API rate limit exceeded", 502)),
+    });
+    await create();
+    expect(alertText()).toBe("Couldn't create ada/bakery-2.");
+    expect(dialogText()).toContain("API rate limit exceeded");
+    expect(approve()).toBeUndefined();
+    expect(button("Retry")).toBeDefined();
+    expect(button("Open site")).toBeDefined();
+  });
+
+  it("F2.5: a second click on Retry while the repository is being created makes no second one", async () => {
+    const made = held<GithubRepo>();
+    const createGithubRepo = vi.fn().mockRejectedValueOnce(refusedCreate).mockImplementation(() => made.answer);
+    await open({ createGithubRepo });
+    await create();
+    const retry = button("Retry")!;
+    retry.click();
+    retry.click();
+    await flushPromises();
+    retry.click();
+    made.resolve(repo("ada/bakery-2"));
+    await flushPromises();
+    expect(createGithubRepo).toHaveBeenCalledTimes(2);
+    expect(api.connectProject).toHaveBeenCalledTimes(1);
   });
 
   it("uploads nothing until Confirm when GitHub made the repository under another account", async () => {
@@ -333,7 +371,20 @@ describe("NewProjectDialog, on GitHub", () => {
 
   it.each([
     ["Open site", () => press("Open site")],
-    ["closing the dialog", () => w!.setProps({ open: false }).then(flushPromises)],
+    [
+      "the dialog's close button",
+      () => {
+        document.body.querySelector<HTMLButtonElement>("[role='dialog'] button[aria-label='Close']")!.click();
+        return flushPromises();
+      },
+    ],
+    [
+      "Escape",
+      () => {
+        document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+        return flushPromises();
+      },
+    ],
   ])("F2.8: %s after a failed step opens the site, once, and leaves it to Connect to GitHub", async (_, leave) => {
     const d = await open({ createGithubRepo: vi.fn().mockRejectedValue(refusedCreate) });
     await create();

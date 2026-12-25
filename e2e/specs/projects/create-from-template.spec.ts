@@ -83,6 +83,8 @@ test("the gallery's Astro card opens with Enter, names the template and creates 
   await dialog.getByRole("button", { name: "Create project" }).click();
   await expect(page).toHaveURL(/\/p\/gallery-site\//, { timeout: 300_000 });
   expect(fs.existsSync(path.join(orso.tmp, "projects", "gallery-site", "orso.yml"))).toBe(true);
+  // Create-repo spec F2.4: unticked, the site stays on this machine.
+  expect(orso.github.createRepoPosts()).toEqual([]);
 });
 
 // Slice 3: F4.3 — with the template repo empty, the dialog keeps the name and shows the

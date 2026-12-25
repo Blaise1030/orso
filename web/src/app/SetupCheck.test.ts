@@ -1090,15 +1090,19 @@ describe("onboarding step 4: your first site", () => {
   });
 
   // Create-repo spec F2.7: the wizard uses the same dialog, so its site goes to GitHub too.
-  it("F2.7: offers the first site a repository too, and when GitHub refuses, waits for Open site to open it", async () => {
+  it.each(["Open site", "Retry"])("F2.7: offers the first site a repository too, and when GitHub refuses, waits for %s", async (choice) => {
     const site: Project = { ...EXISTING, id: "first-site", name: "First Site" };
-    const createGithubRepo = vi.fn(async () => {
-      throw new ApiError("SANDBOX", "no", 403, { reason: "create_not_allowed" });
-    });
+    const repo = "ada/first-site";
+    const createGithubRepo = vi
+      .fn()
+      .mockRejectedValueOnce(new ApiError("SANDBOX", "no", 403, { reason: "create_not_allowed" }))
+      .mockResolvedValueOnce({ fullName: repo, private: true, defaultBranch: "main", canPush: true, pushedAt: null });
+    const connectProject = vi.fn(async () => ({ project: { ...site, repo }, uploaded: true }));
     const w = await mountWithProjects([], {
       githubStatus: vi.fn(async () => signedIn),
       createProject: vi.fn(async () => site),
       createGithubRepo,
+      connectProject,
     });
     await testId(w, "onboarding-next").trigger("click");
     await flushPromises();
@@ -1119,11 +1123,12 @@ describe("onboarding step 4: your first site", () => {
     expect(w.emitted("continue")).toBeUndefined();
     expect(active(w, "onboarding-step-first-site")).toBe(true);
 
-    const openSite = [...document.body.querySelectorAll<HTMLButtonElement>("[role='dialog'] button")].find(
-      (b) => b.textContent?.trim() === "Open site",
+    const next = [...document.body.querySelectorAll<HTMLButtonElement>("[role='dialog'] button")].find(
+      (b) => b.textContent?.trim() === choice,
     );
-    openSite!.click();
+    next!.click();
     await flushPromises();
+    expect(connectProject).toHaveBeenCalledTimes(choice === "Retry" ? 1 : 0);
     expect(w.vm.$router.currentRoute.value.path).toMatch(/^\/p\/first-site/);
     expect(w.emitted("continue")).toHaveLength(1);
   });
