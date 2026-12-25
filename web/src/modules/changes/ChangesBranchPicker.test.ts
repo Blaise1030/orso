@@ -284,14 +284,21 @@ describe("ChangesBranchPicker", () => {
     wrapper.unmount();
   });
 
-  it("holds the switcher's rows while a draft is starting", async () => {
-    const { store, wrapper } = mountPicker({ active: null, api: { listChanges: vi.fn(async () => ({ changes: [{ branch: "content/a", title: "A" }], defaultBranch: "main" })) } });
+  it("holds the switcher's rows while a draft is starting, and frees them when it fails", async () => {
+    let fail!: (e: Error) => void;
+    const createChange = vi.fn(() => new Promise((_, reject) => { fail = reject; }));
+    const { store, wrapper } = mountPicker({ active: null, api: { createChange, listChanges: vi.fn(async () => ({ changes: [{ branch: "content/a", title: "A" }], defaultBranch: "main" })) } });
+    store.projectId = "site";
+    const held = (id: string) => document.body.querySelector<HTMLElement>(`[data-testid="${id}"]`)?.hasAttribute("data-disabled");
     await openMenu(wrapper);
-    const row = (id: string) => document.body.querySelector<HTMLElement>(`[data-testid="${id}"]`)!;
-    expect(row("change-item").hasAttribute("data-disabled")).toBe(false);
-    store.creating = true;
-    await vi.waitFor(() => expect(row("change-item").hasAttribute("data-disabled")).toBe(true));
-    expect(row("live-site").hasAttribute("data-disabled")).toBe(true);
+    document.body.querySelector<HTMLElement>('[data-testid="new-change"]')!.click();
+    await flushPromises();
+    await openMenu(wrapper);
+    await vi.waitFor(() => expect(held("change-item")).toBe(true));
+    expect(held("live-site")).toBe(true);
+    fail(new Error("offline"));
+    await vi.waitFor(() => expect(held("change-item")).toBe(false));
+    expect(held("live-site")).toBe(false);
     wrapper.unmount();
   });
 

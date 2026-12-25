@@ -135,18 +135,43 @@ describe("newDraft", () => {
     useSettingsStore().setText("root: [");
     await expect(other.newDraft()).rejects.toThrow(/Couldn't save your edits/);
     expect(calls).toEqual([]);
+    expect(other.active).toEqual(A);
     expect(useSettingsStore().text).toBe("root: [");
+
+    const third = setup(A, { saveDesign: async () => { throw new ApiError("IO", "disk full", 500); } });
+    await useDesignStore().open("site");
+    useDesignStore().setBody("Typed body");
+    await expect(third.newDraft()).rejects.toThrow(/Couldn't save your edits/);
+    expect(calls).toEqual([]);
+    expect(third.active).toEqual(A);
+    expect(useDesignStore().draftBody).toBe("Typed body");
   });
 
-  it("asks first while a chat is running, then stops it and starts the draft", async () => {
+  it("leaves the project opened meanwhile alone when the draft lands", async () => {
+    let finish!: (c: Change) => void;
+    const store = setup(A, { createChange: () => new Promise<Change>((r) => { finish = r; }) });
+    const starting = store.newDraft();
+    await flushPromises();
+    const other = { branch: "content/b", title: "B" };
+    store.projectId = "other";
+    store.active = other;
+    finish(NEW);
+    await starting;
+    expect(store.projectId).toBe("other");
+    expect(store.active).toEqual(other);
+  });
+
+  it("asks first while a chat is running, then stops it, saves the edits and starts the draft", async () => {
     const store = setup(A);
+    await typeTitle("Typed");
     useChatStore().running.site = "c1";
     await store.newDraft();
     expect(calls).toEqual([]);
     expect(store.pendingSwitch).toMatchObject({ fromTitle: "A", toTitle: "a new draft" });
     await store.confirmSwitch();
-    expect(calls).toEqual(["stop c1", 'create "" in site']);
+    expect(calls).toEqual(["stop c1", "entry Typed on content/a", 'create "" in site']);
     expect(store.active).toEqual(NEW);
+    expect(useContentStore().draftFields).toEqual({ title: "Hello" });
   });
 
   it("says git is downloading instead of starting a draft without it", async () => {

@@ -424,6 +424,8 @@ export const useChangesStore = defineStore("changes", () => {
       const change = description?.trim()
         ? await daemon.api.createChange(id, trimmed, description)
         : await daemon.api.createChange(id, trimmed);
+      // Another project was opened meanwhile: its draft is not this one.
+      if (projectId.value && projectId.value !== id) return change;
       projectId.value = id;
       active.value = change;
       clearConflictNotice();

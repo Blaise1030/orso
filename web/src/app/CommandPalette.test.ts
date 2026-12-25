@@ -166,7 +166,7 @@ it("does not open on Ctrl+K on a Mac, where Mod is ⌘", async () => {
   expect(palette()).toBeNull();
 });
 
-it("starts a draft from its New draft row, inside a project, and says why when it can't (F3.1)", async () => {
+it("asks for a new draft from its New draft row, inside a project, and says why when it can't (F3.1)", async () => {
   await setup("/p/site/preview");
   const newDraft = vi.spyOn(useChangesStore(), "newDraft").mockResolvedValueOnce().mockRejectedValueOnce(new Error("GitHub can't be reached"));
   press();
