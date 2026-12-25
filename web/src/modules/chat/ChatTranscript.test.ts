@@ -33,7 +33,7 @@ async function mountTranscript(messages: UIMessage[], streaming = false) {
   // test's own scrolling is never undone by a timer racing it.
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   const w = mount(ChatTranscript, {
-    props: { messages, streaming, canLoadEarlier: true },
+    props: { messages, streaming, canLoadEarlier: true, fadeClass: "from-bar" },
     slots: {
       default: ({ message }: { message: UIMessage }) =>
         h("div", { "data-testid": "row" }, (message.parts[0] as { text: string }).text),
