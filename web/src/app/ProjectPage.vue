@@ -210,7 +210,7 @@ watch(tourRequests, () => coach.value?.start());
       <template v-else-if="project && gitUnknown" />
       <GitWaiting v-else-if="project && !assistant.gitReady" class="pt-(--shell-top) pe-(--shell-chat)" />
       <p v-else-if="project && pulling" role="status" class="sr-only">Getting the live site from GitHub…</p>
-      <Workspace v-else-if="project" :project="project" />
+      <Workspace v-else-if="project" :project="project" :inert="changes.startingDraft" />
       <!-- The switcher brings its own; Reviews has no switcher, but New draft and the palette work there. -->
       <ConfirmSwitchDialog v-if="project && reviewing" />
     </template>

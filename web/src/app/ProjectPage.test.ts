@@ -408,6 +408,18 @@ describe("project shortcuts", () => {
     }
   });
 
+  it("takes no typing while the draft starts, so none of it follows into the new one (F3.2)", async () => {
+    let finish!: (c: unknown) => void;
+    const w = await mountAt("/p/a/content", { createChange: vi.fn(() => new Promise((r) => { finish = r; })) });
+    const inert = () => (w.get("[data-testid='workspace']").element as HTMLElement).inert;
+    expect(inert()).toBeFalsy();
+    press(modN);
+    await flushPromises();
+    expect(inert()).toBe(true);
+    finish({ branch: "content/new-draft", title: "New draft" });
+    await vi.waitFor(() => expect(inert()).toBe(false));
+  });
+
   it("says why when Mod+N can't start a draft", async () => {
     await mountAt("/p/a/preview", { createChange: vi.fn(async () => { throw new Error("GitHub can't be reached"); }) });
     press(modN);

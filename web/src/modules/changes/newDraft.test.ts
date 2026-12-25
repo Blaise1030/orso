@@ -188,9 +188,50 @@ describe("newDraft", () => {
     expect(calls).toEqual([]);
     expect(store.pendingSwitch).toMatchObject({ fromTitle: "A", toTitle: "a new draft" });
     await store.confirmSwitch();
-    expect(calls).toEqual(["stop c1", "entry Typed on content/a", 'create "" in site']);
+    expect(calls).toEqual(["entry Typed on content/a", "stop c1", 'create "" in site']);
     expect(store.active).toEqual(NEW);
     expect(useContentStore().draftFields).toEqual({ title: "Hello" });
+  });
+
+  it("leaves the chat running when the edits can't be saved", async () => {
+    const store = setup(A);
+    await useSettingsStore().open("site");
+    useSettingsStore().setText("root: [");
+    useChatStore().running.site = "c1";
+    await store.newDraft();
+    await expect(store.confirmSwitch()).rejects.toThrow("Couldn't save your edits in Settings");
+    expect(calls).toEqual([]);
+  });
+
+  it("starts a draft in the project opened while another project's draft is starting", async () => {
+    const asked: string[] = [];
+    const store = setup(null, { createChange: (project: string) => { asked.push(project); return new Promise<Change>(() => {}); } });
+    void store.newDraft();
+    store.projectId = "other";
+    void store.newDraft();
+    await flushPromises();
+    expect(asked).toEqual(["site", "other"]);
+  });
+
+  it("does nothing while a switch is under way", async () => {
+    const store = setup(A);
+    store.switching = true;
+    await store.newDraft();
+    expect(calls).toEqual([]);
+  });
+
+  it("says when a draft is starting, and knows the new one has no edits to share", async () => {
+    let finish!: (c: Change) => void;
+    const store = setup(A, { createChange: () => new Promise<Change>((r) => { finish = r; }), changeHasEdits: async () => false });
+    expect(store.hasEdits).toBe(true);
+    const starting = store.newDraft();
+    expect(store.startingDraft).toBe(true);
+    await flushPromises();
+    finish(NEW);
+    await starting;
+    await flushPromises();
+    expect(store.startingDraft).toBe(false);
+    expect(store.hasEdits).toBe(false);
   });
 
   it("says git is downloading instead of starting a draft without it", async () => {
