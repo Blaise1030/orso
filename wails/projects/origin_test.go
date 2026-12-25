@@ -33,6 +33,7 @@ func TestOriginRepoParsesGitHubOriginsAndRejectsTheRest(t *testing.T) {
 		{"ssh url elsewhere", "https://github.com", "ssh://git@gitlab.com/owner/name.git", ""},
 		{"github as the user", "https://github.com", "https://github.com@evil.example/owner/name.git", ""},
 		{"ssh url against a file base", "file:///tmp/git", "ssh://git@github.com/owner/name.git", ""},
+		{"plain http, which orso's sign-in doesn't cover", "https://github.com", "http://github.com/owner/name.git", ""},
 		{"another port on the host", "http://127.0.0.1:4000", "http://127.0.0.1:5000/owner/name.git", ""},
 		{"file base", "file:///tmp/git", "file:///tmp/git/owner/name.git", "owner/name"},
 		{"file base without .git", "file:///tmp/git", "file:///tmp/git/owner/name", "owner/name"},
@@ -56,7 +57,7 @@ func TestOriginRepoParsesGitHubOriginsAndRejectsTheRest(t *testing.T) {
 			dir := t.TempDir()
 			gitCLI(t, dir, "init", "-q")
 			gitCLI(t, dir, "remote", "add", "origin", c.origin)
-			if got := originRepo(dir, c.gitURL); got != c.want {
+			if got, _ := originRepo(dir, c.gitURL); got != c.want {
 				t.Fatalf("originRepo(%q against %q) = %q, want %q", c.origin, c.gitURL, got, c.want)
 			}
 		})
@@ -77,7 +78,9 @@ func fakeSSH(t *testing.T, script string) {
 func TestOriginRepoFollowsAnSSHAlias(t *testing.T) {
 	ran := filepath.Join(t.TempDir(), "ran")
 	fakeSSH(t, `echo "$@" >> '`+ran+`'
+[ "$2" = -l ] && user=$3 && shift 2
 case "$2" in
+  by-user) [ "$user" = git ] && echo "hostname github.com" || echo "hostname by-user" ;;
   github-work|github.com-work) echo "user git"; echo "hostname github.com" ;;
   gh443) echo "hostname ssh.github.com"; echo "port 443" ;;
   slow) exec sleep 30 ;;
@@ -89,17 +92,15 @@ esac`)
 		"ssh://git@github-work/owner/name.git": "owner/name",
 		"gh443:owner/name.git":                 "owner/name",
 		"git@gitlab.com:owner/name.git":        "",
-		"git@slow:owner/name.git":              "",
+		"git@by-user:owner/name.git":           "owner/name",
+		"ssh://git@by-user/owner/name.git":     "owner/name",
+		"ada@by-user:owner/name.git":           "",
 	} {
 		dir := t.TempDir()
 		gitCLI(t, dir, "init", "-q")
 		gitCLI(t, dir, "remote", "add", "origin", origin)
-		start := time.Now()
-		if got := originRepo(dir, "https://github.com"); got != want {
-			t.Errorf("originRepo(%q) = %q, want %q", origin, got, want)
-		}
-		if took := time.Since(start); took > 5*time.Second {
-			t.Errorf("%s took %s", origin, took)
+		if got, err := originRepo(dir, "https://github.com"); got != want || err != nil {
+			t.Errorf("originRepo(%q) = %q, %v, want %q", origin, got, err, want)
 		}
 	}
 	// Never an option, never for a plain GitHub address or a local path.
@@ -108,10 +109,30 @@ esac`)
 		dir := t.TempDir()
 		gitCLI(t, dir, "init", "-q")
 		gitCLI(t, dir, "config", "remote.origin.url", origin)
-		originRepo(dir, "https://github.com")
+		_, _ = originRepo(dir, "https://github.com")
 	}
 	if b, err := os.ReadFile(ran); err == nil {
 		t.Fatalf("ssh was asked: %s", b)
+	}
+}
+
+// When ssh doesn't answer, the project may be on GitHub: the modules that write must be told.
+func TestAnUnansweredSSHAliasIsNotALocalSite(t *testing.T) {
+	a := app(t, t.TempDir())
+	id := a.create(t, "Site")["id"].(string)
+	gitCLI(t, filepath.Join(a.reg.dir, id), "remote", "add", "origin", "git@github-work:owner/name.git")
+	for name, script := range map[string]string{"slow": "exec sleep 30", "broken config": "exit 255"} {
+		t.Run(name, func(t *testing.T) {
+			fakeSSH(t, script)
+			start := time.Now()
+			p, err := a.reg.Platform().Get(id)
+			if err != nil || p.Repo != "" || p.RepoErr == nil {
+				t.Fatalf("project = %+v, %v; want RepoErr", p, err)
+			}
+			if took := time.Since(start); took > 5*time.Second {
+				t.Fatalf("took %s", took)
+			}
+		})
 	}
 }
 
@@ -119,10 +140,10 @@ esac`)
 func TestOriginRepoIsEmptyWithoutOriginOrOnGitError(t *testing.T) {
 	dir := t.TempDir()
 	gitCLI(t, dir, "init", "-q")
-	if got := originRepo(dir, "https://github.com"); got != "" {
+	if got, _ := originRepo(dir, "https://github.com"); got != "" {
 		t.Fatalf("no origin: %q", got)
 	}
-	if got := originRepo(filepath.Join(dir, "missing"), "https://github.com"); got != "" {
+	if got, _ := originRepo(filepath.Join(dir, "missing"), "https://github.com"); got != "" {
 		t.Fatalf("missing folder: %q", got)
 	}
 	// A project folder that isn't a repo must not borrow the origin of a repo around it.
@@ -131,7 +152,7 @@ func TestOriginRepoIsEmptyWithoutOriginOrOnGitError(t *testing.T) {
 	if err := os.MkdirAll(plain, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if got := originRepo(plain, "https://github.com"); got != "" {
+	if got, _ := originRepo(plain, "https://github.com"); got != "" {
 		t.Fatalf("folder inside another repo: %q", got)
 	}
 	// Nor an origin set in the user's global git config.
@@ -141,7 +162,7 @@ func TestOriginRepoIsEmptyWithoutOriginOrOnGitError(t *testing.T) {
 	}
 	t.Setenv("GIT_CONFIG_GLOBAL", global)
 	alone := t.TempDir()
-	if got := originRepo(alone, "https://github.com"); got != "" {
+	if got, _ := originRepo(alone, "https://github.com"); got != "" {
 		t.Fatalf("folder with no repo, origin in global config: %q", got)
 	}
 }

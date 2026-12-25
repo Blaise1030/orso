@@ -89,6 +89,9 @@ func DecodeBody(r *http.Request, v any, shape string) error {
 type Project struct {
 	Dir  string
 	Repo string
+	// RepoErr: orso couldn't tell whether the project is on GitHub, so Repo is "" but nothing may be
+	// written to the live branch.
+	RepoErr error
 }
 
 // Projects is the project registry as the modules read it (src/projects ProjectRegistry):

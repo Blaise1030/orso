@@ -373,7 +373,7 @@ func (r *Registry) Info(id string) (Info, bool) {
 
 // withRepo fills p.Repo from its origin (F1: the repo comes from git, not projects.json).
 func (r *Registry) withRepo(p Project) Project {
-	p.Repo = originRepo(p.Dir, r.opts.GitURL)
+	p.Repo, _ = originRepo(p.Dir, r.opts.GitURL)
 	return p
 }
 
@@ -387,7 +387,8 @@ func (v platformView) Get(id string) (platform.Project, error) {
 	if !ok {
 		return platform.Project{}, noSuch(id)
 	}
-	return platform.Project{Dir: p.Dir, Repo: v.r.withRepo(p).Repo}, nil
+	repo, err := originRepo(p.Dir, v.r.opts.GitURL)
+	return platform.Project{Dir: p.Dir, Repo: repo, RepoErr: err}, nil
 }
 
 func (v platformView) IDs() []string {
