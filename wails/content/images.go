@@ -638,9 +638,9 @@ func (p placement) link(name string) string {
 	return relative(p.entryDir, p.dir+"/"+name)
 }
 
-// prepareImages validates uploads, replaces their tokens in fields and body with links, and
+// prepareImages validates uploads, replaces their tokens in fields, items and body with links, and
 // stages the bytes. No upload means nothing to do.
-func prepareImages(root, collection, id, entryRel string, uploads []Upload, fields *Obj, body *string) (*prepared, error) {
+func prepareImages(root, collection, id, entryRel string, uploads []Upload, fields *Obj, items []any, body *string) (*prepared, error) {
 	if len(uploads) == 0 {
 		return nil, nil
 	}
@@ -659,6 +659,7 @@ func prepareImages(root, collection, id, entryRel string, uploads []Upload, fiel
 	for _, k := range fields.Keys() {
 		eachString(fields.V(k), noteFiles)
 	}
+	eachString(items, noteFiles)
 	formats := make([]imageFormat, len(uploads))
 	ids := map[string]bool{}
 	for i, u := range uploads {
@@ -703,6 +704,7 @@ func prepareImages(root, collection, id, entryRel string, uploads []Upload, fiel
 	for _, k := range fields.Keys() {
 		eachString(fields.V(k), note)
 	}
+	eachString(items, note)
 	if unknown != "" {
 		return nil, invalidImage("the entry names image " + unknown + ", which was not uploaded")
 	}
@@ -734,9 +736,11 @@ func prepareImages(root, collection, id, entryRel string, uploads []Upload, fiel
 	if body != nil {
 		*body = substitute(*body, links)
 	}
+	link := func(s string) string { return substitute(s, links) }
 	for _, k := range fields.Keys() {
-		fields.Set(k, eachString(fields.V(k), func(s string) string { return substitute(s, links) }))
+		fields.Set(k, eachString(fields.V(k), link))
 	}
+	eachString(items, link)
 
 	staging, err := createStaging(root)
 	if err != nil {

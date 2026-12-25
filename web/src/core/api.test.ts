@@ -278,6 +278,23 @@ describe("updateContentEntry", () => {
   });
 });
 
+describe("createContentEntry", () => {
+  const body = { project: "p", collection: "blog", slug: "cats", branch: "content/a", fields: {}, body: "![A](orso-image:c1)\n" };
+
+  it("posts JSON without images, and multipart with one part per image otherwise", async () => {
+    const fetchImpl = vi.fn<FetchLike>(async () => json({ id: "cats" }));
+    await api(fetchImpl).createContentEntry(body);
+    await api(fetchImpl).createContentEntry(body, [{ clientId: "c1", alt: "A", filename: "a.png", file: new Blob(["png"]) }]);
+    const [plain, withImage] = fetchImpl.mock.calls.map((call) => call[1]!);
+    expect([plain!.method, withImage!.method]).toEqual(["POST", "POST"]);
+    expect(JSON.parse(plain!.body as string)).toEqual(body);
+    const form = withImage!.body as FormData;
+    expect(form).toBeInstanceOf(FormData);
+    expect(JSON.parse(await (form.get("entry") as Blob).text())).toEqual({ ...body, images: [{ clientId: "c1", alt: "A", filename: "a.png" }] });
+    expect(await (form.get("c1") as File).text()).toBe("png");
+  });
+});
+
 describe("media library", () => {
   it("lists a library folder with paging", async () => {
     const listing = { library: "default", input: "public/uploads", output: "/uploads", path: "", folders: [], files: [], page: 2, perPage: 50, total: 0 };
