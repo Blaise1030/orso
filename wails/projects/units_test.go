@@ -4,10 +4,12 @@ package projects
 // tests/projects/template_deploy.rs.
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -355,5 +357,94 @@ func TestPRPreviewsCheckOutTheHeadSHATheyRecordTheDeploymentFor(t *testing.T) {
 	if !strings.Contains(wf, "ref: ${{ github.event.pull_request.head.sha || github.sha }}") ||
 		!strings.Contains(wf, "ref: context.payload.pull_request.head.sha") {
 		t.Fatal("checkout must build the PR head, not the merge commit")
+	}
+}
+
+// workflowJob is the part of a deploy.yml job the tests read.
+type workflowJob struct {
+	Name    string            `yaml:"name"`
+	Needs   string            `yaml:"needs"`
+	If      string            `yaml:"if"`
+	Outputs map[string]string `yaml:"outputs"`
+	Steps   []struct {
+		ID  string            `yaml:"id"`
+		Env map[string]string `yaml:"env"`
+		Run string            `yaml:"run"`
+	} `yaml:"steps"`
+}
+
+// secretsCheck runs the job the deploy job waits on, as GitHub would with only these secrets set:
+// its log, and the "ready" output the deploy job reads.
+func secretsCheck(t *testing.T, secrets ...string) (log, ready string) {
+	t.Helper()
+	var wf struct {
+		Jobs map[string]workflowJob `yaml:"jobs"`
+	}
+	if err := yaml.Unmarshal([]byte(workflow(t)), &wf); err != nil {
+		t.Fatal(err)
+	}
+	deploy := wf.Jobs["deploy"]
+	check, ok := wf.Jobs[deploy.Needs]
+	if !ok || deploy.If != "needs."+deploy.Needs+".outputs.ready == 'true'" {
+		t.Fatalf("the deploy job doesn't wait for a secrets check: needs %q, if %q", deploy.Needs, deploy.If)
+	}
+	if len(check.Steps) != 1 || check.Outputs["ready"] != "${{ steps."+check.Steps[0].ID+".outputs.ready }}" {
+		t.Fatalf("the check's answer isn't its one step's: %+v", check)
+	}
+	// orso reads a check named like these as a deploy (wails/github isDeployCheck), so this
+	// job passing would read as "live".
+	for _, word := range []string{"deploy", "pages", "publish", "release"} {
+		if strings.Contains(strings.ToLower(deploy.Needs+check.Name), word) {
+			t.Errorf("the secrets check is named like a deploy: %q", deploy.Needs+check.Name)
+		}
+	}
+	output := filepath.Join(t.TempDir(), "output")
+	cmd := exec.Command("bash", "-e", "-c", check.Steps[0].Run)
+	cmd.Env = append(os.Environ(), "GITHUB_OUTPUT="+output)
+	for name, expr := range check.Steps[0].Env {
+		secret, ok := strings.CutPrefix(expr, "${{ secrets.")
+		secret, isSet := strings.CutSuffix(secret, " != '' }}")
+		if !ok || !isSet {
+			t.Fatalf("env %s: %q", name, expr)
+		}
+		cmd.Env = append(cmd.Env, fmt.Sprintf("%s=%t", name, slices.Contains(secrets, secret)))
+	}
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("the check failed, so the run would be red: %v\n%s", err, out)
+	}
+	answer, _ := os.ReadFile(output)
+	_, ready, _ = strings.Cut(strings.TrimSpace(string(answer)), "ready=")
+	return string(out), ready
+}
+
+// F3.1: without both Cloudflare secrets the deploy job is skipped, and a notice names what's missing.
+func TestDeployIsSkippedWithANoticeNamingTheMissingSecrets(t *testing.T) {
+	const token, account = "CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID"
+	for _, c := range []struct{ set, missing []string }{
+		{nil, []string{token, account}},
+		{[]string{token}, []string{account}},
+		{[]string{account}, []string{token}},
+	} {
+		log, ready := secretsCheck(t, c.set...)
+		if ready == "true" {
+			t.Errorf("deploys with only %v set", c.set)
+		}
+		if !strings.HasPrefix(log, "::notice ") {
+			t.Errorf("no notice with %v set: %q", c.set, log)
+		}
+		for _, name := range []string{token, account} {
+			if got, want := strings.Contains(log, name), slices.Contains(c.missing, name); got != want {
+				t.Errorf("with %v set, notice names %s: %v, want %v: %q", c.set, name, got, want, log)
+			}
+		}
+	}
+}
+
+// F3.2: with both secrets the deploy job runs, and there's nothing to say.
+func TestDeployRunsWhenBothCloudflareSecretsAreSet(t *testing.T) {
+	log, ready := secretsCheck(t, "CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID")
+	if ready != "true" || log != "" {
+		t.Fatalf("ready %q, log %q", ready, log)
 	}
 }
