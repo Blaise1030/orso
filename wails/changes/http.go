@@ -685,8 +685,13 @@ func (s *Service) pushAfterCombining(id string, p platform.Project, branch strin
 	if integration.Incoming != "" {
 		return s.Conflicts.Start(p.Dir, id, branch, integration.Incoming)
 	}
+	// One commit is checked and pushed: the assistant may commit in between.
+	tip, err := revParse(p.Dir, "refs/heads/"+branch)
+	if err != nil {
+		return nil, err
+	}
 	if !allowWorkflows {
-		paths, err := unsentWorkflows(p.Dir, branch, env)
+		paths, err := unsentWorkflows(p.Dir, branch, tip, env)
 		if err != nil {
 			return nil, err
 		}
@@ -694,7 +699,7 @@ func (s *Service) pushAfterCombining(id string, p platform.Project, branch strin
 			return nil, workflowChanges(paths)
 		}
 	}
-	return nil, Push(p.Dir, branch, env)
+	return nil, Push(p.Dir, branch, tip, env)
 }
 
 // workflowChanges asks the writer to allow paths, one detail per file.

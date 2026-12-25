@@ -80,7 +80,7 @@ func TestPushSendsBranchToOrigin(t *testing.T) {
 	c := must(Create(work, "New post: Launch week"))
 	commitFile(t, work, "notes.md", "hi\n", "checkpoint: notes")
 	tip := gitCLI(t, work, "rev-parse", "HEAD")
-	if err := Push(work, c.Branch, nil); err != nil {
+	if err := Push(work, c.Branch, c.Branch, nil); err != nil {
 		t.Fatal(err)
 	}
 	if got := gitCLI(t, filepath.Join(tmp, "remote.git"), "rev-parse", "refs/heads/content/launch-week"); got != tip {
@@ -125,7 +125,7 @@ func TestIntegrateRemoteMergesATeammatesCommitsIntoTheChange(t *testing.T) {
 	tmp := t.TempDir()
 	work := cloneWithOrigin(t, tmp)
 	c := must(Create(work, "Launch"))
-	must(0, Push(work, c.Branch, nil))
+	must(0, Push(work, c.Branch, c.Branch, nil))
 	mate := teammatePush(t, tmp, c.Branch, "theirs.md", "theirs\n")
 	commitFile(t, work, "ours.md", "ours\n", "ours")
 	if out := must(IntegrateRemote(work, c.Branch, nil, ada)); out.Incoming != "" {
@@ -134,7 +134,7 @@ func TestIntegrateRemoteMergesATeammatesCommitsIntoTheChange(t *testing.T) {
 	if !isAncestorCLI(work, mate, "refs/heads/"+c.Branch) || read(t, filepath.Join(work, "theirs.md")) != "theirs\n" || read(t, filepath.Join(work, "ours.md")) != "ours\n" {
 		t.Fatal("not merged")
 	}
-	must(0, Push(work, c.Branch, nil))
+	must(0, Push(work, c.Branch, c.Branch, nil))
 	if rev(t, filepath.Join(tmp, "remote.git"), "refs/heads/"+c.Branch) != rev(t, work, "refs/heads/"+c.Branch) {
 		t.Fatal("not pushed")
 	}
@@ -144,7 +144,7 @@ func TestIntegrateRemoteFastForwardsAChangeWithNoLocalWork(t *testing.T) {
 	tmp := t.TempDir()
 	work := cloneWithOrigin(t, tmp)
 	c := must(Create(work, "Launch"))
-	must(0, Push(work, c.Branch, nil))
+	must(0, Push(work, c.Branch, c.Branch, nil))
 	mate := teammatePush(t, tmp, c.Branch, "theirs.md", "theirs\n")
 	if out := must(IntegrateRemote(work, c.Branch, nil, ada)); out.Incoming != "" {
 		t.Fatal(out)
@@ -158,7 +158,7 @@ func TestIntegrateRemoteReportsAConflictAndLeavesTheChangeAlone(t *testing.T) {
 	tmp := t.TempDir()
 	work := cloneWithOrigin(t, tmp)
 	c := must(Create(work, "Launch"))
-	must(0, Push(work, c.Branch, nil))
+	must(0, Push(work, c.Branch, c.Branch, nil))
 	mate := teammatePush(t, tmp, c.Branch, "README.md", "theirs\n")
 	commitFile(t, work, "README.md", "mine\n", "mine")
 	tip := rev(t, work, "refs/heads/"+c.Branch)

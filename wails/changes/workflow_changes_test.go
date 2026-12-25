@@ -2,6 +2,7 @@ package changes
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"testing"
@@ -291,5 +292,34 @@ func TestShareAsksWhenAReplaceRefHidesTheWorkflow(t *testing.T) {
 	}
 	if out := gitCLI(t, p.remote, "branch", "--list", "content/launch"); out != "" {
 		t.Fatal("the draft was pushed:", out)
+	}
+}
+
+// F4.3: the assistant commits a workflow after the check, just as the push starts.
+func TestShareDoesNotPushAWorkflowCommittedAfterTheCheck(t *testing.T) {
+	p := newGHProject(t)
+	commitFile(t, p.dir, "more.md", "more\n", "more")
+	checked := rev(t, p.dir, "HEAD")
+	real := must(exec.LookPath("git"))
+	bin := t.TempDir()
+	script := `#!/bin/sh
+case " $* " in *" push "*)
+  if [ ! -e "` + bin + `/done" ]; then
+    touch "` + bin + `/done"
+    cd "` + p.dir + `" && mkdir -p .github/workflows && echo mine > ` + deployYML + ` && "` + real + `" add -A && "` + real + `" -c commit.gpgsign=false commit -qm late
+  fi ;;
+esac
+exec "` + real + `" "$@"
+`
+	if err := os.WriteFile(filepath.Join(bin, "git"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	p.send("share", false)
+	if rev(t, p.dir, "HEAD") == checked {
+		t.Fatal("the late commit should have been made during the push")
+	}
+	if p.tip(t) != checked {
+		t.Fatal("GitHub doesn't have exactly the commit that was checked")
 	}
 }

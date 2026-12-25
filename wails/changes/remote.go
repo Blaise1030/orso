@@ -101,11 +101,11 @@ func advanceChange(dir, branch, old, target string) error {
 	return AdvanceBranch(dir, branch, old, target)
 }
 
-// unsentWorkflows are the files under .github/workflows that branch changes and GitHub doesn't have
+// unsentWorkflows are the files under .github/workflows that tip, a commit of branch, changes and GitHub doesn't have
 // that way yet: origin/branch doesn't make the same change. A deleted file counts, and a rename is
 // both its names.
-func unsentWorkflows(dir, branch string, env []string) ([]string, error) {
-	tip, shared := "refs/heads/"+branch, "refs/remotes/origin/"+branch
+func unsentWorkflows(dir, branch, tip string, env []string) ([]string, error) {
+	shared := "refs/remotes/origin/" + branch
 	// The assistant's git can move origin/<live> in this clone, so ask GitHub where it is.
 	live := "refs/remotes/origin/" + DefaultBranch(dir)
 	if _, err := run(dir, env, "fetch", "origin", "+refs/heads/"+DefaultBranch(dir)+":"+live); err != nil {
@@ -148,16 +148,19 @@ func changedWorkflows(dir, a, b string) ([]string, error) {
 	return strings.FieldsFunc(out, func(r rune) bool { return r == 0 }), err
 }
 
-// Push sends branch to origin (authenticated through env, the GitHub git env).
-func Push(dir, branch string, env []string) error {
+// Push sends commit to origin as branch (authenticated through env, the GitHub git env).
+func Push(dir, branch, commit string, env []string) error {
 	if !IsTaskBranch(dir, branch) {
 		return platform.BadReq("not a change branch")
 	}
 	if !branchExists(dir, branch) {
 		return platform.Enoent("no such branch: " + branch)
 	}
-	_, err := run(dir, env, "push", "-u", "origin", branch)
-	return err
+	if _, err := run(dir, env, "push", "origin", commit+":refs/heads/"+branch); err != nil {
+		return err
+	}
+	_, _ = git(dir, "branch", "--set-upstream-to=origin/"+branch, branch) // -u needs a branch, not a commit
+	return nil
 }
 
 // Description is what the writer said the change is for, "" when nothing.
