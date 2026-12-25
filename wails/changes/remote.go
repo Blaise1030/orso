@@ -127,12 +127,15 @@ func unsentWorkflows(dir, branch string, env []string) ([]string, error) {
 	}), err
 }
 
+// asPushed makes git read commits as a push sends them: replace refs change only what git shows.
+var asPushed = []string{"GIT_NO_REPLACE_OBJECTS=1"}
+
 // draftWorkflows are the workflow files ref changed itself: since it last met the live branch, so
 // not what only came from there. With no live branch to compare with, every one it has.
 func draftWorkflows(dir, ref string) ([]string, error) {
-	base, err := git(dir, "merge-base", "refs/remotes/origin/"+DefaultBranch(dir), ref)
+	base, err := run(dir, asPushed, "merge-base", "refs/remotes/origin/"+DefaultBranch(dir), ref)
 	if err != nil {
-		if base, err = git(dir, "hash-object", "-t", "tree", "/dev/null"); err != nil { // the empty tree
+		if base, err = run(dir, asPushed, "hash-object", "-t", "tree", "/dev/null"); err != nil { // the empty tree
 			return nil, err
 		}
 	}
@@ -141,7 +144,7 @@ func draftWorkflows(dir, ref string) ([]string, error) {
 
 // changedWorkflows are the files under .github/workflows that differ between commits a and b.
 func changedWorkflows(dir, a, b string) ([]string, error) {
-	out, err := git(dir, "diff-tree", "-r", "-z", "--name-only", "--no-renames", a, b, "--", ".github/workflows")
+	out, err := run(dir, asPushed, "diff-tree", "-r", "-z", "--name-only", "--no-renames", a, b, "--", ".github/workflows")
 	return strings.FieldsFunc(out, func(r rune) bool { return r == 0 }), err
 }
 

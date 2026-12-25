@@ -279,3 +279,17 @@ func TestShareAsksWhenTheLocalCopyOfTheLiveBranchIsWrong(t *testing.T) {
 		t.Fatal(s, v)
 	}
 }
+
+// F4.3: a replace ref changes what git shows for a commit, but not what it pushes.
+func TestShareAsksWhenAReplaceRefHidesTheWorkflow(t *testing.T) {
+	p := newGHProject(t)
+	p.neverShared(t)
+	p.draftWorkflow(t, "mine\n")
+	gitCLI(t, p.dir, "fetch", "-q", ".", "refs/heads/main:refs/replace/"+rev(t, p.dir, "HEAD"))
+	if s, v := p.send("share", false); s != 409 || !reflect.DeepEqual(workflowPaths(v), []string{deployYML}) {
+		t.Fatal(s, v)
+	}
+	if out := gitCLI(t, p.remote, "branch", "--list", "content/launch"); out != "" {
+		t.Fatal("the draft was pushed:", out)
+	}
+}
