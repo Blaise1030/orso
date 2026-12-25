@@ -52,6 +52,8 @@ export type orsoEnv = {
     setRepos: (fullNames: string[], noPush?: string[]) => void;
     /** Refuse creating repositories, as GitHub does until the writer approves orso's app. */
     setCreateRepoRefused: (refused: boolean) => void;
+    /** Bodies of every repository creation GitHub accepted. */
+    createRepoPosts: () => import("./githubStub").CreateRepoPost[];
   };
   /** Stop the daemon and start it again on the same folders and port. */
   restart: () => Promise<void>;
@@ -483,6 +485,7 @@ export async function startorso(opts: StartOptions = {}): Promise<orsoEnv> {
       addSitePage: (path, html) => stub.addSitePage(path, html),
       setRepos: (fullNames, noPush) => stub.setRepos(fullNames, noPush),
       setCreateRepoRefused: (refused) => stub.setCreateRepoRefused(refused),
+      createRepoPosts: () => stub.createRepoPosts(),
       commentPosts: () => stub.commentPosts(),
       gitCommits: () => stub.gitCommits(),
       branchTip: (branch) => stub.branchTip(branch),

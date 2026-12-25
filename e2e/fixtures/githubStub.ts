@@ -24,6 +24,8 @@ export type PullsPost = {
   };
 };
 
+export type CreateRepoPost = { name?: string; private?: boolean; auto_init?: boolean };
+
 /** Head SHA a stub PR reports when `headSha` can't resolve its branch. */
 export const STUB_HEAD_SHA = "5b1e5b1e5b1e5b1e5b1e5b1e5b1e5b1e5b1e5b1e";
 
@@ -134,6 +136,8 @@ export type GithubStub = {
   setRepos: (fullNames: string[], noPush?: string[]) => void;
   /** Refuse `POST /user/repos` as GitHub does until the writer approves (or installs) orso's app. */
   setCreateRepoRefused: (refused: boolean) => void;
+  /** Bodies of every `POST /user/repos` that made a repository. */
+  createRepoPosts: () => CreateRepoPost[];
   /** Number of `refresh_token` grants received at `/login/oauth/access_token`. */
   refreshes: () => number;
   close: () => Promise<void>;
@@ -188,6 +192,7 @@ export function startGithubStub(
   let userRepos = ["acme/site"];
   let noPushRepos = new Set<string>();
   let createRepoRefused = false;
+  const createRepoPosts: CreateRepoPost[] = [];
   const readyCalls: string[] = [];
   const mergeCalls: string[] = [];
   const draftCalls: string[] = [];
@@ -375,13 +380,14 @@ export function startGithubStub(
           sendJson(res, 403, { message: "Resource not accessible by integration" });
           return;
         }
-        let body: { name?: string; private?: boolean } = {};
+        let body: CreateRepoPost = {};
         try {
           body = JSON.parse(raw || "{}") as typeof body;
         } catch {
           res.writeHead(400).end();
           return;
         }
+        createRepoPosts.push(body);
         const full_name = `${STUB_USER.login}/${body.name}`;
         execFileSync("git", ["init", "-q", "--bare", "--initial-branch=main", path.join(opts.gitRoot!, `${full_name}.git`)]);
         sendJson(res, 201, { full_name, private: body.private === true, default_branch: "main", permissions: { push: true } });
@@ -864,6 +870,7 @@ export function startGithubStub(
         setCreateRepoRefused: (refused) => {
           createRepoRefused = refused;
         },
+        createRepoPosts: () => createRepoPosts.slice(),
         addSitePage: (path, html) => {
           sitePages.set(path, html);
         },

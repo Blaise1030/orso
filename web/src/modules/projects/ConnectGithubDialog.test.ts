@@ -365,10 +365,35 @@ describe("ConnectGithubDialog, Create repository", () => {
     const confirm = testid("connect-github-confirm")?.textContent ?? "";
     expect(confirm).toContain("uploaded to ada/my-site");
     expect(confirm).toContain("private");
-    expect(confirm).not.toContain("live site");
+    expect(confirm).not.toMatch(/\blive\b|online/i);
     expect(confirm).not.toContain("history");
     expect(createGithubRepo).not.toHaveBeenCalled();
     expect(connectProject).not.toHaveBeenCalled();
+  });
+
+  it("F1.3: says a repository that isn't private can be seen by anyone", async () => {
+    mountDialog(ADA);
+    await flushPromises();
+    expect(privateBox(), "a Private checkbox").not.toBeNull();
+    privateBox()!.click();
+    await press("Create repository");
+    const confirm = testid("connect-github-confirm")?.textContent ?? "";
+    expect(confirm).toContain("public repository that anyone can see");
+    expect(confirm).not.toContain("private");
+  });
+
+  it("F1.4: a second click on Confirm while the repository is being created makes no second one", async () => {
+    let finish!: (r: GithubRepo) => void;
+    const createGithubRepo = vi.fn(() => new Promise<GithubRepo>((r) => (finish = r)));
+    const connectProject = linked(true);
+    mountDialog(ADA, { createGithubRepo, connectProject });
+    await createAndConfirm();
+    expect(button("Confirm")?.disabled).toBe(true);
+    button("Confirm")!.click();
+    finish(repo("ada/my-site"));
+    await flushPromises();
+    expect(createGithubRepo).toHaveBeenCalledTimes(1);
+    expect(connectProject).toHaveBeenCalledTimes(1);
   });
 
   it("F1.4: creates the repository as asked, uploads the site to the one GitHub made, and links to it", async () => {
@@ -459,18 +484,19 @@ describe("ConnectGithubDialog, Create repository", () => {
   });
 
   it("F1.7: when linking or uploading failed, Retry connects the repository already made", async () => {
-    const createGithubRepo = created();
+    // GitHub's own spelling, which Retry has to use.
+    const createGithubRepo = vi.fn(async () => repo("Ada/My-Site"));
     const connectProject = vi
       .fn()
       .mockRejectedValueOnce(new ApiError("GIT_ERR", "remote rejected", 500, { reason: "push_failed" }))
       .mockImplementationOnce(linked(true));
     mountDialog(ADA, { createGithubRepo, connectProject });
     await createAndConfirm();
-    expect(alertText()).toContain("linked to ada/my-site, but it wasn't uploaded");
+    expect(alertText()).toContain("linked to Ada/My-Site, but it wasn't uploaded");
     await press("Retry");
     expect(createGithubRepo).toHaveBeenCalledTimes(1);
     expect(connectProject).toHaveBeenCalledTimes(2);
-    expect(connectProject).toHaveBeenLastCalledWith("my-site", "ada/my-site");
+    expect(connectProject).toHaveBeenLastCalledWith("my-site", "Ada/My-Site");
     expect(testid("connect-github-done")?.textContent).toContain("Your site is on GitHub");
   });
 

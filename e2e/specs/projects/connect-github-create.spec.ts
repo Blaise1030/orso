@@ -49,6 +49,7 @@ test("orso creates a private repository named after the site and uploads main to
   await dialog.getByRole("button", { name: "Confirm" }).click();
 
   await expect(dialog.getByTestId("connect-github-done")).toContainText("Your site is on GitHub", { timeout: 60_000 });
+  expect(orso.github.createRepoPosts()).toEqual([{ name: id, private: true, auto_init: false }]);
   await expect(dialog.getByRole("link", { name: repo })).toHaveAttribute("href", `https://github.com/${repo}`);
   await dialog.getByRole("button", { name: "Done" }).click();
   await expect(page.getByTestId(`project-${id}`)).toContainText(repo);
