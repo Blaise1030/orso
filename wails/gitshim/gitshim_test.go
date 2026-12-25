@@ -121,8 +121,54 @@ func TestAllowlistDeniesDangerousGit(t *testing.T) {
 		{"checkout", "main"},
 		{"switch", "main"},
 		{"-c", "alias.x=!touch /tmp/x", "x"},
+		{"log", "-1", "--output=x"},
+		{"show", "--output=x"},
+		{"diff", "--output", "x"},
+		{"blame", "--output=x", "file.md"},
+		{"-C", "/tmp", "log", "--output=x"},
 		{"--exec-path=/tmp", "status"},
 		{"--exec-path", "/tmp", "status"},
+	} {
+		if IsAllowed(denied) {
+			t.Errorf("%q must be denied", denied)
+		}
+	}
+}
+
+func TestFetchIsOnlyAPlainFetchFromOrigin(t *testing.T) {
+	for _, allowed := range [][]string{
+		{"fetch"},
+		{"fetch", "origin"},
+		{"fetch", "origin", "main", "content/new-page"},
+		{"fetch", "-q", "--prune", "origin"},
+		{"fetch", "origin", "--no-tags", "main"},
+		{"-C", "/tmp", "fetch", "origin", "main"},
+	} {
+		if !IsAllowed(allowed) {
+			t.Errorf("%q must be allowed", allowed)
+		}
+	}
+	for _, denied := range [][]string{
+		{"fetch", "--upload-pack=x", "origin"},
+		{"fetch", "--upload-pack", "x", "origin"},
+		{"fetch", "--upload-p=x", "origin"}, // git accepts shortened names
+		{"fetch", "origin", "main", "--upload-pack=x"},
+		{"fetch", "--recurse-submodules", "origin"},
+		{"fetch", "--multiple", "origin", "other"},
+		{"fetch", "--stdin", "origin"},
+		{"fetch", "-qf", "origin"},
+		{"fetch", "."},
+		{"fetch", "other"},
+		{"fetch", ""},
+		{"fetch", "https://example.com/x.git"},
+		{"fetch", "--", "."},
+		{"fetch", "origin", "HEAD:refs/remotes/origin/main"},
+		{"fetch", "origin", "+main:main"},
+		{"fetch", "origin", "tag", "v1"}, // git reads it as refs/tags/v1:refs/tags/v1
+		{"fetch", "-p", "origin", "tag", "*"},
+		{"fetch", "--tags", "origin"},
+		{"fetch", "--all"},
+		{"-C", "/tmp", "fetch", "--upload-pack=x", "origin"},
 	} {
 		if IsAllowed(denied) {
 			t.Errorf("%q must be denied", denied)
