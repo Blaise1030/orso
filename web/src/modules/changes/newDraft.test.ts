@@ -125,6 +125,33 @@ describe("newDraft", () => {
     expect(store.active).toEqual(NEW);
   });
 
+  it("drops a new entry nobody typed in instead of saving it as Untitled", async () => {
+    const createContentEntry = vi.fn();
+    const store = setup(A, { createContentEntry });
+    const content = useContentStore();
+    await content.open("site");
+    await content.selectCollection("blog");
+    content.startCreate("blog");
+    await store.newDraft();
+    expect(createContentEntry).not.toHaveBeenCalled();
+    expect(content.creating).toBe(false);
+    expect(calls).toEqual(['create "" in site']);
+    expect(store.active).toEqual(NEW);
+  });
+
+  it("saves a new entry when only its address was changed", async () => {
+    const createContentEntry = vi.fn(async () => entry("Untitled"));
+    const store = setup(A, { createContentEntry });
+    const content = useContentStore();
+    await content.open("site");
+    await content.selectCollection("blog");
+    content.startCreate("blog");
+    content.setCreateSlug("my-page");
+    await store.newDraft();
+    expect(createContentEntry).toHaveBeenCalledWith(expect.objectContaining({ slug: "my-page", branch: "content/a" }));
+    expect(store.active).toEqual(NEW);
+  });
+
   it("waits for a save already on its way instead of sending it twice", async () => {
     let finish!: () => void;
     const updateContentEntry = vi.fn(() => new Promise((r) => { finish = () => r(entry("Typed")); }));

@@ -745,3 +745,23 @@ func TestOpeningNeverMovesMainToTheOpenDraft(t *testing.T) {
 		t.Fatal(switched, updated, rev(t, o.dir, "main"), local)
 	}
 }
+
+// A draft with nothing in it yet stays in the list wherever orso moves it: opening, Undo and Get latest.
+func TestAnEmptyDraftStaysListedWhenItCatchesUp(t *testing.T) {
+	o := openable(t)
+	empty := must(Create(o.dir, "New draft")).Branch
+	inList := func(when, tip string) {
+		t.Helper()
+		if l := must(List(o.dir)); len(l) != 1 || l[0].Branch != empty || rev(t, o.dir, empty) != tip {
+			t.Fatal(when, l, rev(t, o.dir, empty), tip)
+		}
+	}
+	start := rev(t, o.dir, empty)
+	news := pushToRemoteMain(t, o.tmp, "news.md", "fresh\n")
+	moved := o.open()
+	inList("after opening", news)
+	o.undo(moved)
+	inList("after Undo", start)
+	must(GetLatest(o.dir, nil))
+	inList("after Get latest", news)
+}

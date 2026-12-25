@@ -179,6 +179,7 @@ func updateDrafts(dir, main string, ready map[string]bool, agentIn func() bool, 
 			return err
 		}
 		for _, m := range moves {
+			followStart(dir, m)
 			updated = append(updated, DraftUpdate{m.branch, branchTitle(dir, m.branch), m.new})
 		}
 		return nil
@@ -285,6 +286,7 @@ func undoUpdates(dir string, drafts map[string]string, busy map[string]bool, lea
 			kept = append(kept, b)
 			continue
 		}
+		followStart(dir, refMove{b, to, from})
 		undone = append(undone, b)
 	}
 	for b := range drafts { // not a draft here any more

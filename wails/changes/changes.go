@@ -240,6 +240,10 @@ func CreateEnv(dir, rawTitle string, env []string) (*Change, error) {
 			return nil, platform.Conflict("Save or discard your edits before starting a new change")
 		}
 	}
+	// Best effort: without it an empty draft isn't listed until its first save.
+	if tip, err := revParse(dir, "refs/heads/"+branch); err == nil {
+		_, _ = git(dir, "config", startKey(branch), tip)
+	}
 	title, _ := DisplayTitle(rawTitle)
 	// Best effort: the draft already exists, and without its name it reads as its branch.
 	if _, err := git(dir, "config", "branch."+branch+".orsoTitle", title); err != nil {
@@ -275,18 +279,33 @@ func storedTitle(dir, branch string) string {
 }
 
 // storedTitles is every branch's stored name, in one git call.
-func storedTitles(dir string) map[string]string {
-	out, _ := git(dir, "config", "--get-regexp", `^branch\..*\.orsotitle$`)
-	names := map[string]string{}
+func storedTitles(dir string) map[string]string { return branchValues(dir, "orsotitle") }
+
+// branchValues is every branch's branch.<name>.<key> from the repo's config; key in lower case, as git lists it.
+func branchValues(dir, key string) map[string]string {
+	out, _ := git(dir, "config", "--get-regexp", `^branch\..*\.`+key+`$`)
+	values := map[string]string{}
 	for _, line := range strings.Split(out, "\n") {
-		key, value, _ := strings.Cut(strings.TrimSpace(line), " ")
-		branch, isKey := strings.CutPrefix(key, "branch.")
-		branch, hasSuffix := strings.CutSuffix(branch, ".orsotitle")
+		name, value, _ := strings.Cut(strings.TrimSpace(line), " ")
+		branch, isKey := strings.CutPrefix(name, "branch.")
+		branch, hasSuffix := strings.CutSuffix(branch, "."+key)
 		if isKey && hasSuffix && strings.TrimSpace(value) != "" {
-			names[branch] = strings.TrimSpace(value)
+			values[branch] = strings.TrimSpace(value)
 		}
 	}
-	return names
+	return values
+}
+
+// startKey is where a draft's first commit is kept. While its tip is still there it has nothing of
+// its own, which its place in the default branch alone can't tell from a merged one.
+func startKey(branch string) string { return "branch." + branch + ".orsoStart" }
+
+// followStart keeps an empty draft empty when orso moved it without adding work (it caught up, or
+// that was undone).
+func followStart(dir string, m refMove) {
+	if start, _ := git(dir, "config", "--get", startKey(m.branch)); strings.TrimSpace(start) == m.old {
+		_, _ = git(dir, "config", startKey(m.branch), m.new)
+	}
 }
 
 // readableBranch is the branch name made readable: content/fix-hero is "Fix hero".
@@ -342,23 +361,25 @@ func RequireOpened(dir, repo, opened string) (string, error) {
 	return current, nil
 }
 
-// List: local task branches whose tip is not in main, newest tip first. A picked-up branch
-// whose tip is in main is unmarked: it is no longer a task.
+// List: local task branches whose tip is not in main, and drafts with nothing saved yet, newest tip
+// first. A picked-up branch whose tip is in main is unmarked: it is no longer a task.
 func List(dir string) ([]Change, error) {
 	live := "refs/heads/" + DefaultBranch(dir)
 	marked := markedBranches(dir)
-	args := []string{"for-each-ref", "--sort=-committerdate", "--format=%(refname:short)\t%(committerdate:unix)", "refs/heads/content/"}
+	args := []string{"for-each-ref", "--sort=-committerdate", "--format=%(refname:short)\t%(committerdate:unix)\t%(objectname)", "refs/heads/content/"}
 	for _, b := range marked {
 		args = append(args, "refs/heads/"+b)
 	}
 	out, _ := git(dir, args...)
 	names := storedTitles(dir)
+	starts := branchValues(dir, "orsostart")
 	list := []Change{}
 	for _, line := range strings.Split(out, "\n") {
-		branch, ts, found := strings.Cut(strings.TrimSpace(line), "\t")
-		if !found {
+		f := strings.Split(strings.TrimSpace(line), "\t")
+		if len(f) != 3 {
 			continue
 		}
+		branch, ts, tip := f[0], f[1], f[2]
 		pickedUp := false
 		for _, m := range marked {
 			pickedUp = pickedUp || m == branch
@@ -366,8 +387,8 @@ func List(dir string) ([]Change, error) {
 		if !strings.HasPrefix(branch, "content/") && !pickedUp {
 			continue
 		}
-		// Tip reachable from the default branch: already merged (or never diverged).
-		if ok(dir, "merge-base", "--is-ancestor", branch, live) {
+		// Tip reachable from the default branch: already merged, unless nothing was saved on it yet.
+		if starts[branch] != tip && ok(dir, "merge-base", "--is-ancestor", branch, live) {
 			if pickedUp {
 				_ = unmarkTask(dir, branch) // best effort: the next list tries again
 			}

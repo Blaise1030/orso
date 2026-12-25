@@ -37,6 +37,8 @@ export interface ContentCreation {
   folder: string;
   /** The untitled name (`untitled-2`) a template falls back to when the primary field is empty. */
   base: string;
+  /** The slug it opened with. */
+  firstSlug: string;
 }
 /** A delete awaiting confirmation; `impact` is the daemon's dry run. */
 export interface ContentLifecycle {
@@ -519,6 +521,8 @@ export const useContentStore = defineStore("content", () => {
   }
   /** True while a new entry is being filled in; nothing exists on disk until it is saved. */
   const creating = computed(() => !!creation.value);
+  /** A new entry nobody typed in: there is nothing to save. */
+  const untouched = computed(() => !!creation.value && !dirty.value && creation.value.slug === creation.value.firstSlug);
   /** The project's live branch (its default branch, `main` unless the repo's is another); set by the panel from the Changes store. */
   const liveBranch = ref("main");
   /**
@@ -550,7 +554,7 @@ export const useContentStore = defineStore("content", () => {
     const slug = namedSlug(c, fields, fallback, folder);
     releaseImages();
     clearSaveState();
-    creation.value = { collection, title: "Untitled", slug, busy: false, error: null, folder, base: fallback };
+    creation.value = { collection, title: "Untitled", slug, firstSlug: slug, busy: false, error: null, folder, base: fallback };
     draftSource.value = "";
     const listing = !!c.list || c.kind === "datagrid";
     draftItems.value = listing ? [cloneValue(fields)] : null;
@@ -733,5 +737,5 @@ export const useContentStore = defineStore("content", () => {
       return i === index ? [] : [[[i - 1, ...rest].join("."), m]];
     }));
   }
-  return { discard, suspend, referenceEntries, loadReferenceEntries, pendingImages, addImage, projectId, liveBranch, collections, nav, media, entries, selectedCollection, entry, draftSource, draftFields, draftItems, draftBody, richBody, setBody, restoreVersion, descriptor, readOnlyReason, saving, commitMessage, allowCustomMessage, saveError, fieldErrors, itemErrors, conflict, needsChange, current, dirty, changedOnDisk, error, loading, open, refresh, refreshForBranch, selectCollection, selectEntry, canLeave, saveDraft, renameEntry, resumeSave, compare, reload, lifecycle, startLifecycle, cancelLifecycle, confirmLifecycle, creation, creating, startCreate, setCreateSlug, discardCreate, confirmCreate, setItem, addItem, removeItem, switchLocale, createTranslation };
+  return { discard, suspend, referenceEntries, loadReferenceEntries, pendingImages, addImage, projectId, liveBranch, collections, nav, media, entries, selectedCollection, entry, draftSource, draftFields, draftItems, draftBody, richBody, setBody, restoreVersion, descriptor, readOnlyReason, saving, commitMessage, allowCustomMessage, saveError, fieldErrors, itemErrors, conflict, needsChange, current, dirty, changedOnDisk, error, loading, open, refresh, refreshForBranch, selectCollection, selectEntry, canLeave, saveDraft, renameEntry, resumeSave, compare, reload, lifecycle, startLifecycle, cancelLifecycle, confirmLifecycle, creation, creating, untouched, startCreate, setCreateSlug, discardCreate, confirmCreate, setItem, addItem, removeItem, switchLocale, createTranslation };
 });
