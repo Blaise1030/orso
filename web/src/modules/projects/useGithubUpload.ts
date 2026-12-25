@@ -111,7 +111,8 @@ export function useGithubUpload(retryRepo?: string) {
   /** The daemon has no usable GitHub session any more: reading that makes the dialog ask for sign-in. */
   async function recheckSignIn(e: unknown) {
     if (!(e instanceof ApiError) || !e.needsGithubSignIn) return;
-    await gh.load().catch(() => {});
+    // The setup status too: the sign-in guide reads it.
+    await gh.loadSetup();
     if (!gh.user) clear();
   }
 

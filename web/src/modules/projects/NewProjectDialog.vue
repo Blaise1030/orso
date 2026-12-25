@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive, ref, shallowRef, watch } from "vue";
+import { computed, onBeforeUnmount, reactive, ref, shallowRef, watch } from "vue";
 import UButton from "@nuxt/ui/components/Button.vue";
 import UCheckbox from "@nuxt/ui/components/Checkbox.vue";
 import UInput from "@nuxt/ui/components/Input.vue";
@@ -29,8 +29,15 @@ const site = ref<Project | null>(null);
 /** The daemon confirmed the GitHub sign-in since the dialog opened. */
 const confirmed = ref(false);
 const toGithub = ref(true);
+/** Create project was chosen; `offered`: with the checkbox showing. */
+const submitted = ref<{ offered: boolean } | null>(null);
 /** Fresh each time the dialog opens, so steps still running after it closed can't touch the next site. */
 const github = shallowRef(reactive(useGithubUpload()));
+
+/** Leaving the page closes the dialog too. */
+let gone = false;
+onBeforeUnmount(() => (gone = true));
+const closed = () => gone || !open.value;
 
 watch(
   open,
@@ -40,6 +47,7 @@ watch(
       return;
     }
     site.value = null;
+    submitted.value = null;
     name.value = "";
     error.value = null;
     confirmed.value = false;
@@ -55,30 +63,36 @@ watch(
   { immediate: true },
 );
 
-const offersGithub = computed(() => confirmed.value && gh.user !== null);
+// Not once the site is being created without it: it would promise an upload that doesn't come.
+const offersGithub = computed(() => confirmed.value && gh.user !== null && submitted.value?.offered !== false);
 
 async function submit() {
   if (!name.value.trim() || store.creating) return;
   error.value = null;
   const current = github.value;
-  const upload = offersGithub.value && toGithub.value;
+  submitted.value = { offered: offersGithub.value };
+  /** The account the writer agreed to; null to keep the site on this Mac. */
+  const owner = offersGithub.value && toGithub.value ? gh.user!.login : null;
   let project: Project;
   try {
     project = await store.create(name.value, props.template?.id);
   } catch (e) {
-    if (github.value === current) error.value = errorMessage(e);
+    if (github.value !== current) return;
+    error.value = errorMessage(e);
+    submitted.value = null;
     return;
   }
   // Opened again meanwhile: the site waits in the projects list.
   if (github.value !== current) return;
   // Cancelled meanwhile, or not wanted on GitHub: only open the site.
-  if (!open.value || !upload) {
+  if (closed() || owner === null) {
     emit("created", project);
     open.value = false;
     return;
   }
   site.value = project;
   current.choose({ name: project.id, isPrivate: true });
+  current.repo = `${owner}/${project.id}`;
   await putOnGithub();
 }
 
@@ -88,15 +102,17 @@ async function putOnGithub() {
   const project = site.value;
   if (!project) return;
   const done = await current.upload(project);
-  const closed = github.value !== current || !open.value;
-  if (done && !closed) open.value = false;
-  if (!done && closed) {
-    toast.error(`${project.name} isn't on GitHub. To see why and try again, choose Share preview in a task.`);
-  }
+  const left = github.value !== current || closed();
+  if (done && !left) open.value = false;
+  if (done || !left) return;
+  const linked = store.projects.some((p) => p.id === project.id && p.repo);
+  toast.error(
+    `${project.name} isn't on GitHub. To see why and try again, ${linked ? "make an edit in a task and choose Share preview" : "choose Connect to GitHub in its ⋮ menu on the Projects screen"}.`,
+  );
 }
 
 const running = computed(() => {
-  if (store.creating) return "Creating site…";
+  if (submitted.value && !site.value) return "Creating site…";
   // `uploaded`: still said while the dialog closes.
   if (!github.value.running && !github.value.uploaded) return null;
   return github.value.settled ? "Uploading…" : "Creating repository…";

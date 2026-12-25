@@ -465,4 +465,88 @@ describe("NewProjectDialog, on GitHub", () => {
     expect(api.createGithubRepo).not.toHaveBeenCalled();
     expect(useProjectsStore().projects).toEqual([SITE]);
   });
+
+  it("F2.2: keeps the checkbox away when the sign-in is confirmed only after Create project", async () => {
+    const status = held<ReturnType<typeof signedInAs>>();
+    const site = held<Project>();
+    await open({ githubStatus: vi.fn(() => status.answer), createProject: vi.fn(() => site.answer) });
+    await create();
+    status.resolve(signedInAs(ADA));
+    await flushPromises();
+    // Ticked now, it would promise an upload that this creation doesn't make.
+    expect(box()).toBeNull();
+    // Creating failed: the writer can decide before trying again.
+    site.reject(new ApiError("GITHUB_ERR", DOWNLOAD_FAILED, 502));
+    await flushPromises();
+    expect(box()?.getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("uploads nothing until Confirm when the account changed while the site was being created", async () => {
+    const site = held<Project>();
+    await open({
+      createProject: vi.fn(() => site.answer),
+      createGithubRepo: vi.fn(async (name: string) => repo(`work/${name}`)),
+    });
+    await create();
+    api.githubStatus.mockResolvedValue(signedInAs({ ...ADA, login: "work" }));
+    await useGithubStore().load();
+    site.resolve(SITE);
+    await flushPromises();
+    expect(alertText() ?? "").toContain("work/bakery-2, not ada/bakery-2");
+    expect(api.connectProject).not.toHaveBeenCalled();
+  });
+
+  it("F2.5: asks for the sign-in again also when orso had read it as signed in before", async () => {
+    await open();
+    await useGithubStore().loadSetup();
+    api.createGithubRepo.mockImplementation(async () => {
+      api.githubStatus.mockResolvedValue(signedInAs(null));
+      throw new ApiError("UNAUTH", "GitHub sign-in expired. Sign in again.", 401);
+    });
+    await create();
+    expect(document.body.querySelector("[data-testid='github-guide']")).not.toBeNull();
+  });
+
+  it("left (the page is gone) while the site is being created, creates no repository", async () => {
+    const site = held<Project>();
+    const d = await open({ createProject: vi.fn(() => site.answer) });
+    await create();
+    d.unmount();
+    site.resolve(SITE);
+    await flushPromises();
+    expect(api.createGithubRepo).not.toHaveBeenCalled();
+  });
+
+  it("left while uploading, says so when the upload then fails", async () => {
+    const upload = held<typeof linked>();
+    const d = await open({ connectProject: vi.fn(() => upload.answer) });
+    await create();
+    d.unmount();
+    upload.reject(pushFailed);
+    await flushPromises();
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith(expect.stringContaining("Bakery isn't on GitHub"));
+  });
+
+  it("cancelled and opened again, doesn't say that the new site is being created", async () => {
+    const d = await open({ createProject: vi.fn(() => held<Project>().answer) });
+    await create();
+    await press("Cancel");
+    await d.setProps({ open: true });
+    await flushPromises();
+    expect(button("Creating site…")).toBeUndefined();
+    expect(button("Create project")?.disabled).toBe(true);
+  });
+
+  it.each([
+    ["no repository was linked", "createGithubRepo", "Connect to GitHub", refusedCreate],
+    ["only the upload failed", "connectProject", "Share preview", pushFailed],
+  ] as const)("closed, then %s: the message names the way on", async (_, step, way, reason) => {
+    const answer = held<never>();
+    await open({ [step]: vi.fn(() => answer.answer) });
+    await create();
+    await press("Open site");
+    answer.reject(reason);
+    await flushPromises();
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith(expect.stringContaining(way));
+  });
 });
