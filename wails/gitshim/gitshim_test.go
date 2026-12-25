@@ -303,7 +303,7 @@ func TestConnectingRefusalPointsToTheUser(t *testing.T) {
 		}
 	}
 	// #529: the writer connects in the app, not in Terminal; sharing still goes through Share preview.
-	for _, s := range []string{"ask them to choose Connect to GitHub on the site's card on the Projects screen", "ask them to choose Share preview"} {
+	for _, s := range []string{"ask them to choose Connect to GitHub on the site's card on the Projects screen", "to share a draft, ask them to choose Share preview"} {
 		if !strings.Contains(ConnectMsg, s) {
 			t.Errorf("ConnectMsg lacks %q", s)
 		}

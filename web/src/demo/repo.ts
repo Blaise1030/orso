@@ -30,7 +30,7 @@ prLabels:
 `;
 
 const DEFAULTS: ProjectSettings = { root: ".", installDir: ".", install: "npm install", dev: "npm run dev -- --port {port}", mergeMethod: "squash", prLabels: [] };
-const BRANCH = "task/launch-week";
+const BRANCH = "draft/launch-week";
 
 // ---- Code ---------------------------------------------------------------
 

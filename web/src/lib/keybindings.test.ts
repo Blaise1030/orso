@@ -168,3 +168,7 @@ describe("hints", () => {
     expect(bindingKbds("newTask", true)).toEqual(["⌘N"]);
   });
 });
+
+it("names no shortcut after a task (F8.1)", () => {
+  expect(ACTIONS.map((a) => a.label).join("\n")).not.toMatch(/task/i);
+});

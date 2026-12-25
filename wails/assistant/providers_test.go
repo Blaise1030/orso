@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -65,7 +66,7 @@ func TestAgentGuideAddsTheOrsoLayerToTheGitGuide(t *testing.T) {
 			t.Fatal(cmd)
 		}
 	}
-	for _, word := range []string{"change", "greenlight", "ready to publish", "publish", "live"} {
+	for _, word := range []string{"draft", "greenlight", "ready to publish", "publish", "live"} {
 		if !strings.Contains(g, "**"+word+"**") {
 			t.Fatal(word)
 		}
@@ -83,9 +84,30 @@ func TestAgentGuideAddsTheOrsoLayerToTheGitGuide(t *testing.T) {
 	}
 }
 
-func TestGitGuideNoLongerStartsOrSwitchesChanges(t *testing.T) {
-	if strings.Contains(AgentGuide(), "git checkout -b") || !strings.Contains(GitGuide, "Only the person switches changes") || !strings.Contains(GitGuide, "Propose it in plain words") {
+func TestGitGuideNoLongerStartsOrSwitchesDrafts(t *testing.T) {
+	if strings.Contains(AgentGuide(), "git checkout -b") || !strings.Contains(GitGuide, "Only the person switches drafts") {
 		t.Fatal("guide")
+	}
+}
+
+// F8.2 (#574): drafts start on their own, so the assistant never sends the writer off to make one.
+func TestGuideSaysDraftsStartOnTheirOwn(t *testing.T) {
+	if !strings.Contains(GitGuide, "Drafts start on their own") {
+		t.Error("the git guide doesn't say drafts start on their own")
+	}
+	g := AgentGuide()
+	if m := regexp.MustCompile(`(?i)\btasks?\b`).FindString(g); m != "" {
+		t.Errorf("the guide says %q", m)
+	}
+	// "a change", "this change" and "the current change" were the old name of a draft.
+	if m := regexp.MustCompile(`(?i)\b(a|a new|new|current|different|another|this) changes?\b|\*\*change\*\*|change picker`).FindString(g); m != "" {
+		t.Errorf("the guide still calls a draft %q", m)
+	}
+	if m := regexp.MustCompile(`(?i)ask the person to (create|start|make)[^.]*`).FindString(g); m != "" {
+		t.Errorf("the guide has the assistant say: %q", m)
+	}
+	if !strings.Contains(GitGuide, "Never ask the person to create or start one") {
+		t.Error("the git guide doesn't rule out asking the person to start a draft")
 	}
 }
 

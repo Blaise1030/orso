@@ -348,7 +348,7 @@ watch([entryKey, () => store.entry?.branch, () => store.entry?.hash], ([key], [o
 onBeforeUnmount(() => history.close());
 const versionDirty = computed(() => !!store.entry && diffDraft(store.entry, store.draftFields, store.draftBody, store.descriptor).changed);
 const restoreReason = computed(() => {
-  if (store.entry?.branch === changes.defaultBranch) return "Start a task to restore this version.";
+  if (store.entry?.branch === changes.defaultBranch) return "Start a draft to restore this version.";
   if (history.version && !history.version.parseable) return "This version can't be restored because it couldn't be parsed.";
   return undefined;
 });

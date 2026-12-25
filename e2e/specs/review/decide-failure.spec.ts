@@ -62,7 +62,7 @@ test("an approve that fails shows an error toast with the reason, and approving 
   );
 
   await page.getByRole("button", { name: "Approve" }).click();
-  await expect(toasts(page)).toContainText("Couldn't approve the task");
+  await expect(toasts(page)).toContainText("Couldn't approve the draft");
   await expect(toasts(page)).toContainText("GitHub is unreachable");
   // The reason is in the toast, not in a box on the page, and nothing was sent to GitHub.
   await expect(page.getByTestId("review-decide-error")).toHaveCount(0);
@@ -72,7 +72,7 @@ test("an approve that fails shows an error toast with the reason, and approving 
   await page.getByRole("button", { name: "Approve" }).click();
   await expect.poll(() => github.reviewPosts().length).toBe(1);
   expect(github.reviewPosts()[0]!.body).toMatchObject({ event: "APPROVE", commit_id: seed.headSha });
-  await expect(toasts(page)).not.toContainText("Couldn't approve the task");
+  await expect(toasts(page)).not.toContainText("Couldn't approve the draft");
 });
 
 test("an approve on a task that moved on since it was opened says so on the page, not in a toast", async ({ page, orso }) => {
@@ -83,7 +83,7 @@ test("an approve on a task that moved on since it was opened says so on the page
   seed.headSha = movePullHead(orso, seed.headSha);
 
   await page.getByRole("button", { name: "Approve" }).click();
-  await expect(page.getByTestId("review-decide-error")).toContainText("This task was updated since you opened it");
-  await expect(toasts(page)).not.toContainText("Couldn't approve the task");
+  await expect(page.getByTestId("review-decide-error")).toContainText("This draft was updated since you opened it");
+  await expect(toasts(page)).not.toContainText("Couldn't approve the draft");
   expect(github.reviewPosts()).toEqual([]);
 });

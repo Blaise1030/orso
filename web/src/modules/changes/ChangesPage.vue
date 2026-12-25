@@ -70,7 +70,7 @@ async function reveal(path: string) {
       v-else-if="diff.files.length === 0"
       icon="i-hugeicons-git-compare"
       title="No changes from the live site"
-      :description="tasks.active ? 'Edits in this task show up here.' : 'Open a task to make changes.'"
+      :description="tasks.active ? 'Edits in this draft show up here.' : 'Make an edit and it shows up here.'"
       class="flex-1"
       data-testid="changes-empty"
     />

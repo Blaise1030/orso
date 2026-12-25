@@ -107,7 +107,7 @@ async function putOnGithub() {
   if (done || !left) return;
   const linked = store.projects.some((p) => p.id === project.id && p.repo);
   toast.error(
-    `${project.name} isn't on GitHub. To see why and try again, ${linked ? "make an edit in a task and choose Share preview" : "choose Connect to GitHub in its ⋮ menu on the Projects screen"}.`,
+    `${project.name} isn't on GitHub. To see why and try again, ${linked ? "make an edit and choose Share preview" : "choose Connect to GitHub in its ⋮ menu on the Projects screen"}.`,
   );
 }
 

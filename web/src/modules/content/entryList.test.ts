@@ -55,3 +55,19 @@ it("names entries by the view's primary field, else their own name, and marks th
   expect(w.get('[data-entry-id="hello"]').attributes("aria-current")).toBe("page");
   expect(w.get('[data-entry-id="no-title"]').attributes("aria-current")).toBeUndefined();
 });
+
+// F8.5 (#574): a post's own draft status stays a "Draft" badge, whatever orso calls its drafts.
+it("marks an entry with a draft status with a Draft badge, and no other", () => {
+  const view = { fields: ["title", "status", "draft"] };
+  const w = mountList({
+    collection: { ...blog, view },
+    entries: [
+      { ...row("a"), values: { title: "Half written", status: "draft" } },
+      { ...row("b"), values: { title: "Out now", status: "published", draft: false } },
+      { ...row("c"), values: { title: "Flagged", draft: true } },
+      { ...row("d"), values: { title: "Capital", status: "Draft" } },
+    ],
+  });
+  const badges = w.findAll('[data-testid="content-entry"]').map(r => r.find('[data-testid="content-entry-draft"]'));
+  expect(badges.map(b => b.exists() && b.text())).toEqual(["Draft", false, "Draft", "Draft"]);
+});

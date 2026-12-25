@@ -30,7 +30,7 @@ describe("report", () => {
 
   it("asks the writer to sync again once the agent finishes, promising no update by itself", () => {
     report(result({ skipped: change("content/a", "A") }));
-    expect(toast.info).toHaveBeenCalledWith("Your current task wasn't updated", {
+    expect(toast.info).toHaveBeenCalledWith("Your current draft wasn't updated", {
       description: "Your assistant is working on it. Sync again when it finishes.",
     });
   });

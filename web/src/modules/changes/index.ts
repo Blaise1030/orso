@@ -10,11 +10,9 @@ export { default as CleanupChangeButton } from "./CleanupChangeButton.vue";
 export { default as ConfirmSwitchDialog } from "./ConfirmSwitchDialog.vue";
 export { default as ConflictView } from "./ConflictView.vue";
 export { default as GetLatestButton } from "./GetLatestButton.vue";
-export { default as NewChangeDialog } from "./NewChangeDialog.vue";
 export { default as TaskActions } from "./TaskActions.vue";
 export { draftsUpdated } from "./draftsUpdated";
 export { getLatest } from "./getLatest";
-export { newTaskOpen } from "./newTask";
 export { chatDraftName, onDraft, saveOnDraft } from "./onDraft";
 export { useChangesStore } from "./store";
 

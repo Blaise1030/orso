@@ -87,7 +87,7 @@ for (const collection of COLLECTIONS) {
       source,
       fields,
       body,
-      branch: "task/launch-week",
+      branch: "draft/launch-week",
       hash: `demo-${collection.name}-${id}`,
     });
   }
@@ -132,6 +132,6 @@ export function addBlogPost() {
   const body = "## Five days, five releases\n\nThis week we shipped a feature a day. Here is what each one does and why we built it.\n\n- **Monday:** forms for every collection\n- **Tuesday:** a live preview beside the editor\n- **Wednesday:** an agent for your content team\n- **Thursday:** reviews on every change\n- **Friday:** publishing through a pull request\n";
   const path = `src/content/blog/en/${id}.md`;
   const source = `---\ntitle: "${fields.title}"\ndescription: "${fields.description}"\npubDate: "${fields.pubDate}"\ncategories: ["announcements"]\ntags: ["launch week"]\n---\n${body}`;
-  entries.set(`blog/${id}`, { collection: "blog", id, path, kind: "markdown", source, fields, body, branch: "task/launch-week", hash: `demo-blog-${id}` });
+  entries.set(`blog/${id}`, { collection: "blog", id, path, kind: "markdown", source, fields, body, branch: "draft/launch-week", hash: `demo-blog-${id}` });
   return { id, path, title: fields.title };
 }

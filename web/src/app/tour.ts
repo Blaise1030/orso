@@ -23,8 +23,8 @@ export const PROJECT_TOUR: CoachStep[] = [
   },
   {
     anchors: ['[data-testid="task-picker-group"]'],
-    title: "Start a task",
-    body: "The live site can't be edited directly. Start a task here, or pick one, and your edits are kept on it until you publish.",
+    title: "Your edits go on a draft",
+    body: "Your edits are kept on a draft until you publish. Editing the live site starts one for you. Start another here, or switch between them.",
   },
   {
     anchors: ['[data-testid="chat-composer"]', '[data-testid="chat-toggle"]'],
@@ -39,11 +39,11 @@ export const PROJECT_TOUR: CoachStep[] = [
   {
     anchors: ['[data-testid="task-status"]', '[data-testid="task-picker-group"]'],
     title: "Send it for review, then publish",
-    body: "When the task looks right, open its menu to send it for review. Once it's greenlit, publish it and it goes live.",
+    body: "When the draft looks right, open its menu to send it for review. Once it's greenlit, publish it and it goes live.",
   },
   {
     anchors: ['[data-testid="mode-switch"]'],
-    title: "Review other people's tasks",
+    title: "Review other people's drafts",
     body: "Reviews, the clipboard, shows what is waiting for your review. Drafts, the wrench, brings you back to your own work.",
   },
   {

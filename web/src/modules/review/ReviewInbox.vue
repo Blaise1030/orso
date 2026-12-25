@@ -186,7 +186,7 @@ const open = (number: number) => router.push(reviewPath(props.projectId, number)
           size="md"
           class="w-full"
           placeholder="Search by title or person"
-          aria-label="Search tasks"
+          aria-label="Search drafts"
           spellcheck="false"
           autocomplete="off"
           data-testid="review-search"
@@ -285,7 +285,7 @@ const open = (number: number) => router.push(reviewPath(props.projectId, number)
 
         <div v-if="loading" class="text-muted mx-auto flex items-center gap-2 p-6 text-sm">
           <UIcon name="i-hugeicons-loading-03" class="size-4 animate-spin" />
-          Loading tasks…
+          Loading drafts…
         </div>
         <div v-else-if="error" class="p-3">
           <UAlert color="error" variant="subtle" icon="i-hugeicons-alert-circle" :description="error" role="alert" />
@@ -295,7 +295,7 @@ const open = (number: number) => router.push(reviewPath(props.projectId, number)
           class="p-10"
           variant="naked"
           icon="i-hugeicons-search-remove"
-          title="No tasks match your search."
+          title="No drafts match your search."
           data-testid="review-empty-search"
         >
           <template #actions>
@@ -314,7 +314,7 @@ const open = (number: number) => router.push(reviewPath(props.projectId, number)
           class="p-10"
           variant="naked"
           icon="i-hugeicons-task-done-01"
-          :title="query.state === 'closed' ? 'No closed tasks.' : 'No tasks waiting for review.'"
+          :title="query.state === 'closed' ? 'No closed drafts.' : 'No drafts waiting for review.'"
           data-testid="review-empty"
         />
         <ul v-else class="divide-default m-0 flex list-none flex-col divide-y p-0">

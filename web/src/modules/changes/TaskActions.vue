@@ -90,7 +90,7 @@ function openUrl(href: string) {
  */
 const menuItems = computed<DropdownMenuItem[][]>(() => {
   const groups: DropdownMenuItem[][] = [[
-    { label: "Switch task…", icon: "i-hugeicons-unfold-more", "data-testid": "changes-menu", onSelect: () => emit("switchTask") },
+    { label: "Switch draft…", icon: "i-hugeicons-unfold-more", "data-testid": "changes-menu", onSelect: () => emit("switchTask") },
   ]];
   const work: DropdownMenuItem[] = [
     {
@@ -118,7 +118,7 @@ const menuItems = computed<DropdownMenuItem[][]>(() => {
   if (publishing.visible.value) {
     groups.push([{
       label: publishing.label.value,
-      description: publishing.canMerge.value ? "Put this task on the live site" : publishing.disabledReason.value,
+      description: publishing.canMerge.value ? "Put this draft on the live site" : publishing.disabledReason.value,
       icon: "i-hugeicons-rocket-01",
       // The spinner replaces the rocket while publishing, and the menu stays open to show it.
       loading: store.publishing,
@@ -269,7 +269,7 @@ function openChanges() {
         size="sm"
         trailing-icon="i-hugeicons-arrow-down-01"
         :ui="{ trailingIcon: 'size-3.5 text-dimmed' }"
-        :aria-label="['Task: ' + store.active.title, busy ?? label, merge?.description].filter(Boolean).join(', ')"
+        :aria-label="['Draft: ' + store.active.title, busy ?? label, merge?.description].filter(Boolean).join(', ')"
         class="relative h-7 min-w-0 ps-1.5"
         data-testid="task-status"
         :data-state="status?.state ?? 'unshared'"

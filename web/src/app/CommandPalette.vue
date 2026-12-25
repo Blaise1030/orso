@@ -52,7 +52,7 @@ const changeGroups = computed<PaletteGroup[]>(() => {
   const id = projectId.value;
   if (!id) return [];
   return [{
-    heading: changes.listing ? "Tasks (loading…)" : "Tasks",
+    heading: changes.listing ? "Drafts (loading…)" : "Drafts",
     items: changes.items.map((c) => ({
       id: `change:${c.branch}`,
       label: c.title,
@@ -126,7 +126,7 @@ const inputProps = {
         :fuse="{ resultLimit: Infinity }"
         preserve-group-order
         :input="inputProps"
-        :placeholder="page === 'changes' ? 'Switch to task…' : 'Type a command or search…'"
+        :placeholder="page === 'changes' ? 'Switch to draft…' : 'Type a command or search…'"
         :ui="{ root: 'divide-y-0', input: '[&>input]:h-16 [&>input]:text-lg [&>input]:ps-11 [&_[data-slot=leadingIcon]]:size-6', viewport: 'divide-y-0', item: 'items-center px-2.5 py-2 gap-2.5 data-highlighted:not-data-disabled:before:bg-default/60 data-highlighted:not-data-disabled:before:shadow-xs dark:data-highlighted:not-data-disabled:before:bg-accented', itemLabelSuffix: 'text-xs text-muted', itemLeadingIcon: 'text-highlighted', itemTrailingIcon: 'text-highlighted', itemLabelBase: 'text-highlighted' }"
       >
         <template #empty>

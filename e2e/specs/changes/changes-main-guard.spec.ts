@@ -31,7 +31,7 @@ test("GitHub project on main refuses an agent session, then runs on the new bran
   expect(refused.status).toBe(409);
   const body = await refused.text();
   expect(body).toContain("CHANGE_REQUIRED");
-  expect(body).toContain("Start a change first");
+  expect(body).toContain("Start a draft first");
 
   await startChange(orso, "New post: Launch week");
   await page.goto(`${origin}/?t=${token}`);

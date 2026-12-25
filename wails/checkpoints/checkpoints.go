@@ -273,7 +273,7 @@ func RequireChange(p platform.Project) error {
 		if p.RepoErr != nil {
 			return p.RepoErr
 		}
-		return platform.ChangeRequired("Start a change first — the live site can't be edited directly")
+		return platform.ChangeRequired("Start a draft first — the live site can't be edited directly")
 	}
 	return nil
 }

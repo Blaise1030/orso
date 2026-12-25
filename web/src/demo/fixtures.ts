@@ -70,7 +70,7 @@ const routes: [string, RegExp, Handler][] = [
   // After a publish the task is cleaned up and the app is back on main (ENOENT = no active task).
   ["GET", /^\/api\/changes\/active$/, () => (taskGone() ? { body: { error: { code: "ENOENT", message: "on main" } }, status: 404 } : { body: { ...currentTask(), prUrl: taskPrUrl() ?? undefined } })],
   ["POST", /^\/api\/changes$/, (_m, _q, body) => {
-    if (!canStartTask()) return { body: { error: { code: "CONFLICT", message: "The demo keeps one task at a time. Publish this one first." } }, status: 409 };
+    if (!canStartTask()) return { body: { error: { code: "CONFLICT", message: "The demo keeps one draft at a time. Publish this one first." } }, status: 409 };
     resetTaskEdits();
     return { body: startTask((body as { title?: string })?.title?.trim() || "New draft") };
   }],

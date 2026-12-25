@@ -98,7 +98,7 @@ describe("ChangePanel", () => {
 
     expect(document.body.querySelector('[data-testid="changes-back"]')).toBeTruthy();
     expect(document.body.querySelector('[data-testid="share-preview-panel"]')).toBeNull();
-    expect(document.body.textContent).toContain("Switch task");
+    expect(document.body.textContent).toContain("Switch draft");
 
     (document.body.querySelector('[data-testid="changes-back"]') as HTMLElement).click();
     await flushPromises();

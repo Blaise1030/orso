@@ -6,6 +6,7 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { createMemoryHistory, createRouter, type Router } from "vue-router";
 import { createFakeDaemon, type FakeDaemon } from "@/test/fakeDaemon";
+import { readText } from "@/test/readText";
 import type { Project } from "@/core/types";
 import { useProjectsStore } from "@/modules/projects";
 import { useChangesStore } from "@/modules/changes";
@@ -82,13 +83,13 @@ let router: Router;
 // A mounted page keeps its key handlers until it is unmounted, so every page is unmounted after its test.
 const pages: { unmount(): void }[] = [];
 
-async function mountAt(path: string, api: Record<string, unknown> = {}) {
+async function mountAt(path: string, api: Record<string, unknown> = {}, unstubbed: Record<string, boolean> = {}) {
   h.daemon = createFakeDaemon({ listProjects: vi.fn(async () => [project("a")]), ...systemGit, ...api });
   setActivePinia(createPinia());
   router = createRouter({ history: createMemoryHistory(), routes });
   await router.push(path);
   const id = router.currentRoute.value.params.id as string;
-  const w = mount(ProjectPage, { props: { id }, global: { plugins: [router], stubs } });
+  const w = mount(ProjectPage, { props: { id }, global: { plugins: [router], stubs: { ...stubs, ...unstubbed } } });
   pages.push(w);
   await useProjectsStore().load();
   await flushPromises();
@@ -533,4 +534,15 @@ describe("project shortcuts", () => {
     expect(keys.map((e) => e.defaultPrevented)).toEqual([false, false]);
     expect(h.toggleChat).not.toHaveBeenCalled();
   });
+});
+
+it("says draft, never task, on the live site and on a draft, with the real draft controls (F8.1)", async () => {
+  const real = { ChangesBranchPicker: false, GetLatestButton: false, TaskActions: false };
+  const w = await mountAt("/p/a/preview", { listChanges: vi.fn(async () => ({ changes: [], defaultBranch: "main" })) }, real);
+  expect(readText(w.element.parentElement!)).toContain("main");
+  expect(readText(w.element.parentElement!)).not.toMatch(/task/i);
+  useChangesStore().active = { branch: "content/pricing", title: "Pricing refresh" };
+  await flushPromises();
+  expect(readText(w.element.parentElement!)).toContain("Pricing refresh");
+  expect(readText(w.element.parentElement!)).not.toMatch(/task/i);
 });

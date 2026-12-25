@@ -96,7 +96,7 @@ describe("TaskActions", () => {
   it("shows on the button whether the task could go live", async () => {
     const { wrapper, store } = await mountActions(task, pr("open", { mergeable: true, mergeableState: "clean" }));
     expect(wrapper.get('[data-testid="task-status-label"]').text()).toBe("Ready");
-    expect(wrapper.get('[data-testid="task-status"]').attributes("aria-label")).toBe("Task: Pricing refresh, Waiting for review, Ready to publish");
+    expect(wrapper.get('[data-testid="task-status"]').attributes("aria-label")).toBe("Draft: Pricing refresh, Waiting for review, Ready to publish");
     store.status = null;
     await flushPromises();
     expect(wrapper.get('[data-testid="task-status-label"]').text()).toBe("Draft");
