@@ -121,6 +121,11 @@ func TestAllowlistDeniesDangerousGit(t *testing.T) {
 		{"checkout", "main"},
 		{"switch", "main"},
 		{"-c", "alias.x=!touch /tmp/x", "x"},
+		{"log", "-1", "--output=x"},
+		{"show", "--output=x"},
+		{"diff", "--output", "x"},
+		{"blame", "--output=x", "file.md"},
+		{"-C", "/tmp", "log", "--output=x"},
 		{"--exec-path=/tmp", "status"},
 		{"--exec-path", "/tmp", "status"},
 	} {
@@ -159,6 +164,10 @@ func TestFetchIsOnlyAPlainFetchFromOrigin(t *testing.T) {
 		{"fetch", "--", "."},
 		{"fetch", "origin", "HEAD:refs/remotes/origin/main"},
 		{"fetch", "origin", "+main:main"},
+		{"fetch", "origin", "tag", "v1"}, // git reads it as refs/tags/v1:refs/tags/v1
+		{"fetch", "-p", "origin", "tag", "*"},
+		{"fetch", "--tags", "origin"},
+		{"fetch", "--all"},
 		{"-C", "/tmp", "fetch", "--upload-pack=x", "origin"},
 	} {
 		if IsAllowed(denied) {

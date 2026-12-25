@@ -75,7 +75,10 @@ func IsAllowed(args []string) bool {
 	}
 	rest := args[start+1:]
 	switch args[start] {
-	case "status", "diff", "log", "show", "ls-files", "rev-parse", "blame", "describe",
+	case "diff", "log", "show", "blame":
+		// `--output` writes a file anywhere, .git/config included.
+		return !slices.ContainsFunc(rest, func(a string) bool { return strings.HasPrefix(a, "--output") })
+	case "status", "ls-files", "rev-parse", "describe",
 		"add", "commit", "rm", "mv", "restore", "merge":
 		return true
 	case "fetch":
@@ -204,14 +207,14 @@ func branchIsListOnly(args []string) bool {
 }
 
 // fetchIsPlain: `fetch [origin [<branch>…]]` with these exact options. Git accepts shortened option
-// names, so options are listed rather than refused by name; a refspec with `:` would write local refs.
+// names, so options are listed rather than refused by name. `<src>:<dst>` and `tag <name>` write local refs.
 func fetchIsPlain(args []string) bool {
 	remote := false
 	for _, a := range args {
 		switch {
-		case slices.Contains([]string{"-q", "--quiet", "-v", "--verbose", "-p", "--prune", "-t", "--tags",
-			"-n", "--no-tags", "--all", "--dry-run", "--progress", "--no-progress"}, a):
-		case strings.HasPrefix(a, "-"), strings.Contains(a, ":"):
+		case slices.Contains([]string{"-q", "--quiet", "-v", "--verbose", "-p", "--prune",
+			"-n", "--no-tags", "--dry-run", "--progress", "--no-progress"}, a):
+		case strings.HasPrefix(a, "-"), strings.Contains(a, ":"), a == "tag":
 			return false
 		case !remote:
 			if a != "origin" {
