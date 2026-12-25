@@ -997,6 +997,7 @@ defineExpose({ insert, insertReference, replaceReference, send: sendWithPageCont
         :streaming="streaming"
         :can-load-earlier="windowStart > 0"
         :list-class="['gap-4 p-3', streaming && 'pb-10']"
+        :fade-class="layout === 'floating' ? 'from-island' : 'from-bar'"
         @load-earlier="loadEarlierMessages"
       >
         <template #default="{ message: m }">

@@ -41,6 +41,8 @@ export const DEPLOY_TIMEOUT_MS = 10 * 60_000;
 
 const DEPLOY_WAITING = "Published. Waiting for the site to update…";
 const DEPLOY_FAILED = "Published, but the site didn't update. Ask an owner to check it.";
+const DEPLOY_NOT_SET_UP = "Published, but this site isn't connected to a host yet.";
+const HOST_HELP_URL = "https://projectorso.cc/help/publish-to-cloudflare/";
 const DEPLOY_SLOW = "Published. The site is taking longer than usual to update.";
 const DEPLOY_UNVERIFIED = "Published. The site should update shortly.";
 /** One toast for the deploy being watched, so a later publish updates it instead of stacking. */
@@ -260,6 +262,15 @@ export const useChangesStore = defineStore("changes", () => {
         else toast.error(DEPLOY_FAILED, { id: DEPLOY_TOAST_ID });
         return;
       }
+      if (state === "not_set_up") {
+        deploy.value = state;
+        toast.info(DEPLOY_NOT_SET_UP, {
+          id: DEPLOY_TOAST_ID,
+          duration: 0,
+          actions: [{ label: "How to connect it", onClick: () => void window.open(HOST_HELP_URL, "_blank", "noopener,noreferrer") }],
+        });
+        return;
+      }
       if (Date.now() - started >= DEPLOY_TIMEOUT_MS) {
         deploy.value = "unknown";
         toast.info(DEPLOY_SLOW, { id: DEPLOY_TOAST_ID });
@@ -287,6 +298,8 @@ export const useChangesStore = defineStore("changes", () => {
   async function load(id: string) {
     if (projectId.value !== id) {
       stopStatusPolling();
+      // It stays until closed, and "this site" would now mean the wrong one.
+      if (deploy.value === "not_set_up") toast.dismiss(DEPLOY_TOAST_ID);
       active.value = null;
       prUrl.value = null;
       status.value = null;

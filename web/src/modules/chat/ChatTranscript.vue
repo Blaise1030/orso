@@ -24,6 +24,8 @@ const props = defineProps<{
   canLoadEarlier: boolean;
   /** Classes for the message list (inside the scroll container). */
   listClass?: unknown;
+  /** Start colour of the edge fades: the background behind the chat. */
+  fadeClass: string;
 }>();
 const emit = defineEmits<{ loadEarlier: [] }>();
 defineSlots<{ default(props: { message: UIMessage }): unknown }>();
@@ -65,7 +67,7 @@ function onScroll(event: Event) {
 <template>
   <ScrollFadeArea
     ref="area"
-    fade-class="from-island"
+    :fade-class="fadeClass"
     class="relative min-h-0 flex-1 overflow-y-auto"
     data-testid="chat-viewport"
     @scroll="onScroll"

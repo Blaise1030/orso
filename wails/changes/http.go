@@ -853,8 +853,8 @@ func shaQuery(r *http.Request) (string, error) {
 	return sha, err
 }
 
-// GET /api/projects/{id}/deploy?sha= → {state}: building, live, failed or unknown. Never an
-// error for a GitHub that can't be read.
+// GET /api/projects/{id}/deploy?sha= → {state}: building, live, failed, not_set_up or unknown.
+// Never an error for a GitHub that can't be read.
 func (s *Service) deploy(w http.ResponseWriter, r *http.Request) {
 	sha, err := shaQuery(r)
 	var p platform.Project

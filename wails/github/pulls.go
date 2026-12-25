@@ -93,6 +93,7 @@ const (
 	DeployBuilding DeployState = "building"
 	DeployLive     DeployState = "live"
 	DeployFailed   DeployState = "failed"
+	DeployNotSetUp DeployState = "not_set_up" // every deploy check was skipped: no host is connected
 )
 
 // MyReviewState is the signed-in reviewer's standing on a pull request's current head.
@@ -510,7 +511,8 @@ func isDeployCheck(name string) bool {
 }
 
 // deployStateOf: a failing deploy wins over one still running; non-deploy checks are ignored;
-// no deploy check at all stays unknown.
+// no deploy check at all stays unknown. A skipped check deployed nothing: beside one that passed
+// it doesn't matter, but when all were skipped the site isn't set up to deploy.
 func deployStateOf(runs []apiCheckRun) DeployState {
 	var deploys []apiCheckRun
 	for _, r := range runs {
@@ -521,15 +523,19 @@ func deployStateOf(runs []apiCheckRun) DeployState {
 	if len(deploys) == 0 {
 		return DeployUnknown
 	}
-	building := false
+	building, skipped := false, true
 	for _, r := range deploys {
 		if failed(r) {
 			return DeployFailed
 		}
 		building = building || r.Status != "completed"
+		skipped = skipped && r.Conclusion != nil && *r.Conclusion == "skipped"
 	}
-	if building {
+	switch {
+	case building:
 		return DeployBuilding
+	case skipped:
+		return DeployNotSetUp
 	}
 	return DeployLive
 }

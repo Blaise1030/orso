@@ -1963,6 +1963,9 @@ describe("ChatPanel", () => {
     expect(w.find("[data-testid='chat-viewport']").classes()).not.toContain("scroll-fade-y");
     expect(w.find("[data-testid='scroll-fade-top']").exists()).toBe(true);
     expect(w.find("[data-testid='scroll-fade-bottom']").exists()).toBe(true);
+    // Docked, the panel behind the list is the top bar's colour.
+    expect(w.find("[data-testid='scroll-fade-top']").classes()).toContain("from-bar");
+    expect(w.find("[data-testid='scroll-fade-bottom']").classes()).toContain("from-bar");
     expect(w.find("[data-testid='chat-header']").classes()).not.toContain("border-b");
   });
 

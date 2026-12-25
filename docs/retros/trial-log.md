@@ -152,4 +152,8 @@ One line per event: `YYYY-MM-DD · phase · issue/PR · what happened`.
 2026-12-24 | build | https://github.com/Blaise1030/orso/pull/596 | cost $unknown | build session · review session | S3 #589; code Major fixed (a starting agent didn't count); the laptop slept mid-push and the script hung
 2026-12-24 | build | https://github.com/Blaise1030/orso/pull/597 | cost $unknown | build session · review session | S4 #590; code 2 Majors fixed (clean-up could delete the copy being installed; a hung window left the daemon running)
 2026-12-24 | build | #591 | cost $unknown | build session · review session | S5; code Major fixed (nothing checked that the Mac can open the new version); spec, plan and four PRs had missed it
-2026-12-25 | build | https://github.com/Blaise1030/orso/pull/631 | cost $unknown | build session · review session | S5 #625; its own tests caught a missed delete; security review: 3 ways past the check through the assistant's allowed git and a race, fixed; dialog could open over another draft, fixed
+<<<<<<< HEAD
+2026-12-25 | build | https://github.com/Blaise1030/orso/pull/631 | cost $unknown | build session · review session | S5 #625; its own tests caught a missed delete; security review and re-check: 4 ways past the check through the assistant's allowed git or timing, fixed; dialog could open over another draft, fixed
+=======
+2026-12-25 | build | https://github.com/Blaise1030/orso/pull/630 | cost $unknown | build session · review session | S4 #624; hand run on a scratch GitHub repo waits for the owner; test_critic 3 Majors fixed; code Major left for the owner (a deploy skipped by a failed earlier job reads as not connected)
+>>>>>>> origin/main
