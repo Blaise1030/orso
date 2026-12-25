@@ -677,3 +677,43 @@ func TestOpeningLeavesAnEditSavedWhileItMerges(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+// A terminal knows nothing of orso's lock: the signer here switches drafts while orso merges.
+func TestOpeningMovesNothingWhenAnotherDraftIsCheckedOutMeanwhile(t *testing.T) {
+	o := openable(t)
+	first := changeWithEdit(t, o.dir, "First", "first.md", "one\n")
+	second := changeWithEdit(t, o.dir, "Second", "second.md", "two\n")
+	was1, was2 := rev(t, o.dir, first), rev(t, o.dir, second)
+	pushToRemoteMain(t, o.tmp, "news.md", "fresh\n")
+	sign, _ := gittest.FakeSigner(t, true)
+	signer := filepath.Join(o.tmp, "signer")
+	if err := os.WriteFile(signer, []byte("#!/bin/sh\ngit -C '"+o.dir+"' checkout -q "+first+"\nexec '"+sign+"' \"$@\"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	gitCLI(t, o.dir, "config", "commit.gpgsign", "true")
+	gitCLI(t, o.dir, "config", "gpg.program", signer)
+	gitCLI(t, o.dir, "config", "user.signingkey", "ABC123")
+	got := o.open()
+	if current(t, o.dir) != first {
+		t.Fatal("the signer never switched drafts")
+	}
+	if len(got) != 0 || rev(t, o.dir, first) != was1 || rev(t, o.dir, second) != was2 || gitCLI(t, o.dir, "status", "--porcelain") != "" {
+		t.Fatal(got, gitCLI(t, o.dir, "status", "--porcelain"))
+	}
+}
+
+func TestCleanupKeepsWorkSavedWhileItWaits(t *testing.T) {
+	o := openable(t)
+	draft := changeWithEdit(t, o.dir, "First", "first.md", "one\n")
+	pr := PRMerge{Merged: true, HeadSHA: rev(t, o.dir, draft)}
+	l := platform.Lock(o.dir)
+	l.Lock()
+	done := make(chan error, 1)
+	go func() { _, err := Cleanup(o.dir, draft, pr, nil); done <- err }()
+	time.Sleep(1500 * time.Millisecond) // past its checks, waiting for the lock
+	commitFile(t, o.dir, "first.md", "more\n", "more work")
+	l.Unlock()
+	if err := <-done; code(err) != "CONFLICT" || !localBranchExists(t, o.dir, draft) || current(t, o.dir) != draft {
+		t.Fatal(err)
+	}
+}

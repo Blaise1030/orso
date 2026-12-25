@@ -6,6 +6,7 @@ package changes
 import (
 	"errors"
 	"strings"
+	"sync"
 	"unicode"
 
 	"github.com/Blaise1030/orso/wails/platform"
@@ -269,7 +270,15 @@ func Cleanup(dir, branch string, pr PRMerge, env []string) (mainUpdated bool, er
 	}
 	l := platform.Lock(dir)
 	l.Lock()
-	defer l.Unlock()
+	unlock := sync.OnceFunc(l.Unlock)
+	defer unlock()
+	// The checks above ran without the lock, and work may have been saved while waiting for it.
+	if err := ensureClean(dir, "cleaning up"); err != nil {
+		return false, err
+	}
+	if !TipIs(dir, branch, tip) {
+		return false, platform.Conflict("This change was just edited — check it, then try again")
+	}
 	original, err := currentBranch(dir)
 	if err != nil {
 		return false, err
@@ -289,6 +298,7 @@ func Cleanup(dir, branch string, pr PRMerge, env []string) (mainUpdated bool, er
 	if _, err := git(dir, "branch", "-D", branch); err != nil {
 		return false, err
 	}
+	unlock() // the push below waits on GitHub
 	// Best effort: delete the merged branch on GitHub too, but only while it is where we last
 	// saw it (a lease), so someone's newer push is never thrown away.
 	if remote {

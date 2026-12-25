@@ -6,6 +6,7 @@ package changes
 
 import (
 	"log"
+	"maps"
 	"net/http"
 	"strings"
 	"time"
@@ -182,12 +183,20 @@ func updateDrafts(dir, main string, ready map[string]bool, agentIn func() bool, 
 		}
 		return nil
 	}
+	// Merging took a while, and a terminal doesn't take the lock: which drafts are checked out
+	// decides how each one moves, so if that changed, leave them all for the next opening.
+	now, err := currentBranch(dir)
+	if err != nil || now != current {
+		return nil, err
+	}
+	if again, err := otherWorktrees(dir, current); err != nil || !maps.Equal(again, elsewhere) {
+		return nil, err
+	}
 	if err := move(others, func() error { return updateRefs(dir, others, false) }); err != nil {
 		return updated, err
 	}
-	// Asked again: merging took a while, and the writer or a terminal may have moved on.
-	if now, err := currentBranch(dir); open == nil || err != nil || now != current || inUse() {
-		return updated, err
+	if open == nil || inUse() { // asked again: the writer may have kept typing
+		return updated, nil
 	}
 	return updated, move([]refMove{*open}, func() error {
 		// Plain --ff-only would replace an ignored file (a local .env) that main now has.
