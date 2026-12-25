@@ -267,6 +267,9 @@ func Cleanup(dir, branch string, pr PRMerge, env []string) (mainUpdated bool, er
 	if fetched && !isAncestor(dir, "refs/heads/"+live, latest) {
 		return false, platform.Conflict("Local " + live + " has commits that aren't on GitHub, so it can't be updated")
 	}
+	l := platform.Lock(dir)
+	l.Lock()
+	defer l.Unlock()
 	original, err := currentBranch(dir)
 	if err != nil {
 		return false, err

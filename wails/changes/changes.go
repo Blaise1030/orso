@@ -221,6 +221,9 @@ func CreateEnv(dir, rawTitle string, env []string) (*Change, error) {
 		}
 		start = "origin/" + live
 	}
+	l := platform.Lock(dir)
+	l.Lock()
+	defer l.Unlock()
 	branch, err := uniqueBranch(dir, base)
 	if err != nil {
 		return nil, err
@@ -359,7 +362,8 @@ func List(dir string) ([]Change, error) {
 	return list, nil
 }
 
-// Switch checks out branch when the working tree is clean.
+// Switch checks out branch when the working tree is clean. Like every checkout here it holds the
+// repo lock: an update decides how to move a branch by which one is checked out.
 func Switch(dir, branch string) (*Change, error) {
 	if !IsTaskBranch(dir, branch) {
 		return nil, platform.BadReq("branch must be a content/* change")
@@ -367,6 +371,9 @@ func Switch(dir, branch string) (*Change, error) {
 	if !branchExists(dir, branch) {
 		return nil, platform.Enoent("no such change: " + branch)
 	}
+	l := platform.Lock(dir)
+	l.Lock()
+	defer l.Unlock()
 	if err := ensureClean(dir, "switching drafts"); err != nil {
 		return nil, err
 	}
@@ -379,6 +386,9 @@ func Switch(dir, branch string) (*Change, error) {
 // LeaveToMain checks out the default branch (the live site) and keeps the change branch. No-op
 // when already on it; needs a clean tree.
 func LeaveToMain(dir string) error {
+	l := platform.Lock(dir)
+	l.Lock()
+	defer l.Unlock()
 	live := DefaultBranch(dir)
 	current, err := currentBranch(dir)
 	if err != nil || current == "" || current == live {
@@ -419,6 +429,9 @@ func Discard(dir, branch string) (bool, error) {
 	if err := checkDiscard(dir, branch); err != nil {
 		return false, err
 	}
+	l := platform.Lock(dir)
+	l.Lock()
+	defer l.Unlock()
 	current, err := currentBranch(dir)
 	if err != nil {
 		return false, err
