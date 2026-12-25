@@ -326,6 +326,8 @@ export const useContentStore = defineStore("content", () => {
   async function reconcileEntry(id: string, branch: string | null, opened: ContentEntry, current: () => boolean) {
     let next: ContentEntry | null = null;
     let missing: unknown = null;
+    // A new entry has no file yet, so there is nothing to re-read; Save creates it on the open draft.
+    if (creating.value) { if (switchedTo === branch) switchedTo = null; return; }
     try { next = await readEntry(id, opened); }
     catch (e) { if (!(e instanceof ApiError && e.code === "ENOENT")) throw e; missing = e; }
     if (!current() || entry.value !== opened) return;
@@ -448,7 +450,7 @@ export const useContentStore = defineStore("content", () => {
   /** Rename the open entry from its slug; a dirty draft is saved first and a refusal on main resumes after Create Change. */
   async function renameEntry(slug: string, branch?: string) {
     if (dirty.value) {
-      try { await saveDraft(); } catch { return; }
+      try { await saveDraft(branch); } catch { return; }
     }
     const e = entry.value;
     const next = slug.trim();
