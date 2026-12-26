@@ -67,6 +67,8 @@ orso puts the component in place of each `component` field when it loads the col
 
 A component can use other components in its own `fields`, and inside its blocks.
 
+![A Search engines group in the entry form, with a search title and a search description](../../../assets/helpDocs/orso-yml-components/component-in-form.webp)
+
 ## Rules
 
 orso checks these when it loads `orso.yml` and when you save settings. If one fails, the Content tab shows the error, naming the collection the problem is in.

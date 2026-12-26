@@ -13,10 +13,12 @@ The file stays at the repo root even when your site is in a subfolder. In that c
 
 ## Edit it
 
-Open **Settings** in the project's left-hand rail. You can edit the file two ways, and switch between them at any time:
+Open **Settings** from the tab menu at the top left of the project. You can edit the file two ways, and switch between them at any time:
 
 - **Form** shows the main keys, with a short help line and the default where there is one. Fill in a field and orso writes the YAML for you.
 - **YAML** shows the file as text, with comments and layout kept as you wrote them.
+
+![The Settings tab showing orso.yml as text, with Form, YAML, Discard and Save at the top](../../../assets/helpDocs/orso-yml-overview/edit-the-file.webp)
 
 Choose **Save** to write the file. Like any other edit, it is saved on a draft. If you are on the live site, orso starts a draft for it.
 

@@ -14,6 +14,8 @@ orso is a Mac app for editing your website. You edit pages in a visual editor, a
 - **Every edit happens on a draft.** A draft is a Git branch with a readable title, such as "Update pricing page". Your live site never changes until you publish.
 - **Publishing is a pull request.** You [share a preview](/help/share-a-preview/), a teammate [reviews it](/help/review-a-change/) and approves it, and [publishing](/help/publish-your-changes/) merges it into your repo's default branch, usually `main`, which deploys your live site.
 
+![orso with a site open on the Preview tab and the assistant at the bottom right](../../../assets/helpDocs/tour-of-the-workspace/preview-tab.webp)
+
 ## What you need
 
 - A Mac with macOS 13 or later, on Apple Silicon or Intel. Windows and Linux are not supported.

@@ -7,6 +7,8 @@ order: 1
 
 The part of orso that does the actual work (opening your repo, running the preview and talking to GitHub) runs on your Mac, inside the app. It's called the daemon. If the window says **Daemon unreachable** or **Daemon refused the connection**, or stops responding, the window has lost touch with it. That screen mentions `orso serve` and a daemon link: in the Mac app you don't need either.
 
+![The message "Daemon refused the connection", with a Retry button and a box for a daemon link](../../../assets/helpDocs/orso-cant-connect/daemon-unreachable.webp)
+
 ## Quit and open orso again
 
 Quit orso completely (**orso → Quit orso**, or ⌘Q), then open it again from Applications. This restarts the daemon and fixes most problems.

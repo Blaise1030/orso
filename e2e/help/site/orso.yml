@@ -1,0 +1,95 @@
+media:
+  - name: images
+    label: Images
+    input: public/uploads
+    output: /uploads
+    categories: [image]
+    rename: safe
+components:
+  seo:
+    type: object
+    label: Search engines
+    fields:
+      - { name: title, label: Search title, type: string, required: false }
+      - { name: description, label: Search description, type: text, required: false }
+content:
+  - name: journal
+    label: Journal
+    path: content/journal
+    pattern: "*.md"
+    preview: /journal/{slug}/
+    fields:
+      - { name: title, type: string, required: true, minLength: 1 }
+      - { name: summary, type: text, required: true }
+      - { name: date, type: date, required: true }
+      - { name: cover, label: Cover image, type: image, required: false }
+      - { name: coverAlt, label: Cover alt, type: string, required: false }
+      - { name: author, type: reference, collection: authors }
+      - { name: topics, type: select, values: [gear, news, routes, seasons], multiple: true, required: false }
+      - { name: featured, type: boolean, required: false }
+      - { name: seo, component: seo, required: false }
+      - { name: body, type: rich-text }
+    view:
+      fields: [title, date, author]
+      primary: title
+      search: [title, summary]
+      default: { sort: date, order: desc }
+  - name: walks
+    label: Walks
+    path: content/walks
+    pattern: "*.md"
+    preview: /walks/
+    fields:
+      - { name: title, type: string, required: true }
+      - { name: distance, label: Distance (km), type: number }
+      - { name: level, type: select, values: [easy, moderate, hard] }
+      - { name: photo, type: image, required: false }
+      - { name: body, type: rich-text }
+  - name: guides
+    label: Guides
+    path: content/guides
+    pattern: "*.md"
+    fields:
+      - { name: title, type: string, required: true }
+      - { name: body, type: rich-text }
+    view:
+      layout: tree
+  - name: site
+    label: Site
+    type: group
+    items:
+      - name: home
+        label: Home page
+        type: file
+        path: content/home.json
+        preview: /
+        fields:
+          - { name: headline, type: string, required: true }
+          - { name: intro, type: text, required: true }
+          - { name: button, label: Button text, type: string, required: true }
+      - name: team
+        label: Team
+        type: file
+        path: content/team.json
+        kind: json
+        list: true
+        fields:
+          - { name: name, type: string, required: true }
+          - { name: role, type: string }
+      - name: authors
+        label: Authors
+        path: content/authors
+        pattern: "*.md"
+        fields:
+          - { name: name, type: string, required: true }
+          - { name: role, type: string }
+        view: { primary: name }
+      - name: legal
+        label: Legal
+        path: content/legal
+        pattern: "*.md"
+        operations: { create: false, rename: false, delete: false }
+        fields:
+          - { name: title, type: string, required: true, readonly: true }
+          - { name: updated, label: Last updated, type: date, required: true }
+          - { name: body, type: rich-text }

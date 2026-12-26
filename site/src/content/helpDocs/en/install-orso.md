@@ -19,6 +19,8 @@ Every release is also on [GitHub](https://github.com/Blaise1030/orso/releases/la
 
 Open Orso from Applications, or click its icon in the Dock. You do your editing in the app's window.
 
+![The Projects screen: Open project, New project and Clone buttons above the recent projects](../../../assets/helpDocs/install-orso/open-orso.webp)
+
 One setup step can use Terminal: installing your assistant. orso shows each command, ready to copy or run.
 
 The first time you open a project, a short tour points out where drafts, reviews and publishing live. Choose **Next** to step through it, or **Skip tour**.
@@ -32,6 +34,8 @@ If the notice says **Download update** instead, Orso can't install the new versi
 Version 0.1.40 and older can't update themselves. Install the newest version by hand once.
 
 To see which version you have, choose **orso → Settings…** in the menu bar (⌘,) and look under **About**. Include this number when you [report a problem](/help/report-a-problem/).
+
+![The About settings, with the version number at the top right](../../../assets/helpDocs/report-a-problem/version.webp)
 
 ## Next step
 

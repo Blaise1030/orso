@@ -8,6 +8,8 @@ By default, orso runs `npm install --no-audit --no-fund --no-progress` and the d
 
 You don't have to write the file yourself. Open **Settings** for the project: every field below has a form with its help text and default, and the YAML is one click away if you'd rather edit it directly. Saving writes `orso.yml`.
 
+![The Settings tab: a form with site folder, install command and dev command, and a YAML button at the top](../../../assets/helpDocs/configure-orso-yml/settings-tab.webp)
+
 ## Example
 
 ```yaml

@@ -17,7 +17,11 @@ The quickest way to start is one of orso's templates. Each one comes with a home
 4. If you're signed in to GitHub, **Also create a private GitHub repository** is ticked. Leave it ticked to upload the site to a new private repository in your GitHub account. Untick it to keep the site on your Mac only.
 5. Choose **Create project**.
 
+![Create from a template, with a Create button for each framework](../../../assets/helpDocs/create-your-first-site/templates.webp)
+
 orso downloads the template, installs the site's dependencies, puts the site on GitHub if you left the box ticked, then opens it and starts the live preview. The first time can take a minute.
+
+![The New Astro site dialog, with a name and Also create a private GitHub repository ticked](../../../assets/helpDocs/create-your-first-site/name-your-site.webp)
 
 New to orso? The last step of the setup, **Your first site**, offers the same templates. Choose **Start from a template** there instead.
 
@@ -38,7 +42,11 @@ A project that isn't on GitHub lives on your Mac only, so you can't share a prev
 
 To put it on GitHub, open the project's **⋮** menu on the Projects screen and choose **Connect to GitHub**. Sign in to GitHub if orso asks. Then put the site in a new repository or in one you already have.
 
+![A project's ⋮ menu on the Projects screen, with Connect to GitHub marked](../../../assets/helpDocs/open-a-project/project-menu.webp)
+
 **A new repository.** orso suggests a name based on the project's and makes the repository private. Change either if you like, then choose **Create repository** and **Confirm**. orso creates the repository in your GitHub account and uploads your site to it. If you already have a repository with that name, choose another name or pick the existing one in the list.
+
+![The Connect to GitHub dialog: a new repository at the top and your repositories, each with a Use button, below](../../../assets/helpDocs/create-your-first-site/connect-to-github.webp)
 
 If orso says it needs your permission to create repositories, choose **Approve on GitHub** and accept orso's new permissions there, or install orso if you haven't. Then come back and choose **Retry**. If there's no **Approve on GitHub** button, or nothing to approve, ask whoever set up orso's GitHub access.
 

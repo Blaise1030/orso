@@ -72,6 +72,8 @@ fields:
 
 `list` is the same as `type: array` with the field as `items`.
 
+![A FAQ list shown as numbered cards, each with a question and an answer, and an Add item button](../../../assets/helpDocs/orso-yml-fields/lists.webp)
+
 ## Field types
 
 ### `string`
@@ -83,6 +85,8 @@ fields:
   - { name: title, type: string }
 ```
 
+![A one-line title field](../../../assets/helpDocs/orso-yml-fields/string.webp)
+
 ### `text`
 
 Several lines of text, in a box that grows as you type. The line breaks are kept. It is saved as a plain string.
@@ -91,6 +95,8 @@ Several lines of text, in a box that grows as you type. The line breaks are kept
 fields:
   - { name: summary, type: text }
 ```
+
+![A summary field holding two lines](../../../assets/helpDocs/orso-yml-fields/text.webp)
 
 ### `rich-text`
 
@@ -101,6 +107,8 @@ fields:
   - { name: body, type: rich-text }
 ```
 
+![A blog post's text open in the editor on its Content tab](../../../assets/helpDocs/edit-blog-posts-and-collections/content-entry.webp)
+
 ### `number`
 
 A number input. The value is saved as a number, not as text.
@@ -109,6 +117,8 @@ A number input. The value is saved as a number, not as text.
 fields:
   - { name: price, type: number }
 ```
+
+![A price field holding 24](../../../assets/helpDocs/orso-yml-fields/number.webp)
 
 ### `boolean`
 
@@ -119,6 +129,8 @@ fields:
   - { name: featured, type: boolean }
 ```
 
+![A ticked Featured checkbox](../../../assets/helpDocs/orso-yml-fields/boolean.webp)
+
 ### `date`
 
 A date picker. The value is saved as text in `YYYY-MM-DD` form. A new entry starts with today's date, unless the field sets `required: false`.
@@ -127,6 +139,8 @@ A date picker. The value is saved as text in `YYYY-MM-DD` form. A new entry star
 fields:
   - { name: date, type: date, required: true }
 ```
+
+![A date field with a calendar icon](../../../assets/helpDocs/orso-yml-fields/date.webp)
 
 ### `literal`
 
@@ -137,6 +151,8 @@ fields:
   - { name: layout, type: literal, values: [post] }
 ```
 
+![A Layout value shown as plain text](../../../assets/helpDocs/orso-yml-fields/literal.webp)
+
 ### `enum`
 
 A dropdown of the choices in `values`. The chosen value is saved as text, so put numbers, `true` and `false` in quotes in `values`. A new entry starts with the first value, unless the field sets `required: false`; then the dropdown also offers **Not set**. Add `multiple: true` to let writers choose several; the value is then saved as a list.
@@ -146,6 +162,8 @@ fields:
   - { name: size, type: enum, values: [small, medium, large] }
 ```
 
+![A Size dropdown set to medium](../../../assets/helpDocs/orso-yml-fields/enum.webp)
+
 ### `select`
 
 The same as `enum`. Use whichever name you prefer.
@@ -154,6 +172,8 @@ The same as `enum`. Use whichever name you prefer.
 fields:
   - { name: tags, type: select, values: [news, guide, release], multiple: true }
 ```
+
+![A Tags dropdown with news and guide chosen](../../../assets/helpDocs/orso-yml-fields/select.webp)
 
 ### `array`
 
@@ -171,6 +191,8 @@ fields:
         - { name: url, type: string }
 ```
 
+![A list of links, each with a label and an address, and an Add item button](../../../assets/helpDocs/orso-yml-fields/array.webp)
+
 ### `object`
 
 A group of fields saved together under one key. List them in `fields`.
@@ -183,6 +205,8 @@ fields:
       - { name: title, type: string }
       - { name: description, type: text }
 ```
+
+![A group with a title and a description inside](../../../assets/helpDocs/orso-yml-fields/object.webp)
 
 ### `union`
 
@@ -206,6 +230,8 @@ fields:
 
 Each shape needs a name. A shape in `blocks` without one is an error, and the Content tab shows it instead of your content. No two shapes may share a name, and no shape may have a field named like the discriminator. If one of these two rules is broken, orso shows the field read-only with the reason, and the rest of the entry stays editable.
 
+![A Hero field set to the image shape, with that shape's fields below](../../../assets/helpDocs/orso-yml-fields/union.webp)
+
 ### `reference`
 
 A dropdown of the entries in another collection, named by `collection`. The entry's id is saved, which is its file name without the extension. Add `multiple: true` to choose several. A save that names an entry that doesn't exist is refused. If orso can't list that collection, the field is a text box for the id.
@@ -214,6 +240,8 @@ A dropdown of the entries in another collection, named by `collection`. The entr
 fields:
   - { name: author, type: reference, collection: authors }
 ```
+
+![An Author dropdown set to one entry](../../../assets/helpDocs/orso-yml-fields/reference.webp)
 
 ### `image`
 
@@ -226,6 +254,8 @@ fields:
   - { name: coverImage, type: image }
   - { name: coverAlt, type: string }
 ```
+
+![An image field showing its picture, with Choose existing below](../../../assets/helpDocs/orso-yml-fields/image.webp)
 
 ### `block`
 
@@ -246,6 +276,8 @@ fields:
           - { name: author, type: string }
 ```
 
+![A list of sections, each with its own shape and fields](../../../assets/helpDocs/orso-yml-fields/block.webp)
+
 ### `code`
 
 A code editor with line numbers and syntax colours. Name the language with `language`, such as `css`, `html`, `javascript`, `typescript`, `json`, `yaml` or `markdown`. Any other language shows as plain text. See [Text and code fields](/help/text-and-code-fields/) for the full list.
@@ -255,6 +287,8 @@ fields:
   - { name: styles, type: code, language: css }
 ```
 
+![A code field with line numbers and coloured code](../../../assets/helpDocs/orso-yml-fields/code.webp)
+
 ### `color`
 
 A colour picker next to a text box. The picker writes a colour like `#1a2b3c`. The text box takes any value you type. It is saved as text.
@@ -263,6 +297,8 @@ A colour picker next to a text box. The picker writes a colour like `#1a2b3c`. T
 fields:
   - { name: accent, type: color }
 ```
+
+![A colour swatch next to a box with its hex value](../../../assets/helpDocs/orso-yml-fields/color.webp)
 
 ### `file`
 
@@ -276,6 +312,8 @@ fields:
       media: documents
 ```
 
+![A file field with a path box, Choose File and Choose existing](../../../assets/helpDocs/orso-yml-fields/file.webp)
+
 ### `uuid`
 
 A text box with a **New id** button that fills in a random id. A new entry starts with one, unless the field sets `required: false`.
@@ -284,6 +322,8 @@ A text box with a **New id** button that fills in a random id. A new entry start
 fields:
   - { name: id, type: uuid, readonly: true }
 ```
+
+![An id field with a New id button](../../../assets/helpDocs/orso-yml-fields/uuid.webp)
 
 ## Unknown types
 
