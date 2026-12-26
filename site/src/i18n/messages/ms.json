@@ -55,8 +55,8 @@
     "copyright": "© {year} {name}"
   },
   "download": {
-    "button": "Muat turun",
-    "short": "Muat turun",
+    "button": "Muat turun Orso",
+    "short": "Muat turun Orso",
     "float": "Muat turun Orso",
     "otherPlatform": "Pilih platform lain",
     "allReleases": "Semua keluaran di GitHub",

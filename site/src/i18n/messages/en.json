@@ -60,8 +60,8 @@
     "copyright": "© {year} {name}"
   },
   "download": {
-    "button": "Download",
-    "short": "Download",
+    "button": "Download Orso",
+    "short": "Download Orso",
     "float": "Download Orso",
     "otherPlatform": "Choose another platform",
     "allReleases": "All releases on GitHub",

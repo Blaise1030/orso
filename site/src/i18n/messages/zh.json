@@ -55,8 +55,8 @@
     "copyright": "© {year} {name}"
   },
   "download": {
-    "button": "下载",
-    "short": "下载",
+    "button": "下载 Orso",
+    "short": "下载 Orso",
     "float": "下载 Orso",
     "otherPlatform": "选择其他平台",
     "allReleases": "在 GitHub 上查看所有版本",

@@ -103,7 +103,7 @@ const items = computed<DropdownMenuItem[][]>(() => [
 
 <template>
   <!--
-    Dropdown trigger: the whole button (logo, "Download", chevron) opens the menu of builds
+    Dropdown trigger: the whole button (logo, "Download Orso", chevron) opens the menu of builds
     and All releases. Used on the hero and in the header.
   -->
   <UDropdownMenu v-if="dropdown" :items="items" :content="{ align: compact ? 'end' : 'start' }" :ui="{ content: 'w-64' }" class="pointer-coarse:hidden">
@@ -129,7 +129,7 @@ const items = computed<DropdownMenuItem[][]>(() => [
     </template>
   </UDropdownMenu>
   <!--
-    Split button: the main part (the platform's logo, then "Download") downloads the default
+    Split button: the main part (the platform's logo, then "Download Orso") downloads the default
     build straight away; the arrow part opens the menu with every build (logo, platform, chip and file
     type) and All releases.
   -->
