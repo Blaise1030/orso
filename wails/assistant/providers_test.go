@@ -111,8 +111,9 @@ func TestGuideSaysDraftsStartOnTheirOwn(t *testing.T) {
 	if !strings.Contains(GitGuide, "If you find yourself on `<live>` there, stop editing and ask the person to send their message again") {
 		t.Error("the git guide doesn't say what to do on the live site of a project on GitHub")
 	}
-	if !strings.Contains(GitGuide, "When a draft is open and a request is unrelated to the rest of it") {
-		t.Error("the git guide promises New draft keeps work apart even with no draft open")
+	// Which draft a request belongs on is the person's business: the assistant just does it.
+	if !strings.Contains(GitGuide, "Do every request on the current draft, as asked") || strings.Contains(g, "New draft") {
+		t.Error("the git guide has the assistant comment on which draft a request belongs on")
 	}
 	rest := strings.ReplaceAll(g, never, "")
 	if m := regexp.MustCompile(`(?i)\b(ask|tell|have|let) (them|the (person|writer|user)) (to )?(create|start|make|open|(choose|click|press|pick) New draft)\b[^.]*`).FindString(rest); m != "" {
