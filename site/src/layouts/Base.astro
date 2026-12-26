@@ -183,7 +183,7 @@ const starLabels = group<{ githubStars: { one: string; other: string } }>("nav")
               <span class="hidden lg:inline">{t("nav.starOnGithub")}</span>
               <span class="tabular-nums" data-github-star-count>{stars}</span>
             </UButton>
-            <DownloadButton client:load compact labels={group("download")} />
+            <DownloadButton client:load compact dropdown labels={group("download")} />
           </div>
         </div>
       </header>

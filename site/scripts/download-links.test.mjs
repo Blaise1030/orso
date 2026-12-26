@@ -21,3 +21,11 @@ test("the download button links the Go app's DMG for each Mac chip", () => {
   assert.match(read("../.github/workflows/desktop-release.yml"), /release-dmg\.sh/);
   assert.doesNotMatch(read("../.github/workflows/desktop-release.yml"), /tauri|orso-go-/i);
 });
+
+test("the hero and header downloads are one dropdown trigger with a chevron at the end", () => {
+  assert.match(read("src/components/sections/Hero.astro"), /<DownloadButton[^>]*\bdropdown\b/);
+  assert.match(read("src/layouts/Base.astro"), /<DownloadButton[^>]*\bdropdown\b/);
+  const button = read("src/components/vue/DownloadButton.vue");
+  assert.match(button, /v-if="dropdown"/);
+  assert.match(button, /trailing-icon="i-hugeicons-arrow-down-01"/);
+});

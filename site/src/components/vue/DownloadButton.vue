@@ -36,8 +36,10 @@ const props = withDefaults(
     compact?: boolean;
     /** For a dark surface (the demo banner): light buttons instead of ink ones. */
     onDark?: boolean;
+    /** One button that opens the download menu, with the chevron at the end. */
+    dropdown?: boolean;
   }>(),
-  { compact: false, onDark: false },
+  { compact: false, onDark: false, dropdown: false },
 );
 const tone = computed(() => (props.onDark ? ({ color: "neutral", variant: "subtle" } as const) : {}));
 type Download = (typeof downloads)[number];
@@ -101,11 +103,36 @@ const items = computed<DropdownMenuItem[][]>(() => [
 
 <template>
   <!--
+    Dropdown trigger: the whole button (logo, "Download for macOS", chevron) opens the menu of builds
+    and All releases. Used on the hero and in the header.
+  -->
+  <UDropdownMenu v-if="dropdown" :items="items" :content="{ align: compact ? 'end' : 'start' }" :ui="{ content: 'w-64' }" class="pointer-coarse:hidden">
+    <UButton
+      v-bind="tone"
+      :size="size"
+      :icon="platformIcon(primary)"
+      trailing-icon="i-hugeicons-arrow-down-01"
+      class="press whitespace-nowrap"
+    >
+      <template v-if="compact">
+        <span class="sm:hidden">{{ props.labels.short }}</span>
+        <span class="hidden sm:inline">{{ fullLabel }}</span>
+      </template>
+      <template v-else>{{ fullLabel }}</template>
+    </UButton>
+    <template #download-label="{ item }">
+      <span class="flex w-full justify-between gap-3">
+        <span class="text-ink">{{ item.label }}</span>
+        <span class="text-muted">{{ item.detail }}</span>
+      </span>
+    </template>
+  </UDropdownMenu>
+  <!--
     Split button: the main part (the platform's logo, then "Download for macOS") downloads the default
     build straight away; the arrow part opens the menu with every build (logo, platform, chip and file
     type) and All releases.
   -->
-  <UFieldGroup class="min-w-0 pointer-coarse:hidden">
+  <UFieldGroup v-else class="min-w-0 pointer-coarse:hidden">
     <UButton
       v-bind="tone"
       :size="size"
