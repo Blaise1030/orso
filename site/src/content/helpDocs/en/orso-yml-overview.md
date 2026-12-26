@@ -20,6 +20,8 @@ Open **Settings** from the tab menu at the top left of the project. You can edit
 
 ![The Settings tab showing orso.yml as text, with Form, YAML, Discard and Save at the top](../../../assets/helpDocs/orso-yml-overview/edit-the-file.webp)
 
+For help, choose **Ask assistant** in the header. It puts a request in the chat with any problems and unsaved edits, for you to finish and send. The **?** button opens this article.
+
 Choose **Save** to write the file. Like any other edit, it is saved on a draft. If you are on the live site, orso starts a draft for it.
 
 orso checks the file as you type:

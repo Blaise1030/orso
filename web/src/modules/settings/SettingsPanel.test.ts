@@ -36,6 +36,7 @@ vi.mock("./SettingsEditor.vue", async () => {
 
 import SettingsPanel from "./SettingsPanel.vue";
 import { useSettingsStore } from "./store";
+import { useAgentOutboxStore } from "@/modules/chat";
 import { useChangesStore } from "@/modules/changes";
 import { useProjectsStore } from "@/modules/projects";
 
@@ -116,6 +117,36 @@ describe("SettingsPanel", () => {
 
     await open(post, false);
     expect(post.find('[data-testid="setting-content.0.name"]').exists()).toBe(true);
+    w.unmount();
+  });
+
+  it("links to the orso.yml help article", async () => {
+    const { w } = await setup();
+    const link = el(w, "settings-help");
+    expect(link.attributes("href")).toBe("https://projectorso.cc/help/orso-yml-overview/");
+    expect(link.attributes("target")).toBe("_blank");
+    w.unmount();
+  });
+
+  it("asks the assistant with the unsaved text and its problems, without sending", async () => {
+    const { w } = await setup();
+    const outbox = useAgentOutboxStore();
+    const ask = async () => {
+      await el(w, "settings-ask-assistant").trigger("click");
+      const [message] = outbox.drain();
+      if (message?.kind !== "text") throw new Error("no text message");
+      expect(message.submit).toBeFalsy();
+      return message.text;
+    };
+    const clean = await ask();
+    expect(clean).toContain("orso.yml");
+    expect(clean).toMatch(/What I want: $/);
+    expect(clean).not.toContain("unsaved");
+
+    await type(w, "root: 5\n");
+    const broken = await ask();
+    expect(broken).toContain("root: 5\n");
+    expect(broken).toMatch(/Fix these problems:\n- root: /);
     w.unmount();
   });
 
