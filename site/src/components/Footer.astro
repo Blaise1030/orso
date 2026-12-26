@@ -44,7 +44,7 @@ const watermark = site.name.split(" ").at(-1);
           <h2 class="text-title tracking-display text-ink">{t("home.cta.title")}</h2>
           <p class="max-w-measure text-balance text-ink/80">{t("home.cta.body")}</p>
           <div id="get-orso" class="mt-2 flex flex-wrap items-center justify-center gap-3">
-            <DownloadButton client:visible labels={group("download")} />
+            <DownloadButton client:visible dropdown labels={group("download")} />
             <UButton
               class="press"
               color="neutral"

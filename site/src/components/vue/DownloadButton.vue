@@ -104,7 +104,7 @@ const items = computed<DropdownMenuItem[][]>(() => [
 <template>
   <!--
     Dropdown trigger: the whole button (logo, "Download Orso", chevron) opens the menu of builds
-    and All releases. Used on the hero and in the header.
+    and All releases. Used on the hero, in the header, and in the closing CTA.
   -->
   <UDropdownMenu v-if="dropdown" :items="items" :content="{ align: compact ? 'end' : 'start' }" :ui="{ content: 'w-64' }" class="pointer-coarse:hidden">
     <UButton
