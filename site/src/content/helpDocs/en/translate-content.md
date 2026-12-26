@@ -59,9 +59,9 @@ With `omit`, a new entry can't have a name that reads as a translation. With `se
 1. Open an entry in the **Content** tab.
 2. Click the language button next to the entry's name. Each language shows ✓ when its file exists and – when it doesn't.
 3. Pick a language with ✓ to edit that file. Saving writes only that language's file.
-4. Pick a language with – to create it. orso copies the default language's file, saves it on your task, and opens it so you can translate it.
+4. Pick a language with – to create it. orso copies the default language's file, saves it on your draft, and opens it so you can translate it.
 
-Like any edit, adding a translation needs a task. On the live site, orso starts one for you, named after the entry.
+Like any edit, a translation goes on a draft. On the live site, orso starts one for you, named after the entry.
 
 Delete and rename act on the default language's file, so they're offered only while it's open. Rename or delete the other languages' files in your code editor or with the assistant.
 

@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -65,7 +66,7 @@ func TestAgentGuideAddsTheOrsoLayerToTheGitGuide(t *testing.T) {
 			t.Fatal(cmd)
 		}
 	}
-	for _, word := range []string{"change", "greenlight", "ready to publish", "publish", "live"} {
+	for _, word := range []string{"draft", "greenlight", "ready to publish", "publish", "live"} {
 		if !strings.Contains(g, "**"+word+"**") {
 			t.Fatal(word)
 		}
@@ -83,9 +84,39 @@ func TestAgentGuideAddsTheOrsoLayerToTheGitGuide(t *testing.T) {
 	}
 }
 
-func TestGitGuideNoLongerStartsOrSwitchesChanges(t *testing.T) {
-	if strings.Contains(AgentGuide(), "git checkout -b") || !strings.Contains(GitGuide, "Only the person switches changes") || !strings.Contains(GitGuide, "Propose it in plain words") {
+func TestGitGuideNoLongerStartsOrSwitchesDrafts(t *testing.T) {
+	if strings.Contains(AgentGuide(), "git checkout -b") || !strings.Contains(GitGuide, "Only the person switches drafts") {
 		t.Fatal("guide")
+	}
+}
+
+// F8.2 (#574): drafts start on their own, so the assistant never sends the writer off to make one.
+func TestGuideSaysDraftsStartOnTheirOwn(t *testing.T) {
+	if !strings.Contains(GitGuide, "Drafts start on their own") {
+		t.Error("the git guide doesn't say drafts start on their own")
+	}
+	g := AgentGuide()
+	if m := regexp.MustCompile(`(?i)\btasks?\b`).FindString(g); m != "" {
+		t.Errorf("the guide says %q", m)
+	}
+	// "a change", "this change" and "the current change" were the old name of a draft.
+	if m := regexp.MustCompile(`(?i)\b(a|a new|new|current|different|another|this) changes?\b|\*\*change\*\*|change picker`).FindString(g); m != "" {
+		t.Errorf("the guide still calls a draft %q", m)
+	}
+	const never = "Never ask the person to create or start one"
+	if !strings.Contains(GitGuide, never) {
+		t.Error("the git guide doesn't rule out asking the person to start a draft")
+	}
+	// The person can switch to the live site while the assistant works; it must have a way on.
+	if !strings.Contains(GitGuide, "If you find yourself on `<live>` there, stop editing and ask the person to send their message again") {
+		t.Error("the git guide doesn't say what to do on the live site of a project on GitHub")
+	}
+	if !strings.Contains(GitGuide, "When a draft is open and a request is unrelated to the rest of it") {
+		t.Error("the git guide promises New draft keeps work apart even with no draft open")
+	}
+	rest := strings.ReplaceAll(g, never, "")
+	if m := regexp.MustCompile(`(?i)\b(ask|tell|have|let) (them|the (person|writer|user)) (to )?(create|start|make|open|(choose|click|press|pick) New draft)\b[^.]*`).FindString(rest); m != "" {
+		t.Errorf("the guide has the assistant say: %q", m)
 	}
 }
 

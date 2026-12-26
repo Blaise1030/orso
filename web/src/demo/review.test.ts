@@ -8,7 +8,7 @@ const call = async <T = unknown>(method: string, path: string, body?: unknown) =
   const hit = (await route(method, path, new URLSearchParams(), body)) as { body: T; status?: number } | Response;
   return hit as { body: T; status?: number };
 };
-const BRANCH = "/api/changes/task%2Flaunch-week";
+const BRANCH = "/api/changes/draft%2Flaunch-week";
 const pr = async () => (await call<{ pr: PrStatus | null }>("GET", `${BRANCH}/status`)).body.pr;
 const inbox = async () => (await call<{ reviews: ReviewItem[] }>("GET", "/api/projects/demo/reviews")).body.reviews;
 
@@ -82,7 +82,7 @@ describe("demo review and publish", () => {
   it("refuses a second task while one is open", async () => {
     const res = await call("POST", "/api/changes", { project: "demo", title: "Spring sale" });
     expect(res.status).toBe(409);
-    expect((await call<{ branch: string }>("GET", "/api/changes/active")).body.branch).toBe("task/launch-week");
+    expect((await call<{ branch: string }>("GET", "/api/changes/active")).body.branch).toBe("draft/launch-week");
   });
 
   it("names a draft started without a title New draft, as the daemon does", async () => {
@@ -108,8 +108,8 @@ describe("demo review and publish", () => {
     await call("POST", `${BRANCH}/cleanup`);
     vi.advanceTimersByTime(1000); // the deploy is still building: the new task must not undo it
     const created = (await call<{ branch: string; title: string }>("POST", "/api/changes", { project: "demo", title: "Spring sale" })).body;
-    expect(created).toMatchObject({ branch: "task/spring-sale", title: "Spring sale" });
-    expect((await call<{ branch: string }>("GET", "/api/changes/active")).body.branch).toBe("task/spring-sale");
+    expect(created).toMatchObject({ branch: "draft/spring-sale", title: "Spring sale" });
+    expect((await call<{ branch: string }>("GET", "/api/changes/active")).body.branch).toBe("draft/spring-sale");
     expect(await pr()).toBeNull();
     expect((await call<{ hasEdits: boolean }>("GET", "/api/changes/x/edits")).body.hasEdits).toBe(false);
     expect((await call<{ diff: string }>("GET", "/api/branch-diff")).body.diff).toBe("");

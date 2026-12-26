@@ -311,7 +311,8 @@ test("sidebar list", async ({ page, orso }) => {
   await page.goto(`${origin}/p/${projectId}/content`);
   await expect(page.getByTestId("content-panel")).toBeVisible({ timeout: 60_000 });
   const entries = page.getByTestId("content-entry");
-  await expect(entries).toHaveText(["Install orso", "Add images", "Share a preview"]);
+  // "Add images" is a draft, so its row ends with the Draft badge.
+  await expect(entries).toHaveText(["Install orso", "Add imagesDraft", "Share a preview"]);
 
   // The entry opens beside the list, which stays.
   await page.locator('[data-entry-id="share"]').click();
@@ -321,7 +322,7 @@ test("sidebar list", async ({ page, orso }) => {
   await page.getByTestId("content-filter-menu").click();
   await page.getByRole("menuitem", { name: "Sort by" }).click();
   await page.getByRole("menuitemcheckbox", { name: "Title" }).click();
-  await expect(entries).toHaveText(["Add images", "Install orso", "Share a preview"]);
+  await expect(entries).toHaveText(["Add imagesDraft", "Install orso", "Share a preview"]);
   await page.getByRole("menuitem", { name: "Status" }).click();
   await page.getByRole("menuitemcheckbox", { name: "published" }).click();
   await expect(entries).toHaveText(["Install orso", "Share a preview"]);

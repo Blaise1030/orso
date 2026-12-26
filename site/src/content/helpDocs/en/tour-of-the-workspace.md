@@ -5,14 +5,14 @@ category: getting-started
 order: 4
 ---
 
-When you open a project, the bar across the top has a menu, named after the tab you're on, that lists the tabs. The first time, a short tour takes you through the work step by step: find a page, start a task, ask for a change, send it for review and publish. Choose **Next** to step through it, or **Skip tour**. To see it again, press `⌘K` and choose **Show me around**, or turn on **Show the tour again** in **App settings → About** (`⌘,`) and open a project.
+When you open a project, the bar across the top has a menu, named after the tab you're on, that lists the tabs. The first time, a short tour takes you through the work step by step: find a page, see where your edits go, ask for a change, send it for review and publish. Choose **Next** to step through it, or **Skip tour**. To see it again, press `⌘K` and choose **Show me around**, or turn on **Show the tour again** in **App settings → About** (`⌘,`) and open a project.
 
 ## Reviews and Drafts
 
 The switch at the top left has two icons. Hover over one to see its name:
 
-- **Reviews** (the clipboard) lists tasks your teammates have sent you to review. A number on it shows how many are waiting for you. See [Review a task](/help/review-a-change/).
-- **Drafts** (the wrench) holds your own tasks and the editing tabs below.
+- **Reviews** (the clipboard) lists drafts your teammates have sent you to review. A number on it shows how many are waiting for you. See [Review a draft](/help/review-a-change/).
+- **Drafts** (the wrench) holds your own drafts and the editing tabs below.
 
 ## The tabs
 
@@ -23,15 +23,15 @@ The switch at the top left has two icons. Hover over one to see its name:
 - **Plugins.** Add-ons that teach your assistant new skills, such as adding a contact form. Plugins are experimental, so this tab is hidden until you turn it on in **App settings** → **Experimental**. See [Plugins](/help/plugins/).
 - **Settings.** Settings for the project. Orso's own settings, such as **About**, are in the app menu. Its **Appearance** section sets Light, Dark or Auto, and a **Typing sound** for the content editor: Off, or one of 23 keyboard switches. Choose **Play sample** to hear one.
 
-## Tasks
+## Drafts
 
-The task you are working on sits at the bottom centre of the window, half tucked under the edge. Move the pointer to it and it slides up. A task is a Git branch with a readable title, such as "Update pricing page". It keeps the title you gave it, also after you share it. Choose it, then **Switch task…**, to switch to another task, pick up a teammate's open task, or go back to the live site.
+The draft you are working on sits at the bottom centre of the window, half tucked under the edge. Move the pointer to it and it slides up. A draft is a Git branch with a readable name, such as "Update pricing page". Choose it, then **Switch draft…**, to switch to another draft, pick up a teammate's, or go back to the live site. The pencil next to a draft in that list renames it.
 
-Once your site is on GitHub, the live site can't be edited directly. To start something new, choose **New task** in the same list or press `⌘N`, give it a title and, if you like, a description. If you save in **Content** while you're on the live site, orso starts a task named after the entry and saves there. In **Design**, in **Settings** and in the chat, it asks you to create a task first.
+Once your site is on GitHub, the live site can't be edited directly. When you save an edit or message the assistant while you're on the live site, orso starts a draft for it and names it after what you did. To start an empty one yourself, choose **New draft** in the same list or press `⌘N`.
 
-Everything you edit, and everything the assistant edits, goes onto the current task. To work on something unrelated, start another task so the two can be reviewed and published separately.
+Everything you edit, and everything the assistant edits, goes onto the current draft. To work on something unrelated, start another draft so the two can be reviewed and published separately.
 
-Next to the task's name you see where it is in review: **Draft** (not shared yet), **Preview shared** (shared, but nobody has been asked to review it), **Waiting for review**, **Greenlit**, **Sent back** or **Published**. Once you've asked for review, it says instead whether the task could go live as it stands: **Ready**, **Conflicts**, **Behind** (the live site has moved on) or **Blocked** (a review or check is still needed). The review state is then in the task's menu. The same menu has **Share preview**, **Sync with live site**, the links to the deployed preview and to GitHub, **Send for review**, and **Publish**. **Changes** in it shows how many lines the task adds and removes. Choose it to see every changed file and what changed in each one.
+Next to the draft's name you see where it is in review: **Draft** (not shared yet), **Preview shared** (shared, but nobody has been asked to review it), **Waiting for review**, **Greenlit**, **Sent back** or **Published**. Once you've asked for review, it says instead whether the draft could go live as it stands: **Ready**, **Conflicts**, **Behind** (the live site has moved on) or **Blocked** (a review or check is still needed). The review state is then in the draft's menu. The same menu has **Share preview**, **Sync with live site**, the links to the deployed preview and to GitHub, **Send for review**, and **Publish**. **Changes** in it shows how many lines the draft adds and removes. Choose it to see every changed file and what changed in each one.
 
 ## The assistant
 

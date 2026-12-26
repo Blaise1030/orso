@@ -4,6 +4,7 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { createMemoryHistory, createRouter } from "vue-router";
 import { createFakeDaemon, type FakeDaemon } from "@/test/fakeDaemon";
+import { readText } from "@/test/readText";
 import { setFeature } from "@/lib/features";
 import { clearBinding, resetOverrides, setBinding } from "@/lib/keybindings";
 
@@ -223,4 +224,17 @@ it("writes keys the Ctrl way outside macOS (F3.2)", async () => {
   press({ ctrlKey: true });
   await flushPromises();
   expect(keyOf("action:new-change")).toBe("Ctrl+N");
+});
+
+it("offers drafts, never tasks, on both of its pages (F8.1)", async () => {
+  await setup("/p/site/preview");
+  Object.assign(h.daemon.api, { listChanges: async () => ({ changes: [{ branch: "content/a", title: "Fix hero" }], defaultBranch: "main" }) });
+  press();
+  await flushPromises();
+  expect(readText()).toContain("Sync with live site");
+  expect(readText()).not.toMatch(/task/i);
+  item("action:switch-change")!.click();
+  await flushPromises();
+  expect(readText()).toContain("Fix hero");
+  expect(readText()).not.toMatch(/task/i);
 });

@@ -66,7 +66,7 @@ Fields without `options.media` use the first library. Image fields always upload
 - Names follow the library's `rename`. If the folder already has that name, orso adds `-2`, `-3` and so on. It never replaces a file.
 - An image's extension follows what the file really is, so a WebP named `photo.gif` is saved as `photo.webp`.
 - Spaces and other special characters in the name are encoded in the link, such as `/uploads/My%20photo.png`.
-- The file is saved on your task, in one commit.
+- The file is saved on your draft, in one commit.
 
 The editor shows saved files from the media folders, and Preview shows them as your site serves them.
 
@@ -76,10 +76,10 @@ With `media` set, **Media** appears at the top of the Content sidebar. It shows 
 
 - **Upload** adds files the library allows (up to 10 MiB each) under names shaped by `rename`.
 - The delete button on a file removes it, after you confirm. Entries that still link to it show a broken image, so change them first. A file that isn't saved in your project's history yet (added outside orso and never committed, or changed since) can't be deleted here, because the delete couldn't be undone.
-- Uploads and deletes are saved on your task, one commit each. Start a task first; without one, the buttons are turned off.
+- Uploads and deletes are saved on your draft, one commit each. On the live site, orso starts a draft for them.
 
 ## Reuse a file
 
-An image field has **Choose existing** under its upload box. Pick a file from the media folder, describe it, and choose **Insert**: the field stores its link, such as `/uploads/team.png`, and nothing is uploaded again. The image dialog in the body editor has the same **Choose existing** option. A file field can upload or choose from its library too. It uploads the file as soon as you pick it, so start a task first.
+An image field has **Choose existing** under its upload box. Pick a file from the media folder, describe it, and choose **Insert**: the field stores its link, such as `/uploads/team.png`, and nothing is uploaded again. The image dialog in the body editor has the same **Choose existing** option. A file field can upload or choose from its library too. It uploads the file as soon as you pick it, on your draft. On the live site, orso starts one.
 
 Without `media`, nothing changes: uploads keep going to the entry's asset folder. See [Add images](/help/add-images/) for how to upload, and [Configure orso.yml](/help/configure-orso-yml/) for the other settings.

@@ -17,7 +17,7 @@ The **Design** tab holds settings that apply to the whole site, such as colours,
 
 **Apply to site** only works once your changes are saved. To throw away unsaved changes, choose **Discard**.
 
-Like every edit, design changes go onto your current task and only reach the live site when you [publish](/help/publish-your-changes/).
+Like every edit, design changes go onto your current draft and only reach the live site when you [publish](/help/publish-your-changes/).
 
 ## Keep things readable
 

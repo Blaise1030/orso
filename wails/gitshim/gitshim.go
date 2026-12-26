@@ -32,7 +32,7 @@ const (
 	DeniedMsg = "orso: that git command is not allowed from the assistant"
 	// ConnectMsg is the stderr for `push` and `remote add`: connecting to GitHub and pushing stay
 	// the user's own actions (#489), so the refusal says what the user can do instead.
-	ConnectMsg = DeniedMsg + ". Pushing and connecting to GitHub are for the user to do: to share a change," +
+	ConnectMsg = DeniedMsg + ". Pushing and connecting to GitHub are for the user to do: to share a draft," +
 		" ask them to choose Share preview in orso; to put a local site on GitHub, ask them to choose" +
 		" Connect to GitHub on the site's card on the Projects screen."
 	// shimMarker sits near the top of the launcher, so "the next git on PATH" skips it.

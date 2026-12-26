@@ -423,17 +423,15 @@ export const useChangesStore = defineStore("changes", () => {
     }
   }
 
-  /** A blank `title` lets the daemon name it "New draft". `description` says what the change is for; it becomes the body of its GitHub page. */
-  async function create(id: string, title: string, description?: string): Promise<Change> {
+  /** A blank `title` lets the daemon name it "New draft". */
+  async function create(id: string, title: string): Promise<Change> {
     const trimmed = title.trim();
     creating.value = true;
     error.value = null;
     needsSignIn.value = false;
     const from = projectId.value;
     try {
-      const change = description?.trim()
-        ? await daemon.api.createChange(id, trimmed, description)
-        : await daemon.api.createChange(id, trimmed);
+      const change = await daemon.api.createChange(id, trimmed);
       // The writer opened another project meanwhile: its state is not this draft's.
       if (projectId.value !== from && projectId.value !== id) return change;
       projectId.value = id;

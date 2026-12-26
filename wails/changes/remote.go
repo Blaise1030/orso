@@ -24,7 +24,7 @@ func RequireChange(dir, repo string) error {
 		return err
 	}
 	if branch == DefaultBranch(dir) {
-		return platform.ChangeRequired("Start a change first — the live site can't be edited directly")
+		return platform.ChangeRequired("Start a draft first — the live site can't be edited directly")
 	}
 	return nil
 }

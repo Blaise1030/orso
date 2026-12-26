@@ -445,3 +445,13 @@ func TestCheckpointSubjectFromDraft(t *testing.T) {
 		t.Error("rejects chatty replies")
 	}
 }
+
+// F8 (#574): undoing a checkpoint on the live site is refused in the app's own words.
+func TestLiveSiteRefusalSpeaksOfDrafts(t *testing.T) {
+	dir := t.TempDir()
+	gitCLI(t, dir, "init", "-q", "-b", "main")
+	err := RequireChange(platform.Project{Dir: dir, Repo: "acme/site"})
+	if err == nil || !strings.Contains(err.Error(), "Start a draft first") {
+		t.Fatal(err)
+	}
+}

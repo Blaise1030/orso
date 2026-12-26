@@ -16,7 +16,7 @@ function updatedSummary(result: ChangesUpdate): string | undefined {
   const parts: string[] = [];
   if (result.mainUpdated) parts.push("your copy of the live site");
   if (result.updated.length) {
-    parts.push(`${plural(result.updated.length, "task")} (${titles(result.updated)})`);
+    parts.push(`${plural(result.updated.length, "draft")} (${titles(result.updated)})`);
   }
   return parts.length ? `Updated ${parts.join(" and ")}.` : undefined;
 }
@@ -45,12 +45,12 @@ export function report(result: ChangesUpdate) {
     return;
   }
   if (skipped) {
-    toast.info("Your current task wasn't updated", { description: skipped });
+    toast.info("Your current draft wasn't updated", { description: skipped });
     return;
   }
   toast.success("Up to date with the live site", {
     description: result.updated.length
-      ? `Brought the live site into ${plural(result.updated.length, "task")}.`
+      ? `Brought the live site into ${plural(result.updated.length, "draft")}.`
       : "Everything was already up to date.",
   });
 }

@@ -367,7 +367,7 @@ func (s *Service) taskPulls(p platform.Project, timeout time.Duration) ([]TaskPu
 		if s.GitHub.SignInUnclear() {
 			return nil, githubErr("GitHub didn't answer in time")
 		}
-		return nil, platform.BadReq("sign in to GitHub to pick up a task")
+		return nil, platform.BadReq("sign in to GitHub to pick up a draft")
 	}
 	labels := s.prLabels(p.Dir)
 	live := DefaultBranch(p.Dir)
@@ -574,7 +574,7 @@ func (s *Service) switchTo(w http.ResponseWriter, r *http.Request) {
 // or git call. Then fetch it, check it out (clean tree) and title it after its PR.
 func (s *Service) pickUp(id string, p platform.Project, branch string) (*Change, error) {
 	if !validBranchName(branch) || IsDefaultBranch(branch, DefaultBranch(p.Dir)) {
-		return nil, platform.BadReq("not a task branch: " + branch)
+		return nil, platform.BadReq("not a draft's branch: " + branch)
 	}
 	pulls, err := s.taskPulls(p, pickUpTimeout)
 	if err != nil {
@@ -583,7 +583,7 @@ func (s *Service) pickUp(id string, p platform.Project, branch string) (*Change,
 		if errors.As(err, &e) {
 			msg = e.Message
 		}
-		return nil, platform.BadReq("Couldn't check that " + branch + " is an open task: " + msg)
+		return nil, platform.BadReq("Couldn't check that " + branch + " is a draft shared on GitHub: " + msg)
 	}
 	var pull *TaskPull
 	for i := range pulls {
@@ -593,7 +593,7 @@ func (s *Service) pickUp(id string, p platform.Project, branch string) (*Change,
 		}
 	}
 	if pull == nil {
-		return nil, platform.BadReq(branch + " is not the branch of an open task pull request")
+		return nil, platform.BadReq(branch + " isn't a draft shared on GitHub")
 	}
 	if err := s.saveEdits(id, p, false); err != nil {
 		return nil, err

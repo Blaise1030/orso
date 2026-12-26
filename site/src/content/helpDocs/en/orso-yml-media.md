@@ -119,4 +119,4 @@ fields:
 
 On an `image` field, `media: false` hides **Choose existing**. Image fields always save new uploads to the first library.
 
-A `file` field with a library uploads the file as soon as you choose it, in its own commit, so you need a task open first. Images are uploaded when you save the entry. See [Fields](/help/orso-yml-fields/) for the `file` and `image` types.
+A `file` field with a library uploads the file as soon as you choose it, in its own commit on your draft. On the live site, orso starts a draft for it. Images are uploaded when you save the entry. See [Fields](/help/orso-yml-fields/) for the `file` and `image` types.

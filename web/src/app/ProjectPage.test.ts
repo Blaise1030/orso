@@ -6,6 +6,7 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { createMemoryHistory, createRouter, type Router } from "vue-router";
 import { createFakeDaemon, type FakeDaemon } from "@/test/fakeDaemon";
+import { readText } from "@/test/readText";
 import type { Project } from "@/core/types";
 import { useProjectsStore } from "@/modules/projects";
 import { useChangesStore } from "@/modules/changes";
@@ -82,13 +83,13 @@ let router: Router;
 // A mounted page keeps its key handlers until it is unmounted, so every page is unmounted after its test.
 const pages: { unmount(): void }[] = [];
 
-async function mountAt(path: string, api: Record<string, unknown> = {}) {
+async function mountAt(path: string, api: Record<string, unknown> = {}, unstubbed: Record<string, boolean> = {}) {
   h.daemon = createFakeDaemon({ listProjects: vi.fn(async () => [project("a")]), ...systemGit, ...api });
   setActivePinia(createPinia());
   router = createRouter({ history: createMemoryHistory(), routes });
   await router.push(path);
   const id = router.currentRoute.value.params.id as string;
-  const w = mount(ProjectPage, { props: { id }, global: { plugins: [router], stubs } });
+  const w = mount(ProjectPage, { props: { id }, global: { plugins: [router], stubs: { ...stubs, ...unstubbed } } });
   pages.push(w);
   await useProjectsStore().load();
   await flushPromises();
@@ -257,8 +258,8 @@ describe("ProjectPage", () => {
 
   it("toasts checkpoint.blocked for the open project", async () => {
     await mountAt("/p/a");
-    h.daemon.emit({ type: "checkpoint.blocked", projectId: "a", reason: "Start a task first" });
-    expect(h.toastError).toHaveBeenCalledWith("Start a task first");
+    h.daemon.emit({ type: "checkpoint.blocked", projectId: "a", reason: "Start a draft first" });
+    expect(h.toastError).toHaveBeenCalledWith("Start a draft first");
   });
 
   it("ignores checkpoint.blocked for another project", async () => {
@@ -533,4 +534,24 @@ describe("project shortcuts", () => {
     expect(keys.map((e) => e.defaultPrevented)).toEqual([false, false]);
     expect(h.toggleChat).not.toHaveBeenCalled();
   });
+});
+
+it("says draft, never task, on the live site and on a draft, with the real draft controls (F8.1)", async () => {
+  const real = { ChangesBranchPicker: false, GetLatestButton: false, TaskActions: false, ProjectPageHeading: false };
+  const w = await mountAt("/p/a/preview", { listChanges: vi.fn(async () => ({ changes: [], defaultBranch: "main" })) }, real);
+  expect(readText(w.element.parentElement!)).toContain("main");
+  expect(readText(w.element.parentElement!)).not.toMatch(/task/i);
+  useChangesStore().active = { branch: "content/pricing", title: "Pricing refresh" };
+  await flushPromises();
+  expect(readText(w.element.parentElement!)).toContain("Pricing refresh");
+  expect(readText(w.element.parentElement!)).not.toMatch(/task/i);
+});
+
+it.each(["/p/a/preview", "/p/a/review", "/p/a/history", "/p/a/plugins"])("says nothing about tasks on %s, nor while Git downloads (F8.1)", async (path) => {
+  const w = await mountAt(path, {}, { ProjectPageHeading: false });
+  expect(w.find("[data-testid='workspace']").exists()).toBe(true);
+  expect(readText(w.element.parentElement!)).not.toMatch(/task/i);
+  const waiting = await mountAt(path, gitDownloading(40), { ProjectPageHeading: false });
+  expect(readText(waiting.element.parentElement!)).toContain("Downloading Git…");
+  expect(readText(waiting.element.parentElement!)).not.toMatch(/task/i);
 });

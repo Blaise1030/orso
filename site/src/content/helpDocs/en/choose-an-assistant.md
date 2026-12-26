@@ -5,7 +5,7 @@ category: assistant
 order: 1
 ---
 
-The assistant is a coding agent that edits your project for you. You describe what you want, and it changes the files on your current task. Once it's set up, see [Write good requests](/help/write-good-requests/).
+The assistant is a coding agent that edits your project for you. You describe what you want, and it changes the files on your current draft. Once it's set up, see [Write good requests](/help/write-good-requests/).
 
 ## Providers
 

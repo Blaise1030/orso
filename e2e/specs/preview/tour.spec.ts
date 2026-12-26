@@ -16,11 +16,11 @@ test("Show me around walks through the work step by step, from any tab", async (
   const titles = [
     "Choose what to work on",
     "Go to a page",
-    "Start a task",
+    "Your edits go on a draft",
     "Ask for a change",
     "Point at what you mean",
     "Send it for review, then publish",
-    "Review other people's tasks",
+    "Review other people's drafts",
     "That's the tour",
   ];
   for (const [i, title] of titles.entries()) {

@@ -8,6 +8,7 @@ import { clearBinding, resetOverrides, setBinding } from "@/lib/keybindings";
 import { setFeature } from "@/lib/features";
 import { createFakeDaemon } from "@/test/fakeDaemon";
 import { queryPlugin } from "@/test/queryClient";
+import { readText } from "@/test/readText";
 
 const hoisted = vi.hoisted(() => ({ daemon: null as unknown }));
 vi.mock("@/core/daemon", () => ({ useDaemon: () => hoisted.daemon }));
@@ -313,4 +314,12 @@ it("writes the Reviews / Drafts key the Ctrl way outside macOS (F3.1)", async ()
   vi.stubGlobal("navigator", { platform: "Win32", userAgent: "" });
   const { w } = await setup("/p/site/preview");
   expect(w.get('[data-testid="place-review"]').attributes("title")).toBe("Reviews (Ctrl+Shift+R)");
+});
+
+it.each(["/p/site/preview", "/p/site/review"])("says nothing about tasks on %s (F8.1)", async (path) => {
+  const { w } = await setup(path, 2);
+  if (path.endsWith("/preview")) await openMenu(w);
+  const text = readText();
+  expect(text).toContain("Drafts");
+  expect(text).not.toMatch(/task/i);
 });

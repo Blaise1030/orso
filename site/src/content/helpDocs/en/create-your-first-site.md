@@ -30,7 +30,7 @@ The dialog stays open and says why. Your site is safe on your Mac.
 - If your GitHub sign-in has ended, sign in again in the dialog, then choose **Retry**.
 - If orso asks you to **Confirm**, GitHub created the repository in another account than the one shown. Check the name, then choose **Confirm** to upload your site there.
 - If you already have a repository with the site's name, choose **Open site**. Then put it on GitHub under another name, or in that repository, as described below.
-- Choose **Open site** to go on without GitHub for now. If the upload was the step that failed, the site is already linked to its new repository: make an edit in a task, then choose **Share preview** to try the upload again.
+- Choose **Open site** to go on without GitHub for now. If the upload was the step that failed, the site is already linked to its new repository: make an edit, then choose **Share preview** to try the upload again.
 
 ## Put a site on GitHub later
 

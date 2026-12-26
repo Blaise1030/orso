@@ -128,7 +128,7 @@ async function decide(choice: "greenlight" | "send_back", comment?: string) {
     if (shots.length) shotQueue.clear();
   } else if (done === "head_moved") moved.value = true;
   else if (store.decideError && !sendingBack.value) {
-    toast.error(choice === "greenlight" ? "Couldn't approve the task" : "Couldn't send the task back", {
+    toast.error(choice === "greenlight" ? "Couldn't approve the draft" : "Couldn't send the draft back", {
       id: DECIDE_TOAST,
       description: store.decideError,
     });
@@ -205,7 +205,7 @@ const { preview, error: previewError, loading: previewLoading, reload: reloadPre
 );
 const previewLive = computed(() => preview.value?.liveUrl ?? liveUrl.value);
 
-const CHANGE_LABEL = "This task";
+const CHANGE_LABEL = "This draft";
 const LIVE_LABEL = "Live site";
 const COLLAPSED_KEY = "orso.review.collapsed";
 /** The side this browser last folded ("change" / "live" / none). Storage may be unavailable. */
@@ -426,7 +426,7 @@ function reveal(path: string) {
       v-else-if="store.gone"
       variant="naked"
       icon="i-hugeicons-task-done-01"
-      title="This task is no longer waiting"
+      title="This draft is no longer waiting"
     >
       <template #actions>
         <UButton color="neutral" variant="outline" label="Back to inbox" data-testid="review-gone-back" @click="back()" />
@@ -659,7 +659,7 @@ function reveal(path: string) {
               v-if="changesOpened && store.diff && store.diff.files.length === 0"
               variant="naked"
               icon="i-hugeicons-file-validation"
-              title="No file changes in this change."
+              title="No file changes in this draft."
             />
             <USplitter
               v-else-if="changesOpened && store.diff"

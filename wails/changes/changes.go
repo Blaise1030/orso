@@ -215,7 +215,7 @@ func CreateEnv(dir, rawTitle string, env []string) (*Change, error) {
 	// Edits made on the default branch move into the new change; edits on another change must
 	// be saved.
 	if !onMain {
-		if err := ensureClean(dir, "starting a new change"); err != nil {
+		if err := ensureClean(dir, "starting a new draft"); err != nil {
 			return nil, err
 		}
 	}
@@ -242,7 +242,7 @@ func CreateEnv(dir, rawTitle string, env []string) (*Change, error) {
 			return nil, err
 		}
 		if _, err := git(dir, "checkout", "-b", branch, live); err != nil {
-			return nil, platform.Conflict("Save or discard your edits before starting a new change")
+			return nil, platform.Conflict("Save or discard your edits before starting a new draft")
 		}
 	}
 	// Best effort: without it an empty draft isn't listed until its first save.
@@ -427,7 +427,7 @@ func RequireOpened(p platform.Project, opened string) (string, error) {
 	case p.RepoErr != nil:
 		return "", p.RepoErr
 	case p.Repo != "":
-		return "", platform.ChangeRequired("Start a change first — the live site can't be edited directly")
+		return "", platform.ChangeRequired("Start a draft first — the live site can't be edited directly")
 	default:
 		current = platform.CurrentBranch(p.Dir)
 	}

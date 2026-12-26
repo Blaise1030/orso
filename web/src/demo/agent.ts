@@ -153,7 +153,7 @@ const blogPlan: Plan = async (id) => {
   await tool(id, step("edit-2", "edit", `Write ${post.id}.md`, post.path), "Created", 800);
   checkpoint(id, "Add a post about our latest update", [post.path]);
   hooks?.event({ type: "content.refresh", projectId: DEMO_PROJECT.id } as DaemonEvent);
-  await say(id, `\n\nI drafted "${post.title}" in Blog posts. Open the Content tab to read and edit it; nothing is published until you share the task.`);
+  await say(id, `\n\nI drafted "${post.title}" in Blog posts. Open the Content tab to read and edit it; nothing is published until you share the draft.`);
 };
 
 const typoPlan: Plan = async (id) => {

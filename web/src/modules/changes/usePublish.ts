@@ -47,11 +47,11 @@ export function usePublish(
   /** Shown with a disabled Publish, so it still says why. */
   const disabledReason = computed(() => {
     if (waitingForGit.value) return GIT_WAITING;
-    if (!store.prUrl && !store.hasEdits) return "Make an edit first: there's nothing in this task to publish yet.";
-    if (store.status?.state === "closed") return "This task was closed without publishing.";
-    if (store.status?.state === "changes_requested") return "A reviewer sent this task back.";
+    if (!store.prUrl && !store.hasEdits) return "Make an edit first: there's nothing in this draft to publish yet.";
+    if (store.status?.state === "closed") return "This draft was closed without publishing.";
+    if (store.status?.state === "changes_requested") return "A reviewer sent this draft back.";
     if (store.mainProtected && store.status?.state !== "approved") return "Needs approval";
-    return "This task can't be published yet.";
+    return "This draft can't be published yet.";
   });
 
   /** `title` names the pull request when the draft has none yet (F6.1). */

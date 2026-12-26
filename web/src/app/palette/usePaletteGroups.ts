@@ -113,7 +113,7 @@ export function usePaletteGroups(ui: { showChanges(): void; newDraft(): void; sh
         heading: "Actions",
         items: [
           { id: "action:get-latest", label: "Sync with live site", icon: RefreshCw, run: () => getLatest(id) },
-          { id: "action:switch-change", label: "Switch task…", hint: "branch", icon: GitBranch, stay: true, run: ui.showChanges },
+          { id: "action:switch-change", label: "Switch draft…", hint: "branch", icon: GitBranch, stay: true, run: ui.showChanges },
           { id: "action:new-change", label: "New draft", hint: "branch", icon: Plus, action: "newTask", run: ui.newDraft },
           // From the preview, where every step's control is on screen.
           { id: "action:tour", label: "Show me around", icon: Help, run: async () => { await router.push(projectPath(id, "preview")); tourRequests.value++; } },

@@ -682,7 +682,7 @@ func WriteCursorRule(projectDir string) error {
 	if err := os.MkdirAll(filepath.Dir(rule), 0o755); err != nil {
 		return err
 	}
-	body := "---\ndescription: How to work in this app: changes, checks, and syncing\nalwaysApply: true\n---\n" + AgentGuide() + "\n"
+	body := "---\ndescription: How to work in this app: drafts, checks, and syncing\nalwaysApply: true\n---\n" + AgentGuide() + "\n"
 	if err := os.WriteFile(rule, []byte(body), 0o644); err != nil {
 		return err
 	}

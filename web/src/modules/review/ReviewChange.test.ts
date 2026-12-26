@@ -240,11 +240,11 @@ describe("ReviewChange", () => {
   it("shows the gone copy with a way back on 404", async () => {
     const { w, router } = await mountChange({
       review: vi.fn(async () => {
-        throw new ApiError("UNKNOWN", "This task is no longer waiting", 404);
+        throw new ApiError("UNKNOWN", "This draft is no longer waiting", 404);
       }),
       reviewDiff: vi.fn(async () => diffOf(DIFF)),
     });
-    expect(w.text()).toContain("This task is no longer waiting");
+    expect(w.text()).toContain("This draft is no longer waiting");
     await w.get("[data-testid='review-back']").trigger("click");
     await flushPromises();
     expect(router.currentRoute.value.path).toBe("/p/site/review");
@@ -433,7 +433,7 @@ describe("ReviewChange", () => {
       expect(reviews[0]!.text()).toContain("bo sent this back");
       // The send-back's comment is quoted under it.
       await vi.waitFor(() => expect(reviews[0]!.get("[data-testid='review-verdict-comment']").text()).toContain("Fix the title"));
-      expect(reviews[1]!.text()).toContain("bo greenlit this task");
+      expect(reviews[1]!.text()).toContain("bo greenlit this draft");
       expect(w.get("[data-testid='review-timeline-state']").text()).toContain("Merged");
     });
 
@@ -877,12 +877,12 @@ describe("ReviewChange", () => {
     it("folds one side at a time and remembers it in this browser", async () => {
       const { w } = await mountChange({ ...base(), reviewPreview: vi.fn(async () => READY) });
       const hideChange = w.get("[data-testid='browser-frame-collapse-change']");
-      expect(hideChange.attributes("aria-label")).toBe("Hide this task");
+      expect(hideChange.attributes("aria-label")).toBe("Hide this draft");
       expect(w.get("[data-testid='browser-frame-collapse-live']").attributes("aria-label")).toBe("Hide live site");
       await hideChange.trigger("click");
       await flushPromises();
       expect(shown(w, "change")).toBe(false);
-      expect(strip(w, "change").text()).toContain("This task");
+      expect(strip(w, "change").text()).toContain("This draft");
       expect(shown(w, "live")).toBe(true);
       expect(localStorage.getItem("orso.review.collapsed")).toBe("change");
       // Folding the other side unfolds this one.
@@ -1079,7 +1079,7 @@ describe("ReviewChange", () => {
 
     it("says the change was updated and reloads detail and diff on head_moved", async () => {
       const decideReview = vi.fn(async () => {
-        throw new ApiError("UNKNOWN", "This task was updated since you opened it", 409, { reason: "head_moved" });
+        throw new ApiError("UNKNOWN", "This draft was updated since you opened it", 409, { reason: "head_moved" });
       });
       const review = vi.fn(async () => ({ ...DETAIL }));
       const reviewDiff = vi.fn(async () => diffOf(DIFF));
@@ -1089,7 +1089,7 @@ describe("ReviewChange", () => {
       await flushPromises();
       await vi.waitFor(() => expect(review).toHaveBeenCalledTimes(2));
       expect(reviewDiff).toHaveBeenCalledTimes(2);
-      expect(w.text()).toContain("This task was updated since you opened it");
+      expect(w.text()).toContain("This draft was updated since you opened it");
       expect(client.getQueryData<ReviewItem[]>(reviewKeys.inbox("site"))?.[0]?.myState).toBe("new");
       // Inline only: a moved task is not an error toast.
       expect(toastMock.error).not.toHaveBeenCalled();
@@ -1110,7 +1110,7 @@ describe("ReviewChange", () => {
         await w.get("[data-testid='review-greenlight']").trigger("click");
         await flushPromises();
         expect(toastMock.error).toHaveBeenCalledTimes(1);
-        expect(toastMock.error).toHaveBeenCalledWith("Couldn't approve the task", {
+        expect(toastMock.error).toHaveBeenCalledWith("Couldn't approve the draft", {
           id: "review-decide",
           description: "GitHub is unreachable",
         });
@@ -1124,7 +1124,7 @@ describe("ReviewChange", () => {
         const { w } = await mountChange({ ...base(), decideReview });
         await w.get("[data-testid='review-greenlight']").trigger("click");
         await flushPromises();
-        expect(toastMock.error).toHaveBeenCalledWith("Couldn't approve the task", {
+        expect(toastMock.error).toHaveBeenCalledWith("Couldn't approve the draft", {
           id: "review-decide",
           description: "Failed to fetch",
         });
@@ -1183,7 +1183,7 @@ describe("ReviewChange", () => {
         await vi.waitFor(() => expect(body.find("[data-testid='send-back-comment']").exists()).toBe(false));
         fail(new ApiError("UNKNOWN", "GitHub is unreachable", 502));
         await flushPromises();
-        expect(toastMock.error).toHaveBeenCalledWith("Couldn't send the task back", {
+        expect(toastMock.error).toHaveBeenCalledWith("Couldn't send the draft back", {
           id: "review-decide",
           description: "GitHub is unreachable",
         });
@@ -1217,12 +1217,12 @@ describe("ReviewChange", () => {
 
       it("closes on head_moved and shows the message on the page", async () => {
         const decideReview = vi.fn(async () => {
-          throw new ApiError("UNKNOWN", "This task was updated since you opened it", 409, { reason: "head_moved" });
+          throw new ApiError("UNKNOWN", "This draft was updated since you opened it", 409, { reason: "head_moved" });
         });
         const { w } = await openDialog({ decideReview });
         await submit();
         await vi.waitFor(() => expect(dialog().find("[data-testid='send-back-comment']").exists()).toBe(false));
-        expect(w.get("[data-testid='review-decide-error']").text()).toContain("This task was updated since you opened it");
+        expect(w.get("[data-testid='review-decide-error']").text()).toContain("This draft was updated since you opened it");
         expect(toastMock.error).not.toHaveBeenCalled();
       });
 

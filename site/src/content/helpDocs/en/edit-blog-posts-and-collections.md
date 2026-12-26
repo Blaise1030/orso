@@ -20,7 +20,7 @@ To see the page while you edit, choose **Show preview beside the editor**. The b
 
 To find an entry, type in **Filter content**. The **Sort and filter** button under it changes the order and shows only entries with the values you pick, such as drafts.
 
-If you're on the live site, saving starts a task named after the entry and keeps your edits there. See [Edit your first page](/help/edit-your-first-page/).
+If you're on the live site, saving starts a draft named after the entry and keeps your edits there. See [Edit your first page](/help/edit-your-first-page/).
 
 ## Fields
 

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
+import UBadge from "@nuxt/ui/components/Badge.vue";
 import UButton from "@nuxt/ui/components/Button.vue";
 import type { ContentCollection, ContentEntrySummary } from "@/core/types";
 import { fieldAt, filterEntries, formatCell, primaryField } from "./entryList";
@@ -52,6 +53,9 @@ function labelOf(entry: ContentEntrySummary): string {
   const key = view.value ? primaryField(view.value) : "id";
   return (key !== "id" && formatCell(entry.values?.[key], fieldAt(props.collection.fields, key))) || humanize(entry.id);
 }
+
+/** The post's own status, not an orso draft. Known only when the collection's view lists the field. */
+const isDraft = ({ values }: ContentEntrySummary) => values?.draft === true || String(values?.status).toLowerCase() === "draft";
 
 const KIND_ICON: Partial<Record<ContentEntrySummary["kind"], string>> = {
   markdown: "i-hugeicons-file-01",
@@ -124,7 +128,11 @@ const KIND_ICON: Partial<Record<ContentEntrySummary["kind"], string>> = {
             data-testid="content-tree-node"
             :data-node-id="line.item.node?.id"
             @click="line.item.node ? emit('open', line.item.node.id) : toggleFolder(line.item.path)"
-          />
+          >
+            <template v-if="line.item.node && isDraft(line.item.node)" #trailing>
+              <UBadge color="warning" variant="soft" size="sm" label="Draft" class="ms-auto shrink-0" data-testid="content-entry-draft" />
+            </template>
+          </UButton>
           <UButton
             type="button"
             color="neutral"
@@ -165,7 +173,11 @@ const KIND_ICON: Partial<Record<ContentEntrySummary["kind"], string>> = {
             data-testid="content-entry"
             :data-entry-id="tree ? undefined : line.item.entry.id"
             @click="emit('open', line.item.entry.id)"
-          />
+          >
+            <template v-if="isDraft(line.item.entry)" #trailing>
+              <UBadge color="warning" variant="soft" size="sm" label="Draft" class="ms-auto shrink-0" data-testid="content-entry-draft" />
+            </template>
+          </UButton>
         </li>
       </template>
     </ul>

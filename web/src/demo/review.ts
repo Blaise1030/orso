@@ -53,14 +53,14 @@ const reviewItem = (): ReviewItem => ({
   checksTotal: 3,
   myState: reviewState,
   mine: false,
-  labels: [{ name: "task", color: "7c3aed" }],
+  labels: [{ name: "orso", color: "7c3aed" }],
   comments: sentComments.filter((c) => c.kind === "comment").length + 1,
   state: "open",
   draft: false,
 });
 
-export const reviewInbox = () => ({ reviews: [reviewItem()], more: false, labels: ["task"] });
-export const closedInbox = () => ({ reviews: [], more: false, labels: ["task"] });
+export const reviewInbox = () => ({ reviews: [reviewItem()], more: false, labels: ["orso"] });
+export const closedInbox = () => ({ reviews: [], more: false, labels: ["orso"] });
 
 export const reviewDetail = (n: number): ReviewDetail | null =>
   n === REVIEW_NUMBER
@@ -162,7 +162,7 @@ let publishedAt = 0;
 let cleanedUp = false;
 
 /** The task the visitor is on: "Launch week" to begin with, then whatever they start after publishing. */
-let task: Change = { branch: "task/launch-week", title: "Launch week", lastEdited: Math.floor(Date.now() / 1000) - 600 };
+let task: Change = { branch: "draft/launch-week", title: "Launch week", lastEdited: Math.floor(Date.now() / 1000) - 600 };
 export const currentTask = () => task;
 
 /** The demo keeps one task at a time: a new one starts once the last was published. */
@@ -170,8 +170,8 @@ export const canStartTask = () => cleanedUp;
 
 /** `POST /api/changes`: a new task, with no pull request yet. */
 export function startTask(title: string): Change {
-  const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "task";
-  task = { branch: `task/${slug}`, title, lastEdited: Math.floor(Date.now() / 1000) };
+  const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "new-draft";
+  task = { branch: `draft/${slug}`, title, lastEdited: Math.floor(Date.now() / 1000) };
   stage = "none";
   cleanedUp = false;
   return task;

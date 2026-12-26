@@ -62,7 +62,7 @@ const SUMMARY_ICON = {
 } as const;
 
 const VERDICT = {
-  greenlit: { text: "greenlit this task", icon: "i-hugeicons-checkmark-circle-02", class: "text-success" },
+  greenlit: { text: "greenlit this draft", icon: "i-hugeicons-checkmark-circle-02", class: "text-success" },
   sent_back: { text: "sent this back", icon: "i-hugeicons-arrow-turn-backward", class: "text-error" },
   commented: { text: "reviewed", icon: "i-hugeicons-message-01", class: "text-muted" },
 } as const;
@@ -213,7 +213,7 @@ const copied = ref<string | null>(null);
           >
             <span class="min-w-0 flex-1 truncate">
               <span class="text-highlighted font-medium">{{ change.author }}</span>
-              <span class="text-muted"> described this task</span>
+              <span class="text-muted"> described this draft</span>
               <span v-if="!descriptionOpen" class="text-muted"> · {{ excerpt }}</span>
             </span>
             <UIcon
@@ -230,7 +230,7 @@ const copied = ref<string | null>(null);
         <template v-else>
           <header class="px-3 pt-2 text-sm">
             <span class="text-highlighted font-medium">{{ change.author }}</span>
-            <span class="text-muted"> described this task</span>
+            <span class="text-muted"> described this draft</span>
           </header>
           <div class="px-3 pt-1 pb-2">
             <ReviewMarkdown v-if="description" :content="description" />

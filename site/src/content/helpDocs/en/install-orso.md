@@ -21,7 +21,7 @@ Open Orso from Applications, or click its icon in the Dock. You do your editing 
 
 One setup step can use Terminal: installing your assistant. orso shows each command, ready to copy or run.
 
-The first time you open a project, a short tour points out where tasks, reviews and publishing live. Choose **Next** to step through it, or **Skip tour**.
+The first time you open a project, a short tour points out where drafts, reviews and publishing live. Choose **Next** to step through it, or **Skip tour**.
 
 ## Stay up to date
 

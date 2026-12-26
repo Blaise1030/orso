@@ -142,7 +142,7 @@ const groups = computed<CommandPaletteGroup<ChangeRow>[]>(() => {
   // Already-listed tasks stay on screen while the list refreshes; "Loading…" only on the first load.
   const tasks: ChangeRow[] = [];
   if (store.items.length === 0) {
-    tasks.push({ label: store.listing ? "Loading…" : "No open tasks", slot: "note", disabled: true });
+    tasks.push({ label: store.listing ? "Loading…" : "No open drafts", slot: "note", disabled: true });
   }
   const noAnswer: TaskState | undefined = { checking: "checking" as const, failed: "unknown" as const, answered: undefined }[store.pullsState];
   for (const c of store.items) {
@@ -166,10 +166,10 @@ const groups = computed<CommandPaletteGroup<ChangeRow>[]>(() => {
     });
   }
   if (store.pullsState === "checking" && store.items.length) {
-    tasks.push({ label: "Checking GitHub for shared tasks…", slot: "note", disabled: true });
+    tasks.push({ label: "Checking GitHub for shared drafts…", slot: "note", disabled: true });
   } else if (store.pullsState === "failed") {
     tasks.push({
-      label: "Couldn't get shared tasks from GitHub. Try again",
+      label: "Couldn't get shared drafts from GitHub. Try again",
       icon: "i-hugeicons-refresh",
       "data-testid": "changes-retry",
       onSelect: () => void refresh(),

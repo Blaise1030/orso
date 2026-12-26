@@ -85,5 +85,5 @@ test("merged change shows as merged; Clean up returns to updated main", async ({
   await openTasks(page);
   await expect(page.getByTestId("changes-menu-content")).toBeVisible();
   await expect(page.locator(`[data-testid="change-item"][data-branch="${BRANCH}"]`)).toHaveCount(0);
-  await expect(page.getByText("No open tasks")).toBeVisible();
+  await expect(page.getByText("No open drafts")).toBeVisible();
 });
