@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.1.44
+
+[compare changes](https://github.com/Blaise1030/CMS/compare/v0.1.43...v0.1.44)
+
+### Fixes
+
+- **site:** Correct the privacy policy and supported frameworks ([#653](https://github.com/Blaise1030/CMS/pull/653))
+
 ## v0.1.43
 
 [compare changes](https://github.com/Blaise1030/CMS/compare/nightly...v0.1.43)
