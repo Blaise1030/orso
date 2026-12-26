@@ -21,6 +21,7 @@
     "blog": "Blog",
     "help": "Help",
     "github": "GitHub",
+    "githubStars": { "one": "GitHub, {count} star", "other": "GitHub, {count} stars" },
     "getOrso": "Get Orso",
     "main": "Main",
     "menu": "Menu",

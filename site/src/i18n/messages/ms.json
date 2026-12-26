@@ -21,6 +21,7 @@
     "blog": "Blog",
     "help": "Bantuan",
     "github": "GitHub",
+    "githubStars": { "one": "GitHub, {count} bintang", "other": "GitHub, {count} bintang" },
     "getOrso": "Dapatkan Orso",
     "main": "Utama",
     "menu": "Menu",

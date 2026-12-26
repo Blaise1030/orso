@@ -21,6 +21,7 @@
     "blog": "博客",
     "help": "帮助",
     "github": "GitHub",
+    "githubStars": { "one": "GitHub，{count} 个星标", "other": "GitHub，{count} 个星标" },
     "getOrso": "获取 Orso",
     "main": "主导航",
     "menu": "菜单",
