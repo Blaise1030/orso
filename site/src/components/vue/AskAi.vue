@@ -105,7 +105,14 @@ onBeforeUnmount(() => {
         <UIcon v-if="provider.id === 'chatgpt'" name="i-simple-icons-openai" class="size-4" aria-hidden="true" />
         <UIcon v-else-if="provider.id === 'claude'" name="i-simple-icons-claude" class="size-4" aria-hidden="true" />
         <UIcon v-else-if="provider.id === 'perplexity'" name="i-simple-icons-perplexity" class="size-4" aria-hidden="true" />
-        <UIcon v-else-if="provider.id === 'grok'" name="i-hugeicons-grok" class="size-4" aria-hidden="true" />
+        <img
+          v-else-if="provider.id === 'grok'"
+          src="/logos/grok-mark-on-dark.svg"
+          alt=""
+          width="16"
+          height="16"
+          class="size-4 object-contain"
+        />
         <UIcon v-else name="i-simple-icons-mistralai" class="size-4" aria-hidden="true" />
       </a>
     </div>

@@ -20,5 +20,6 @@ integrations on the Orso marketing site. Marks remain trademarks of their owners
 | `netlify.svg`, `netlify-on-dark.svg` | [Simple Icons](https://simpleicons.org/icons/netlify/) (`netlify`, black / white fills) |
 | `vercel.svg`, `vercel-on-dark.svg` | [Simple Icons](https://simpleicons.org/icons/vercel/) (`vercel`, black / white fills) |
 | `apple.svg`, `apple-on-dark.svg` | [Simple Icons](https://simpleicons.org/icons/apple/) (`apple`, black / white fills) |
+| `grok-mark.svg`, `grok-mark-on-dark.svg` | Grok logomark from the [xAI / Grok brand kit](https://x.ai/legal/brand-guidelines) (`Grok_Logomark_Dark.svg` / light ink on dark) |
 
 `*-mark.svg` / `*-mark-on-dark.svg` (Astro, GitHub, Claude, Cursor, OpenCode) are the same files with the `viewBox` cropped to the symbol alone, for the small tiles in the landing page's stack marquee. The artwork is unchanged.

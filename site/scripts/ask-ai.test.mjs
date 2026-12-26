@@ -32,9 +32,11 @@ test("the bar is on every page with a header, and stays off the demo", () => {
   assert.match(read("src/layouts/Base.astro"), /<AskAi[\s\S]*client:load/);
   assert.match(read("src/layouts/Base.astro"), /\{header && \(/);
   const bar = read("src/components/vue/AskAi.vue");
-  for (const icon of ["i-simple-icons-openai", "i-simple-icons-claude", "i-simple-icons-perplexity", "i-hugeicons-grok", "i-simple-icons-mistralai"]) {
+  for (const icon of ["i-simple-icons-openai", "i-simple-icons-claude", "i-simple-icons-perplexity", "i-simple-icons-mistralai"]) {
     assert.match(bar, new RegExp(`name="${icon}"`), `${icon} is a literal so Nuxt UI bundles it`);
   }
+  assert.match(bar, /\/logos\/grok-mark-on-dark\.svg/);
+  assert.doesNotMatch(bar, /i-hugeicons-grok/);
   assert.match(read("src/pages/[...locale]/try.astro"), /header=\{false\}/);
   assert.equal(JSON.parse(read("src/i18n/messages/en.json")).site.askAi.placeholder, "Ask your AI what Orso is");
   assert.doesNotMatch(read("src/layouts/Base.astro"), /ScrollDownload/);
