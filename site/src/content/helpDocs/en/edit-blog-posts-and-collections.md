@@ -16,9 +16,11 @@ The **Content** tab lists your site's content collections, such as blog posts.
 
 To see the page while you edit, choose **Show preview beside the editor**. The button is there when the collection has a [`preview` path](/help/make-collections-editable/) in `orso.yml`.
 
-![A blog post open in the Content tab: the body in the rich-text editor, and its fields, such as slug, title, date and cover image, on the right](../../../assets/helpDocs/edit-blog-posts-and-collections/content-entry.png)
+![A blog post open in the Content tab: the collections on the left, its text in the editor, and the Form, Content and History tabs at the top right](../../../assets/helpDocs/edit-blog-posts-and-collections/content-entry.webp)
 
 To find an entry, type in **Filter content**. The **Sort and filter** button under it changes the order and shows only entries with the values you pick, such as drafts.
+
+![The Sort and filter menu, with Sort by, Date and Author](../../../assets/helpDocs/orso-yml-content/sort-and-filter.webp)
 
 If you're on the live site, saving starts a draft named after the entry and keeps your edits there. See [Edit your first page](/help/edit-your-first-page/).
 
@@ -34,13 +36,19 @@ The form is built from the collection's schema, so each field gets the right kin
 
 Required fields are marked, and orso tells you if a value doesn't fit the schema.
 
+![A blog post's form, with its slug, title, summary, date and cover image](../../../assets/helpDocs/edit-blog-posts-and-collections/fields.webp)
+
 ## The body
 
 The body is Markdown, edited in a rich-text editor. Use it for headings, lists, links, quotes, code and images. Select text to format it, or type `/` to add a block. MDX files, and Markdown the editor can't represent, such as HTML, open as raw text instead.
 
+![The menu that opens when you type / in the body, listing headings, lists, a quote and a code block](../../../assets/helpDocs/edit-blog-posts-and-collections/add-a-block.webp)
+
 ## Create or delete an entry
 
 Choose **New entry** under the collection to add one. To delete one, open it and choose **Delete**, the bin icon at the top. An entry's **Slug** is its file name, and it becomes part of the page's URL, so choose a short, readable one. An entry that others refer to can't be deleted until you remove those references.
+
+![An open entry with the bin icon at the top marked, and New entry under its collection on the left](../../../assets/helpDocs/edit-blog-posts-and-collections/create-or-delete.webp)
 
 ## Read-only collections
 

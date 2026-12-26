@@ -35,6 +35,7 @@ Static Astro site. The landing page, navigation and footer are written directly 
 - Landing-page and template copy: edit `src/i18n/messages/en.json` (the component shows which key with `t("…")`); add a key there for any new visitor-facing text instead of writing it in the component. Nav, footer and socials links: edit `src/site.ts`.
 - New landing-page section: add a component in `src/components/sections/` and render it in `src/pages/index.astro`.
 - New page: add an `.astro` route in `src/pages/` wrapped in `Base`.
+- Help screenshots: `just help-shots` retakes `src/assets/helpDocs/**/*.webp` from the scripts in `e2e/help/`. Rerun it when the app's look or labels change, and add a `shot()` there for a new picture instead of taking one by hand.
 - Blog posts and help docs: add or edit Markdown under `src/content/blog/en/` and `src/content/helpDocs/en/`. Blog and help categories are Markdown files too (frontmatter only), in their own folders under `src/content/`.
 - New content type or field: edit `src/content.config.ts` (a new collection gets its own folder under `src/content/` and a `glob` loader) and describe it in `orso.yml`. The help centre is the exception: its two collections live in `integrations/help.js`.
 - Links: write plain root-relative paths (`/help/getting-started/`, `/#pricing`) in components, Markdown, scripts and CSS. They work the same in the live preview and on the live site. Use `absoluteUrl()` only where a full URL is needed (canonical links, social cards, feeds). Don't use `../` paths for links between pages.

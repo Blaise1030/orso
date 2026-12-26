@@ -96,6 +96,8 @@ With `position: root` or `custom`, the folder is read from the repo root, even w
 
 The entry list shows each entry once, whatever languages it has.
 
+![The language menu: EN and FR have files, and DE offers to create one from EN](../../../assets/helpDocs/translate-content/language-menu.webp)
+
 ## Every language in one file
 
 With `scheme: fields`, each entry stays one file. Mark the fields whose value differs per language with `localized: true`. Fields without it are shared by every language and edited once.
@@ -127,6 +129,8 @@ price: 12
 - The Markdown body can't be localized inside one file. Use `scheme: files` to translate bodies.
 - A localized field must have a value in every language before you can save, unless it sets `required: false`. With `required: true`, an empty value counts as missing too.
 - A field that still holds one plain value, from before you marked it `localized`, opens as the default language's value. orso stores it as a map when you edit that field and save.
+
+![A product whose three languages live in one file, all ticked in the language menu](../../../assets/helpDocs/translate-content/fields-in-one-file.webp)
 
 ## Rename, delete and file paths
 

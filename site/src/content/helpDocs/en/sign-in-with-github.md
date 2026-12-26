@@ -14,9 +14,15 @@ orso uses GitHub to open your site, push your changes and open pull requests. Yo
 3. Choose **Open GitHub**, enter the code, and approve **orso**.
 4. Back in orso, the step finishes by itself.
 
+![The GitHub settings with a Sign in with GitHub button](../../../assets/helpDocs/sign-in-with-github/sign-in.webp)
+
+![A one-time code with a copy button, and Open GitHub below it](../../../assets/helpDocs/sign-in-with-github/one-time-code.webp)
+
 There's no Git step: orso downloads its own Git by itself the first time you open it.
 
 When you're connected, your avatar appears in the top-right of the Projects screen, and **Clone…** on the Projects screen lists your repos. See [Open or clone a project](/help/open-a-project/). If orso shows **Choose repositories on GitHub** or **Manage repository access**, use it to pick which repos orso can use. Until you do, the list can be empty.
+
+![The GitHub settings once you are signed in: Git and the GitHub account both say Ready](../../../assets/helpDocs/sign-in-with-github/connected.webp)
 
 orso keeps your GitHub sign-in in `.orso/github.json` inside your projects folder (`~/orso-projects` unless you changed it), readable only by your Mac user account. To sign out, choose your avatar, then **Sign out**.
 

@@ -31,7 +31,7 @@ beforeEach(() => {
 });
 
 describe("ProjectSetupPrompt", () => {
-  it("asks before writing orso.json, then inits and updates the store", async () => {
+  it("asks before writing orso.yml, then inits and updates the store", async () => {
     const initProject = vi.fn(async () =>
       bare({ devserver: "starting" }),
     );

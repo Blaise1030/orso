@@ -61,6 +61,10 @@ With `omit`, a new entry can't have a name that reads as a translation. With `se
 3. Pick a language with ✓ to edit that file. Saving writes only that language's file.
 4. Pick a language with – to create it. orso copies the default language's file, saves it on your draft, and opens it so you can translate it.
 
+![The language menu: EN and FR have files, and DE offers to create one from EN](../../../assets/helpDocs/translate-content/language-menu.webp)
+
+![The French version of an entry open in the Content tab](../../../assets/helpDocs/translate-content/a-translation.webp)
+
 Like any edit, a translation goes on a draft. On the live site, orso starts one for you, named after the entry.
 
 Delete and rename act on the default language's file, so they're offered only while it's open. Rename or delete the other languages' files in your code editor or with the assistant.
@@ -87,3 +91,5 @@ content:
 The file stores `title: { en: Red mug, fr: Mug rouge }` and a single `price`. Switching language in the editor changes only the localized fields; saving writes every language together. orso refuses a save when a required localized field has no value in one of the languages. Fields are required unless you set `required: false`.
 
 Do not put `localized: true` inside another localized field, object or list — mark only one level. The Markdown body cannot be localized inside one file; use `scheme: files` for translated bodies.
+
+![A product whose three languages live in one file, all ticked in the language menu](../../../assets/helpDocs/translate-content/fields-in-one-file.webp)

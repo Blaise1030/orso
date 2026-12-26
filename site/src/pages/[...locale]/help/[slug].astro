@@ -60,7 +60,7 @@ const crumbs = [
       <h1 class="rise mt-4 text-title tracking-display text-ink">{entry.data.title}</h1>
       <p class="rise-2 mt-4 max-w-prose text-body text-muted">{entry.data.description}</p>
       {toc.length > 1 && <BlogToc headings={toc} variant="inline" class="mt-10" />}
-      <div class="prose mt-10 max-w-prose prose-img:h-auto prose-img:max-w-full prose-img:rounded-md prose-table:block prose-table:max-w-full prose-table:overflow-x-auto"><Content /></div>
+      <div class="prose mt-10 max-w-prose prose-img:h-auto prose-img:max-h-96 prose-img:w-auto prose-img:max-w-full prose-img:rounded-md prose-img:border prose-img:border-line prose-table:block prose-table:max-w-full prose-table:overflow-x-auto"><Content /></div>
     </article>
     <p class="mt-10 text-small"><a class="link" href={markdown} data-astro-reload>{t("help.markdown")}</a></p>
     {(previous || next) && (

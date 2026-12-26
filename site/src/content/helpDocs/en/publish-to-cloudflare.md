@@ -39,6 +39,8 @@ Sites made with an older version of the template still show a failed workflow un
 
 The workflow records each deploy as a GitHub deployment with its URL. orso reads those deployments to show each draft's preview link, and the live site next to the preview in **Reviews**. If the links are missing, check that the workflow ran successfully. To use your own domain, see [Connect a custom domain](/help/connect-a-custom-domain/).
 
+![The draft's menu with Open deployed preview marked](../../../assets/helpDocs/publish-to-cloudflare/deployed-preview.webp)
+
 ## Using another host
 
 Any host works as long as it deploys from `main`. For orso to show preview and live links, the deploy has to record GitHub deployments with an `environment_url`.

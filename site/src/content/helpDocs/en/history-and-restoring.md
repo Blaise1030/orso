@@ -11,6 +11,8 @@ orso saves versions of your work as you edit. There are three places to look bac
 
 Choose **Changes** in the draft's menu at the bottom of the window. It lists every file the draft changed compared with the live site, and shows what was added and removed in each one.
 
+![The Changes view: the changed files on the left, and what was removed and added in one of them on the right](../../../assets/helpDocs/history-and-restoring/changes.webp)
+
 ## Restore an earlier version of an entry
 
 Each blog post, help article or other content entry keeps its own history.
@@ -20,11 +22,15 @@ Each blog post, help article or other content entry keeps its own history.
 3. Choose a version to see how it differs from the last saved version.
 4. Choose **Restore this version** to put the entry back to that version.
 
+![A blog post's History tab: its versions on the left, what changed on the right, and Restore this version at the top](../../../assets/helpDocs/history-and-restoring/entry-history.webp)
+
 Restoring only fills the editor with the old version. Save to keep it. If you have unsaved edits, orso asks before replacing them. You can't restore while you're on the live site: start a draft first.
 
 ## Undo what the assistant did
 
 Each time the assistant saves, the chat shows a checkpoint line, such as **Saved 2 files**; hover over it to see which files. Choose **Restore** on a checkpoint and confirm to put the draft back to how it was at that point. Anything saved after it is discarded, so check you've picked the right one.
+
+![A checkpoint line in the chat with its Restore button marked](../../../assets/helpDocs/history-and-restoring/restore-a-checkpoint.webp)
 
 ## Restore versus undo
 

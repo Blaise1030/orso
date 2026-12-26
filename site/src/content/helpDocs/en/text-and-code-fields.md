@@ -16,6 +16,8 @@ fields:
   - { name: summary, type: text }
 ```
 
+![A Summary text field holding two lines](../../../assets/helpDocs/orso-yml-fields/text.webp)
+
 ## Code
 
 A `code` field is edited in a code editor with line numbers and syntax colours. Name the language with `language`:
@@ -24,6 +26,8 @@ A `code` field is edited in a code editor with line numbers and syntax colours. 
 fields:
   - { name: css, type: code, language: css }
 ```
+
+![A Css code field with line numbers and coloured code](../../../assets/helpDocs/orso-yml-fields/code.webp)
 
 orso colours `css`, `scss`, `html`, `javascript`, `typescript`, `json`, `yaml`, `markdown`, `python`, `rust`, `xml`, `astro`, `vue` and `svelte`. Short forms such as `js`, `ts` and `md` work too. Any other language, or none, shows the code as plain text.
 

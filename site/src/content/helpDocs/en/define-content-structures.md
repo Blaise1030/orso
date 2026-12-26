@@ -68,6 +68,8 @@ content:
 
 Defining a structure does not create any files. Add entries afterwards in the Content tab.
 
+![The Content sidebar, with collections that open to show their entries and a Site group below them](../../../assets/helpDocs/define-content-structures/collections.webp)
+
 ## A list in one file
 
 Some sites keep many items in one file, such as a team list in `team.json`. Add `list: true` and the file's `kind` to a JSON, YAML or CSV file, and orso treats the file as a list of items, each with the fields you give. A CSV file (`datagrid`) is always a list.
@@ -84,6 +86,8 @@ content:
       - { name: name, type: string, required: true }
       - { name: role, type: string }
 ```
+
+![A team list open in the Content tab: each person has a Name, a Role and a Remove button](../../../assets/helpDocs/define-content-structures/a-list-in-one-file.webp)
 
 ## Folders as a tree
 
@@ -102,6 +106,8 @@ content:
 
 `node` names the file that stands for its folder, so choosing a folder opens it. `foldersFirst: true` lists folders before entries.
 
+![The Content sidebar with a Guides collection whose folders open to show the entries inside](../../../assets/helpDocs/define-content-structures/folders-as-a-tree.webp)
+
 ## Check what writers enter
 
 These rules apply to every field, including fields inside an `object`, list items and blocks. orso checks them when a writer saves; if one fails, the message shows under that field and nothing is saved.
@@ -109,6 +115,8 @@ These rules apply to every field, including fields inside an `object`, list item
 - `required: true` means the field must be filled in. An empty text counts as missing. A field without `required` must be present but may be empty; `required: false` makes it optional.
 - `pattern` is a regular expression the value must match. Write it as `pattern: "^[A-Z]{2}-[0-9]{3}$"`, or as `pattern: { regex: "^[A-Z]{2}-[0-9]{3}$", message: "Use two capital letters, a dash and three digits" }` to show your own message. An optional field left empty is not checked. Lookahead, lookbehind and backreferences are not supported: orso refuses a configuration that uses them, and names the field.
 - `hidden: true` leaves the field out of the form. Its value stays in the file when the entry is saved, even with `contentMerge: false`.
+
+![An empty Display title outlined in red, with the message "title: required" under it](../../../assets/helpDocs/define-content-structures/check-what-writers-enter.webp)
 
 ## Let writers add several
 
@@ -137,6 +145,8 @@ Add `list: true` to any field and writers can add, remove and reorder as many as
 
 `list` is the same as `type: array` with the field as `items`; orso reads both, and `min`, `max` and `collapsible` work on an `array` field too.
 
+![A FAQ list shown as numbered cards, each with a question and an answer, and an Add item button](../../../assets/helpDocs/orso-yml-fields/lists.webp)
+
 ## Choices and references
 
 A `select` field takes its choices in `values`, and a `reference` field takes the collection to pick from in `collection`. Add `multiple: true` to either to let writers choose several; the value is saved as a list. You can also write these the Pages CMS way, inside `options`:
@@ -155,6 +165,8 @@ A `select` field takes its choices in `values`, and a `reference` field takes th
 
 A `code` field's `options.format` is the same as `language`.
 
+![An Author dropdown and a Topics dropdown with two topics chosen](../../../assets/helpDocs/define-content-structures/choices-and-references.webp)
+
 ## Read-only fields
 
 Add `readonly: true` to a field that editors should see but not change, such as a publish date or an id set by another tool:
@@ -171,6 +183,8 @@ fields:
 The entry form shows the field greyed out, whatever its type. On an `object`, a list or a block, every field inside it is read-only too, and `readonly: true` works the same on a field that uses a component. With `list` or `multiple`, only the saved items are locked: writers can still add new ones. Use `type: array` to lock the whole list. If a save tries to change a read-only value anyway, orso refuses it with "date is read-only" (naming the field) and leaves the file as it was. The value can still be changed by editing the file directly.
 
 In a new entry, list item or block, a read-only field starts with its `default`, or the usual starting value for its type, and the form doesn't let writers change it. A list item that holds a read-only value can't be removed or moved, and neither can an item above it, because the items below would shift up a place. A block that holds one can't be switched to another type. Items below the last one holding a read-only value, and blocks whose read-only fields are empty, can still be removed or switched.
+
+![A read-only Display title, greyed out, above a date that can be edited](../../../assets/helpDocs/define-content-structures/read-only-field.webp)
 
 ## Icons and the create button
 
@@ -223,6 +237,8 @@ Rules orso checks when it saves:
 - Components must not refer to themselves, directly or in a circle.
 - Each value in `components` must be a field definition object.
 
+![A Search engines group in the entry form, with a search title and a search description](../../../assets/helpDocs/orso-yml-components/component-in-form.webp)
+
 ## Commit messages
 
 Each save in the Content tab is a commit. To choose how those commits are worded, add `commit` with a template for each action: `create`, `update`, `delete` and `rename`.
@@ -246,6 +262,8 @@ You can also put `commit` on one collection or file in `content`. Its settings o
 ## Edit the structure in Settings
 
 You do not have to write this YAML by hand. Open **Settings** for the project. In the **Form** view, the **Content** section adds collections, files and groups and edits their fields and entry list, and the **Components** section holds reusable definitions. The same form sets the filename template, exclude list, subfolders, format, frontmatter delimiters, list mode, create/rename/delete, the sidebar icon, the create button's label, and a preview link such as `/blog/{slug}/`. Saving writes `content` and `components` back to `orso.yml`, and the Content tab reloads. Prefer typing? Switch the settings to the YAML view and edit the file there.
+
+![A collection open in the Settings form, with its label, type, path, pattern and preview path](../../../assets/helpDocs/define-content-structures/edit-in-settings.webp)
 
 **Keep unknown keys** (`contentMerge`, on by default) leaves keys that are not in the schema in the file when you save. Turn it off to rewrite each entry from the schema only.
 

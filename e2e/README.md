@@ -26,7 +26,7 @@ finishes. A lock left by a killed run, or held for over 3 hours, is taken over.
 Two things to know: Playwright's UI mode (and the VS Code extension) holds the lock until you
 close it, so close it or set `ORSO_E2E_LOCK=off` there. And a second run waiting in the **same**
 `e2e/` folder has already cleared `test-results/`, so the running one loses its traces; wait for
-it instead. The landing captures (`e2e/landing/`) have their own config and don't take the lock.
+it instead. The landing captures (`e2e/landing/`) and help screenshots (`e2e/help/`, `just help-shots`) have their own configs and don't take the lock.
 
 ## Fixtures
 

@@ -7,12 +7,16 @@ order: 4
 
 When you open a project, the bar across the top has a menu, named after the tab you're on, that lists the tabs. The first time, a short tour takes you through the work step by step: find a page, see where your edits go, ask for a change, send it for review and publish. Choose **Next** to step through it, or **Skip tour**. To see it again, press `⌘K` and choose **Show me around**, or turn on **Show the tour again** in **App settings → About** (`⌘,`) and open a project.
 
+![A project open on the Preview tab, with the assistant floating at the bottom right](../../../assets/helpDocs/tour-of-the-workspace/preview-tab.webp)
+
 ## Reviews and Drafts
 
 The switch at the top left has two icons. Hover over one to see its name:
 
 - **Reviews** (the clipboard) lists drafts your teammates have sent you to review. A number on it shows how many are waiting for you. See [Review a draft](/help/review-a-change/).
 - **Drafts** (the wrench) holds your own drafts and the editing tabs below.
+
+![The switch at the top left, with Reviews marked and three drafts waiting](../../../assets/helpDocs/tour-of-the-workspace/reviews-and-drafts.webp)
 
 ## The tabs
 
@@ -23,9 +27,13 @@ The switch at the top left has two icons. Hover over one to see its name:
 - **Plugins.** Add-ons that teach your assistant new skills, such as adding a contact form. Plugins are experimental, so this tab is hidden until you turn it on in **App settings** → **Experimental**. See [Plugins](/help/plugins/).
 - **Settings.** Settings for the project. Orso's own settings, such as **About**, are in the app menu. Its **Appearance** section sets Light, Dark or Auto, and a **Typing sound** for the content editor: Off, or one of 23 keyboard switches. Choose **Play sample** to hear one.
 
+![The tab menu, with Preview, Content, Design and Settings and their shortcuts](../../../assets/helpDocs/tour-of-the-workspace/tabs-menu.webp)
+
 ## Drafts
 
 The draft you are working on sits at the bottom centre of the window, half tucked under the edge. Move the pointer to it and it slides up. A draft is a Git branch with a readable name, such as "Update pricing page". Choose it, then **Switch draft…**, to switch to another draft, pick up a teammate's, or go back to the live site. The pencil next to a draft in that list renames it.
+
+![The draft's button marked at the bottom centre of the window](../../../assets/helpDocs/tour-of-the-workspace/draft-button.webp)
 
 Once your site is on GitHub, the live site can't be edited directly. When you save an edit or message the assistant while you're on the live site, orso starts a draft for it and names it after what you did. To start an empty one yourself, choose **New draft** in the same list or press `⌘N`.
 
@@ -36,3 +44,5 @@ Next to the draft's name you see where it is in review: **Draft** (not shared ye
 ## The assistant
 
 The assistant floats over the workspace as a message box. Describe a change in plain words and let a coding agent make it. Sending a message opens the whole chat; the arrow at its top left opens it too, and takes it back to the message box. Drag the handle in the middle to move it anywhere in the window, or choose the sidebar icon on the right to dock it beside the page. See [Choose an assistant](/help/choose-an-assistant/).
+
+![The assistant docked beside the page, with a few suggested requests](../../../assets/helpDocs/tour-of-the-workspace/assistant-docked.webp)
