@@ -1,4 +1,4 @@
-import posthog from "posthog-js";
+import type { PostHog } from "posthog-js";
 import { site } from "../site";
 
 /** PostHog's public project key: safe in client code, it can only send events. */
@@ -23,23 +23,32 @@ const persistence = () => (consent() === "accepted" ? "localStorage+cookie" : "m
 /**
  * Only the live site counts: not `astro dev`, not a preview inside orso, and not the copy of the
  * landing page embedded in the /try demo (which would count every demo visit twice).
+ * `import.meta.env.DEV` keeps PostHog, including feature-flag requests, off every local preview.
  */
-const live = () => location.hostname === new URL(site.url).hostname && window.self === window.top;
+const live = () =>
+  !import.meta.env.DEV && location.hostname === new URL(site.url).hostname && window.self === window.top;
 
 let started = false;
+let client: PostHog | undefined;
+let loading: Promise<void> | undefined;
 
 /** Page views (including ClientRouter navigations), UTM tags and referrers. */
 export function startAnalytics() {
-  if (started || !live()) return;
-  started = true;
-  posthog.init(KEY, {
-    api_host: "https://us.i.posthog.com",
-    defaults: "2025-05-24",
-    persistence: persistence(),
-    autocapture: false,
-    // Core Web Vitals (LCP, INP, CLS, FCP) from real visitors: PostHog's Web analytics › Web vitals tab.
-    capture_performance: { web_vitals: true },
-    disable_session_recording: true,
+  if (started || loading || !live()) return;
+  loading = import("posthog-js").then(({ default: posthog }) => {
+    if (!live()) return;
+    client = posthog;
+    started = true;
+    posthog.init(KEY, {
+      api_host: "https://us.i.posthog.com",
+      defaults: "2025-05-24",
+      persistence: persistence(),
+      autocapture: false,
+      // Core Web Vitals (LCP, INP, CLS, FCP) from real visitors: PostHog's Web analytics › Web vitals tab.
+      capture_performance: { web_vitals: true },
+      disable_session_recording: true,
+    });
+    posthog.set_config({ persistence: persistence() });
   });
 }
 
@@ -49,9 +58,9 @@ export function setConsent(value: Consent) {
   } catch {
     // storage blocked: the choice lasts for this page only
   }
-  if (started) posthog.set_config({ persistence: value === "accepted" ? "localStorage+cookie" : "memory" });
+  if (started && client) client.set_config({ persistence: value === "accepted" ? "localStorage+cookie" : "memory" });
 }
 
 export function track(event: string, properties?: Record<string, unknown>) {
-  if (started) posthog.capture(event, properties);
+  if (started && client) client.capture(event, properties);
 }

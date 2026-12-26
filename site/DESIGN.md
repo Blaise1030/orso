@@ -223,4 +223,6 @@ Calm, plain and specific. Lead with the repo reframe and the team handoff; treat
 
 ## Editor demo (landing page)
 
+After the page scrolls, a dark pill (`AskAi.vue`) sits at the bottom right: **Ask your AI what Orso is**, then ChatGPT, Claude, Perplexity, Grok and Mistral. Each icon opens that assistant with the question and the live page plus `llms.txt`. Close hides the bar for the rest of the visit. It stays off the `/try` demo.
+
 The "Edit this page" switch (`EditorMode.vue`, centred at the bottom of every page) opens `/try` on the page's own module (blog and help entries open in Content, other pages in the preview) (`TryDemo.vue`), which shows the real Orso app, running on a fake daemon, full-window under a banner. The app is built from `web/` (`vite build --mode demo`) into `public/app-demo/`; its preview shows the landing page again, embedded, where the pill hides itself. The banner slides down and the app scales up (no fades); the app's own top bar and chat column enter from the top and the right. The app brings its own styles inside the frame, so nothing here styles it.

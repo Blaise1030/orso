@@ -12,6 +12,13 @@
       "privacy": "Privasi",
       "accept": "Terima",
       "decline": "Tolak"
+    },
+    "askAi": {
+      "label": "Tanya AI anda apa itu Orso",
+      "placeholder": "Tanya AI anda apa itu Orso",
+      "prompt": "Apakah Orso?",
+      "close": "Tutup",
+      "open": "Tanya {name}"
     }
   },
   "nav": {
