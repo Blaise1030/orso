@@ -120,3 +120,5 @@ fields:
 On an `image` field, `media: false` hides **Choose existing**. Image fields always save new uploads to the first library.
 
 A `file` field with a library uploads the file as soon as you choose it, in its own commit on your draft. On the live site, orso starts a draft for it. Images are uploaded when you save the entry. See [Fields](/help/orso-yml-fields/) for the `file` and `image` types.
+
+![A Route map file field, with a path box, Choose File and Choose existing](../../../assets/helpDocs/orso-yml-media/file-field.webp)

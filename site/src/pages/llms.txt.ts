@@ -20,7 +20,7 @@ export const GET: APIRoute = async () => {
     ["## Pages", link("Home", "/", site.description), link("Help", "/help/", "Guides and answers for using Orso, from connecting a repo to drafts, previews and Publish."), link("Blog", "/blog/", "Product news, practical guides and stories from the team.")].join("\n"),
     ...categories
       .filter((category) => category.docs.length > 0)
-      .map((category) => [`## Help: ${category.title}`, ...category.docs.map((doc) => link(doc.data.title, `/help/${doc.id}/`, doc.data.description))].join("\n")),
+      .map((category) => [`## Help: ${category.title}`, ...category.docs.map((doc) => link(doc.data.title, `/help/${doc.id}.md`, doc.data.description))].join("\n")),
     ["## Compare", link(en.compare.title, "/compare/", en.compare.description), ...Object.entries(en.compare.pages).map(([id, page]) => link(page.title, `/compare/${id}/`, page.description))].join("\n"),
     posts.length > 0 ? ["## Blog", ...posts.map((post) => link(post.data.title, `/blog/${post.id}/`, post.data.description))].join("\n") : "",
     ["## Optional", link("Brand", "/brand/", "The Orso logo, wordmark, colours and social card, to download."), link("Privacy policy", "/privacy/"), link("Terms of service", "/terms/")].join("\n"),

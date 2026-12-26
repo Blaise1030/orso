@@ -30,6 +30,20 @@ test("help articles don't name removed app labels", () => {
   }
 });
 
+test("every help screenshot exists, has alt text and is used", () => {
+  const assets = join(root, "src/assets/helpDocs");
+  const shots = new Set(readdirSync(assets, { recursive: true }).filter((f) => f.endsWith(".webp")));
+  const used = new Set();
+  for (const { file, text } of help) {
+    for (const [, alt, src] of text.matchAll(/!\[([^\]]*)\]\((?:\.\.\/){3}assets\/helpDocs\/([^)]+)\)/g)) {
+      assert.ok(alt.trim(), `${file}: ${src} has no alt text`);
+      assert.ok(shots.has(src), `${file}: ${src} is missing`);
+      used.add(src);
+    }
+  }
+  assert.deepEqual([...shots].filter((f) => !used.has(f)), [], "screenshots no article shows");
+});
+
 test("help, landing copy and site links use the Blaise1030/orso repo", () => {
   for (const { file, text } of help) assert.doesNotMatch(text, /Blaise1030\/cms\b/i, file);
   assert.doesNotMatch(siteConfig, /Blaise1030\/cms\b/i, "src/site.ts");

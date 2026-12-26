@@ -61,6 +61,13 @@ landing-shots: build
     pnpm -C e2e install
     pnpm -C e2e exec playwright test -c landing/playwright.config.ts
 
+# Re-capture the help articles' screenshots from a staged local site (e2e/help/). Add a file name or
+# `-g "test name"` to retake only some.
+help-shots *args: build
+    pnpm -C e2e install
+    npm --prefix site ci
+    pnpm -C e2e exec playwright test -c help/playwright.config.ts {{args}}
+
 # Measure INP of the key flows on the staged demo and write docs/perf/<date>-inp.md.
 inp: build
     pnpm -C e2e exec playwright test -c perf/playwright.config.ts

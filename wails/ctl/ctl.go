@@ -1,6 +1,6 @@
 // Package ctl is `orso ctl` (src/ctl.rs): app state for the agent in an orso chat. It posts the
-// session's hook token to /api/ctl/* and prints the daemon's JSON answer. Only `guide` is answered
-// here, with a file built into the app.
+// session's hook token to /api/ctl/* and prints the daemon's JSON answer. `guide` and `docs`
+// are answered here, with text built into the app.
 package ctl
 
 import (
@@ -40,9 +40,17 @@ var Commands = []struct{ Name, Help string }{
 	{"hover", "Move the pointer onto an element in the preview (--selector CSS)."},
 	{"type", "Click a field in the preview and type into it (--selector CSS --text TEXT)."},
 	{guideCmd, "How to do one kind of work in orso, as text (" + guideTopics + ")."},
+	{docsCmd, "Where to read orso's help docs, as Markdown."},
 }
 
 const guideCmd = "guide"
+
+const docsCmd = "docs"
+
+const docsText = `Orso's help docs are on its website, as Markdown:
+- https://projectorso.cc/llms.txt lists every article, with what it covers.
+- https://projectorso.cc/help/<article>.md is one article, such as https://projectorso.cc/help/share-a-preview.md.
+Give the person the page without .md: https://projectorso.cc/help/share-a-preview/`
 
 var guideTopics = strings.Join(assistant.GuideTopics(), "|")
 
@@ -51,7 +59,7 @@ const screenshotFlags = "--path /about, default /; --device desktop|tablet|mobil
 // usageError is a bad argument: exit 2, like the CLI's own usage errors.
 type usageError struct{ error }
 
-// IsCommand reports whether name is a ctl subcommand (its route is the same name; guide has none).
+// IsCommand reports whether name is a ctl subcommand (its route is the same name; guide and docs have none).
 func IsCommand(name string) bool {
 	for _, c := range Commands {
 		if c.Name == name {
@@ -93,6 +101,14 @@ func RunWith(cmd string, args []string, lookup func(string) (string, bool), stdo
 	}
 	if cmd == guideCmd {
 		return printGuide(args, stdout, stderr)
+	}
+	if cmd == docsCmd {
+		if len(args) > 0 && args[0] != "--help" && args[0] != "-h" {
+			fmt.Fprintln(stderr, "orso ctl: usage: orso ctl docs")
+			return 2
+		}
+		fmt.Fprintln(stdout, docsText)
+		return 0
 	}
 	out, err := call(cmd, args, lookup)
 	if errors.Is(err, flag.ErrHelp) {

@@ -81,3 +81,5 @@ dev: pnpm --filter site dev --port {port} --host {host}
 ## When something is wrong
 
 If `root`, `installDir` or `dev` is wrong, **Settings** shows the problem at that key, and a banner says the dev server won't start until it is fixed. The preview names the file and the key, such as `orso.yml: dev must contain {port}`.
+
+![The Settings form with a banner saying orso.yml has errors, and the dev command marked in red](../../../assets/helpDocs/orso-yml-project/when-something-is-wrong.webp)

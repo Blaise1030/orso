@@ -51,6 +51,8 @@ content:
       - { name: reference, label: Reference, path: src/content/reference }
 ```
 
+![The Content sidebar, with collections that open to show their entries and a Site group below them](../../../assets/helpDocs/define-content-structures/collections.webp)
+
 ## Node keys
 
 | Key | Type | Default | What it does |
@@ -175,6 +177,8 @@ content:
 
 Without `fields`, the list is sorted by entry name, A to Z unless `default.order` is `desc`. A tree has no **Sort and filter** menu.
 
+![The Sort and filter menu, with Sort by, Date and Author](../../../assets/helpDocs/orso-yml-content/sort-and-filter.webp)
+
 ```yaml
 content:
   - name: posts
@@ -198,6 +202,8 @@ content:
       node: { filename: index.md, hideDirs: nodes }
       foldersFirst: true
 ```
+
+![A collection shown as a tree, with folders that open to show the entries inside](../../../assets/helpDocs/define-content-structures/folders-as-a-tree.webp)
 
 ## Operations
 

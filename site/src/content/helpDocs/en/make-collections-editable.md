@@ -40,9 +40,13 @@ content:
 
 The Content tab then shows the folders, which you can fold, and lists the entries inside them. See [Define content structures in orso.yml](/help/define-content-structures/).
 
+![The Content sidebar with a Guides collection whose folders open to show the entries inside](../../../assets/helpDocs/define-content-structures/folders-as-a-tree.webp)
+
 ## How fields appear
 
 orso builds the editing form from the `fields` you list. Each field gets an input that suits its type, such as text, dates, numbers, lists or images. The body of a Markdown file opens in the rich-text editor.
+
+![A blog post's form, with its slug, title, summary, date and cover image](../../../assets/helpDocs/edit-blog-posts-and-collections/fields.webp)
 
 ## Open the right page in the preview
 
@@ -58,3 +62,5 @@ content:
 Keep the `fields` from above on the same collection.
 
 Open an entry, then choose **Show preview beside the editor**, the two-column icon at the top right of the editor. Choose it again (**Hide preview**) to close the preview.
+
+![A blog post in the editor with its page previewed on the right](../../../assets/helpDocs/make-collections-editable/preview-beside-the-editor.webp)

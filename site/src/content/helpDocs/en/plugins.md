@@ -15,6 +15,8 @@ Plugins are experimental, so they are off by default and the **Plugins** tab is 
 2. Choose **Experimental**.
 3. Turn on **Plugins**.
 
+![The Experimental settings with the Plugins switch on](../../../assets/helpDocs/plugins/turn-on-plugins.webp)
+
 **Plugins** appears in the project's tab menu, at the top left, straight away. Turn the switch off to hide it again. The choice is saved on this computer.
 
 ## Connect a plugin
@@ -22,6 +24,8 @@ Plugins are experimental, so they are off by default and the **Plugins** tab is 
 1. Open the **Plugins** tab.
 2. Find the plugin you want and choose **Connect**.
 3. Read what the plugin adds to your project, then choose **Connect** again.
+
+![A plugin marked Partner, with a Connect button](../../../assets/helpDocs/plugins/connect-a-plugin.webp)
 
 The plugin adds its files to `.agents/skills/` in your project. It applies to new chats, so start a new chat with the assistant to use it.
 
@@ -31,6 +35,8 @@ Some plugins are from partners. They are marked **Partner**, and may offer a lin
 
 1. Choose **Disconnect** on the plugin.
 2. Choose **Keep files** to leave its files in your project, or **Remove files** to delete them.
+
+![The Disconnect dialog, with Keep files and Remove files](../../../assets/helpDocs/plugins/disconnect-a-plugin.webp)
 
 The plugin's files are part of your project, so teammates may be using them. Check before you remove them.
 

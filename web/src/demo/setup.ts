@@ -2,7 +2,7 @@ import type { DaemonEvent, DevicePoll, DeviceStart, GithubStatus, RuntimeStatus,
 import { INSTALL_GUIDES } from "@/modules/assistant";
 
 /**
- * First-run setup, faked: each visit starts with nothing installed, and the wizard's buttons work.
+ * First-run setup, faked: a visit from the landing page starts with nothing installed, and the wizard's buttons work.
  * The terminal plays a short scripted install or sign-in, the site builder "downloads" with a
  * progress bar, and GitHub sign-in shows a code that is approved a few seconds later.
  * Nothing is installed and no network is reached.
@@ -75,7 +75,7 @@ export function setupStatus(): SetupStatus {
 
 export const setupRuntimes = () => ({ node: { ...node }, git: null, providers: providers() });
 
-/** Leaving setup (finished or skipped): whatever was left out is set up anyway, so the rest of the demo works. */
+/** Leaving setup (finished, skipped, or not shown for this visit): whatever was left out is set up anyway, so the rest of the demo works. */
 export function dismissSetup() {
   dismissed = true;
   if (!Object.values(assistants).some((a) => a.installed && a.signedIn)) assistants.claude = { installed: true, signedIn: true };

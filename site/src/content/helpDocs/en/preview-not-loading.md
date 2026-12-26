@@ -31,6 +31,10 @@ orso adds its preview bridge to every page it previews, so you don't need to set
 - the page has a `<head>` tag (Astro layouts do);
 - the site doesn't send a `Content-Security-Policy` that blocks inline scripts while it runs in development.
 
+![The home page headline outlined in blue while picking an element](../../../assets/helpDocs/preview-not-loading/pick-an-element.webp)
+
 ## The page shows an error
 
 orso shows build and page errors over the preview. Read the message: it usually names the file and line. You can ask the assistant to fix it: "fix the error shown in the preview".
+
+![A crashed dev server: the error, with Restart dev server and Fix this with your assistant](../../../assets/helpDocs/preview-not-loading/preview-stopped.webp)

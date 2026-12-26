@@ -23,7 +23,7 @@ The assistant works best when it knows what to change, where, and what "done" lo
 - **Give it the words.** If you know the exact copy you want, paste it in.
 - **Say what to leave alone.** For example, "don't change the layout, only the text".
 
-![The home page headline picked in the preview and attached to a request in the assistant that reads "Make this headline shorter and punchier"](../../../assets/helpDocs/write-good-requests/pick-an-element.png)
+![The home page headline attached as a badge to the request "make this headline shorter"](../../../assets/helpDocs/write-good-requests/pick-an-element.webp)
 
 ## When the assistant asks a question
 
@@ -32,6 +32,8 @@ Sometimes the assistant needs a decision before it carries on, such as which pag
 - When there is one answer to pick, picking it moves on to the next question (or sends, on the last one).
 - When the answer is **Yes** or **No**, or you can tick several, or type your own in **Something else…**, choose **Next**, or **Send** on the last question.
 - Choose **Back** to change an earlier answer, or **Skip** to decline and let the assistant carry on without your answer.
+
+![The assistant asking which page the new section should go on, with three answers and Skip](../../../assets/helpDocs/write-good-requests/a-question.webp)
 
 ## Example requests
 

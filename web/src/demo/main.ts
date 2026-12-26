@@ -13,6 +13,7 @@ import { createAppRouter } from "../router";
 import { overridePreviewHref } from "../core/previewOrigin";
 import { writePref } from "@orso/utils";
 import { demoStart } from "./entry";
+import { dismissSetup } from "./setup";
 
 // The real app, with its daemon traffic answered in memory (see ./daemon.ts).
 // The preview frame shows the landing page that is hosting this demo. The page knows it is embedded (it is in a frame) and hides its editor toggle.
@@ -20,6 +21,7 @@ overridePreviewHref((path) => new URL(path || "/", location.origin).href);
 const history = createMemoryHistory();
 // Open the project directly (the demo has one), in the module that suits the site page the visitor came from.
 const start = demoStart(new URLSearchParams(location.search).get("path"));
+if (!start.setup) dismissSetup();
 writePref("orso.preview.path.demo", start.previewPath);
 history.replace(start.route);
 const router = createAppRouter(history);

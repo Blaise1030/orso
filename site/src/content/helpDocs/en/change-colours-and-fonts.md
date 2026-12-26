@@ -15,6 +15,8 @@ The **Design** tab holds settings that apply to the whole site, such as colours,
 4. Choose **Apply to site**. orso asks the assistant to update your site's styles to match `DESIGN.md`.
 5. When the assistant is done, check the result in the **Preview** tab, in both light and dark mode if your site has both. The assistant checks its work with a rough picture that can miss fonts and background images, so check those yourself.
 
+![The Design tab: colours and other settings on the right, with Discard, Save and Apply to site at the top](../../../assets/helpDocs/change-colours-and-fonts/design-tab.webp)
+
 **Apply to site** only works once your changes are saved. To throw away unsaved changes, choose **Discard**.
 
 Like every edit, design changes go onto your current draft and only reach the live site when you [publish](/help/publish-your-changes/).

@@ -278,6 +278,23 @@ func TestHelpListsThePreviewCommands(t *testing.T) {
 	}
 }
 
+// `ctl docs` only says where the help docs are: no session, nothing sent.
+func TestDocsPointsAtTheWebsitesHelpWithoutASession(t *testing.T) {
+	none := func(string) (string, bool) { return "", false }
+	var out, errOut strings.Builder
+	if code := RunWith("docs", nil, none, &out, &errOut); code != 0 || errOut.String() != "" {
+		t.Fatal(code, errOut.String())
+	}
+	for _, want := range []string{"https://projectorso.cc/llms.txt", "https://projectorso.cc/help/<article>.md"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("lacks %s: %s", want, out.String())
+		}
+	}
+	if code := RunWith("docs", []string{"x"}, none, io.Discard, &errOut); code != 2 {
+		t.Fatal(code)
+	}
+}
+
 // `ctl guide <topic>` prints a file built into the app: no session, nothing sent.
 func TestGuidePrintsATopicWithoutASession(t *testing.T) {
 	none := func(string) (string, bool) { return "", false }

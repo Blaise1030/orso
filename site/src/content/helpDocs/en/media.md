@@ -74,6 +74,8 @@ The editor shows saved files from the media folders, and Preview shows them as y
 
 With `media` set, **Media** appears at the top of the Content sidebar. It shows the files in the first library with thumbnails, folder by folder.
 
+![The Media view, with five pictures as thumbnails and an Upload button](../../../assets/helpDocs/media/browse-the-media-folder.webp)
+
 - **Upload** adds files the library allows (up to 10 MiB each) under names shaped by `rename`.
 - The delete button on a file removes it, after you confirm. Entries that still link to it show a broken image, so change them first. A file that isn't saved in your project's history yet (added outside orso and never committed, or changed since) can't be deleted here, because the delete couldn't be undone.
 - Uploads and deletes are saved on your draft, one commit each. On the live site, orso starts a draft for them.
@@ -81,5 +83,7 @@ With `media` set, **Media** appears at the top of the Content sidebar. It shows 
 ## Reuse a file
 
 An image field has **Choose existing** under its upload box. Pick a file from the media folder, describe it, and choose **Insert**: the field stores its link, such as `/uploads/team.png`, and nothing is uploaded again. The image dialog in the body editor has the same **Choose existing** option. A file field can upload or choose from its library too. It uploads the file as soon as you pick it, on your draft. On the live site, orso starts one.
+
+![The Add image dialog on Choose existing, showing the pictures in the media folder](../../../assets/helpDocs/media/reuse-a-file.webp)
 
 Without `media`, nothing changes: uploads keep going to the entry's asset folder. See [Add images](/help/add-images/) for how to upload, and [Configure orso.yml](/help/configure-orso-yml/) for the other settings.

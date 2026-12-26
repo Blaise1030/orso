@@ -37,7 +37,7 @@ async function confirm() {
     >
       <template #description>
         Orso needs an
-        <code class="text-highlighted">orso.json</code>
+        <code class="text-highlighted">orso.yml</code>
         at the project root before it starts the site preview. Set up writes that file and
         the bundled agent skills — nothing runs until you confirm.
       </template>
