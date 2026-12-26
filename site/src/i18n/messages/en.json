@@ -12,13 +12,6 @@
       "privacy": "Privacy",
       "accept": "Accept",
       "decline": "Decline"
-    },
-    "askAi": {
-      "label": "Ask your AI what Orso is",
-      "placeholder": "Ask your AI what Orso is",
-      "prompt": "What is Orso?",
-      "close": "Close",
-      "open": "Ask {name}"
     }
   },
   "nav": {
@@ -69,6 +62,7 @@
   "download": {
     "button": "Download",
     "short": "Download",
+    "float": "Download Orso",
     "otherPlatform": "Choose another platform",
     "allReleases": "All releases on GitHub",
     "thanksTitle": "Thanks for downloading Orso",

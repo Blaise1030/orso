@@ -12,13 +12,6 @@
       "privacy": "Privasi",
       "accept": "Terima",
       "decline": "Tolak"
-    },
-    "askAi": {
-      "label": "Tanya AI anda apa itu Orso",
-      "placeholder": "Tanya AI anda apa itu Orso",
-      "prompt": "Apakah Orso?",
-      "close": "Tutup",
-      "open": "Tanya {name}"
     }
   },
   "nav": {
@@ -64,6 +57,7 @@
   "download": {
     "button": "Muat turun",
     "short": "Muat turun",
+    "float": "Muat turun Orso",
     "otherPlatform": "Pilih platform lain",
     "allReleases": "Semua keluaran di GitHub",
     "thanksTitle": "Terima kasih kerana memuat turun Orso",

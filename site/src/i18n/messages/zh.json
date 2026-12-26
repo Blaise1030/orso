@@ -12,13 +12,6 @@
       "privacy": "隐私",
       "accept": "接受",
       "decline": "拒绝"
-    },
-    "askAi": {
-      "label": "问问你的 AI：Orso 是什么",
-      "placeholder": "问问你的 AI：Orso 是什么",
-      "prompt": "Orso 是什么？",
-      "close": "关闭",
-      "open": "问问 {name}"
     }
   },
   "nav": {
@@ -64,6 +57,7 @@
   "download": {
     "button": "下载",
     "short": "下载",
+    "float": "下载 Orso",
     "otherPlatform": "选择其他平台",
     "allReleases": "在 GitHub 上查看所有版本",
     "thanksTitle": "感谢下载 Orso",

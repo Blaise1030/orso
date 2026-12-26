@@ -37,4 +37,5 @@ test("every download button says Download, without a platform name", () => {
     assert.doesNotMatch(download.button, /macOS|\{platform\}/i, `${locale} download button names no platform`);
   }
   assert.doesNotMatch(read("src/components/vue/DownloadButton.vue"), /labels\.button\.replace\("\{platform\}"/);
+  assert.equal(JSON.parse(read("src/i18n/messages/en.json")).download.float, "Download Orso");
 });

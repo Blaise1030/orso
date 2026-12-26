@@ -5,7 +5,7 @@ import UButton from "@nuxt/ui/components/Button.vue";
 import Footer from "../components/Footer.astro";
 import EditorMode from "../components/vue/EditorMode.vue";
 import CookieBanner from "../components/vue/CookieBanner.vue";
-import AskAi from "../components/vue/AskAi.vue";
+import ScrollDownload from "../components/vue/ScrollDownload.vue";
 import Wordmark from "../components/Wordmark.astro";
 import DownloadButton from "../components/vue/DownloadButton.vue";
 import LocaleMenu from "../components/vue/LocaleMenu.vue";
@@ -200,14 +200,7 @@ const starLabels = group<{ githubStars: { one: string; other: string } }>("nav")
       labels={{ text: t("site.cookies.text"), privacy: t("site.cookies.privacy"), accept: t("site.cookies.accept"), decline: t("site.cookies.decline") }}
     />
     {editor && <EditorMode client:idle label={t("site.editThisPage")} href={`${path("/try/")}?path=${encodeURIComponent(Astro.url.pathname)}`} />}
-    {header && (
-      <AskAi
-        client:idle
-        labels={group("site").askAi}
-        pageUrl={canonical}
-        sourcesUrl={absoluteUrl("/llms.txt")}
-      />
-    )}
+    {header && <ScrollDownload client:load labels={group("download")} floatLabel={t("download.float")} />}
 
     <script>
       import { bindSmoothScroll } from "../lib/smoothScroll";
