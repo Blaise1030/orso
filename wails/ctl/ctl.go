@@ -1,5 +1,6 @@
 // Package ctl is `orso ctl` (src/ctl.rs): app state for the agent in an orso chat. It posts the
-// session's hook token to /api/ctl/* and prints the daemon's JSON answer.
+// session's hook token to /api/ctl/* and prints the daemon's JSON answer. Only `guide` is answered
+// here, with a file built into the app.
 package ctl
 
 import (
@@ -15,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Blaise1030/orso/wails/assistant"
 	"github.com/Blaise1030/orso/wails/preview"
 )
 
@@ -37,14 +39,19 @@ var Commands = []struct{ Name, Help string }{
 	{"click", "Click an element in the preview, with a pointer the person sees (--selector CSS)."},
 	{"hover", "Move the pointer onto an element in the preview (--selector CSS)."},
 	{"type", "Click a field in the preview and type into it (--selector CSS --text TEXT)."},
+	{guideCmd, "How to do one kind of work in orso, as text (" + guideTopics + ")."},
 }
+
+const guideCmd = "guide"
+
+var guideTopics = strings.Join(assistant.GuideTopics(), "|")
 
 const screenshotFlags = "--path /about, default /; --device desktop|tablet|mobile, default desktop"
 
 // usageError is a bad argument: exit 2, like the CLI's own usage errors.
 type usageError struct{ error }
 
-// IsCommand reports whether name is a ctl subcommand (its route is the same name).
+// IsCommand reports whether name is a ctl subcommand (its route is the same name; guide has none).
 func IsCommand(name string) bool {
 	for _, c := range Commands {
 		if c.Name == name {
@@ -84,6 +91,9 @@ func RunWith(cmd string, args []string, lookup func(string) (string, bool), stdo
 		}
 		return code
 	}
+	if cmd == guideCmd {
+		return printGuide(args, stdout, stderr)
+	}
 	out, err := call(cmd, args, lookup)
 	if errors.Is(err, flag.ErrHelp) {
 		flags := screenshotFlags
@@ -104,6 +114,23 @@ func RunWith(cmd string, args []string, lookup func(string) (string, bool), stdo
 	}
 	fmt.Fprintln(stdout, out)
 	return 0
+}
+
+// printGuide prints one topic of the assistant's guide. It needs no session and sends nothing.
+func printGuide(args []string, stdout, stderr io.Writer) int {
+	usage := "usage: orso ctl guide " + guideTopics
+	if len(args) == 1 {
+		if text, ok := assistant.GuideTopic(args[0]); ok {
+			fmt.Fprintln(stdout, text)
+			return 0
+		}
+		if args[0] == "--help" || args[0] == "-h" {
+			fmt.Fprintln(stdout, usage)
+			return 0
+		}
+	}
+	fmt.Fprintln(stderr, "orso ctl: "+usage)
+	return 2
 }
 
 // call is what cmd prints on success (pretty JSON), or the one sentence to print on failure.

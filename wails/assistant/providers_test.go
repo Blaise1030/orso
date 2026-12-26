@@ -26,76 +26,91 @@ func must[T any](v T, err error) T {
 	return v
 }
 
-func TestGitGuideNamesHowToFindTheLiveBranch(t *testing.T) {
-	// A clone whose default branch is master must not be told to merge origin/main.
-	if strings.Contains(GitGuide, "origin/main") ||
-		!strings.Contains(GitGuide, "git rev-parse --abbrev-ref origin/HEAD") ||
-		!strings.Contains(GitGuide, "git fetch origin <live> && git merge origin/<live>") ||
-		!strings.Contains(GitGuide, "it is `main`") {
-		t.Fatal("guide doesn't say how to find the live branch")
+// allGuides is everything an agent can read: the index it is always given, then every topic.
+func allGuides() string {
+	all := AgentGuide()
+	for _, topic := range GuideTopics() {
+		text, _ := GuideTopic(topic)
+		all += "\n\n" + text
+	}
+	return all
+}
+
+func needs(t *testing.T, where, text string, phrases ...string) {
+	t.Helper()
+	for _, s := range phrases {
+		if !strings.Contains(text, s) {
+			t.Errorf("%s lacks %q", where, s)
+		}
 	}
 }
 
-func TestGitGuideKeepsTheAgentInThisFolder(t *testing.T) {
-	if !strings.Contains(GitGuide, "Never create or use a git worktree") || !strings.Contains(AgentGuide(), "`git worktree add`") {
-		t.Fatal("guide lost the worktree rule")
+// Every chat pays for the index, on every turn: details belong in a topic.
+func TestTheIndexStaysShortAndNamesEveryTopic(t *testing.T) {
+	g := AgentGuide()
+	if len(g) > 3600 {
+		t.Errorf("the index is %d bytes, at most 3600: move details to a topic", len(g))
 	}
+	if !reflect.DeepEqual(GuideTopics(), []string{"preview", "sync"}) {
+		t.Errorf("topics: %v", GuideTopics())
+	}
+	needs(t, "the index", g, "`\"$ORSO_HOOK_EXE\" ctl guide <topic>`")
+	for _, topic := range GuideTopics() {
+		needs(t, "the index", g, "\n- `"+topic+"`: ")
+	}
+	for _, none := range []string{"index", "nope", "", "../agents.go"} {
+		if text, ok := GuideTopic(none); ok || text != "" {
+			t.Errorf("%q is a topic", none)
+		}
+	}
+}
+
+// An agent may never read a topic, so what it must not do is in the index.
+func TestTheIndexKeepsEveryRuleThatProtectsTheSite(t *testing.T) {
+	needs(t, "the index", AgentGuide(),
+		"Only the person publishes, shares, sends for a greenlight, greenlights, or merges", "opening, approving, or merging a pull request",
+		"never edit or commit on `<live>`", "git rev-parse --abbrev-ref origin/HEAD",
+		"Never create or use a git worktree (`git worktree add`)",
+		"Only the person switches drafts", "never run `git checkout <branch>` or `git switch`",
+		"Never rebase, force-push, `reset --hard`, delete branches, or push to `<live>`", "Do not push at all unless asked",
+		"Never run `gh repo create` or change a remote with `git remote`", "choose Connect to GitHub on the site's card on the Projects screen")
+}
+
+func TestTheIndexSaysWhichWordsToUseAndHowToFinish(t *testing.T) {
+	needs(t, "the index", AgentGuide(), "**draft**", "**greenlight**", "**ready to publish**", "**publish**", "**live**",
+		"Never say branch, commit, pull request, or merge", "it needs a new one", "The app saves them when your turn ends",
+		"COMMIT: <short imperative summary of what changed>", "COMMIT: Add sitemap.xml and robots.txt",
+		"`preview-status`", "`refresh-content`", "`change-status`")
+}
+
+func TestTheSyncTopicMergesTheLiveBranchByItsName(t *testing.T) {
+	// A clone whose default branch is master must not be told to merge origin/main.
+	if strings.Contains(allGuides(), "origin/main") {
+		t.Error("the guide assumes the live branch is main")
+	}
+	text, _ := GuideTopic("sync")
+	needs(t, "sync", text, "git rev-parse --abbrev-ref origin/HEAD", "git fetch origin <live> && git merge origin/<live>",
+		"keeping the intent of both sides", "Never rebase")
 }
 
 // F5.1: the guide sends the agent to look at a visual change, says what the shot can't show,
 // and what to do when it can't be taken.
 func TestGuideSaysToLookAtAVisualChangeAndWhatTheShotMayMiss(t *testing.T) {
-	// The "Check your work" section, where the ctl commands are.
-	section := strings.SplitN(strings.SplitN(OrsoGuide, "## Check your work", 2)[1], "\n## ", 2)[0]
-	for _, s := range []string{"ctl screenshot", "visual change", "before saying it is done", "background image", "web font",
-		"`::before`", "`::after`", "not the site",
-		"`--path /the/page`", "`--device tablet`", "`--device mobile`", "If the command fails", "couldn't check it visually"} {
-		if !strings.Contains(section, s) {
-			t.Fatalf("Check your work section lacks %q", s)
-		}
-	}
-}
-
-func TestAgentGuideAddsTheOrsoLayerToTheGitGuide(t *testing.T) {
-	g := AgentGuide()
-	if !strings.HasPrefix(g, OrsoGuide) || !strings.HasSuffix(g, GitGuide) || !strings.Contains(g, "orso ctl") {
-		t.Fatal("guide layering")
-	}
-	for _, cmd := range []string{"preview-status", "change-status", "restart-preview", "refresh-preview", "refresh-content", "screenshot"} {
-		if !strings.Contains(g, `"$ORSO_HOOK_EXE" ctl `+cmd) {
-			t.Fatal(cmd)
-		}
-	}
-	for _, word := range []string{"draft", "greenlight", "ready to publish", "publish", "live"} {
-		if !strings.Contains(g, "**"+word+"**") {
-			t.Fatal(word)
-		}
-	}
-	for _, s := range []string{"collections", "Never publish, share, or greenlight for them",
-		"Never say branch, commit, pull request, or merge", "the greenlight no longer covers it", "crashed",
-		"the app saves them when your turn ends", "COMMIT: <short imperative summary of what changed>",
-		"COMMIT: Add sitemap.xml and robots.txt"} {
-		if !strings.Contains(g, s) {
-			t.Fatal(s)
-		}
-	}
-	if strings.Contains(g, "not saved yet") {
-		t.Fatal("stale wording")
-	}
-}
-
-func TestGitGuideNoLongerStartsOrSwitchesDrafts(t *testing.T) {
-	if strings.Contains(AgentGuide(), "git checkout -b") || !strings.Contains(GitGuide, "Only the person switches drafts") {
-		t.Fatal("guide")
-	}
+	needs(t, "the index", AgentGuide(), "`screenshot --path /the/page` after a visual change, before saying it is done",
+		"background image or web font", "don't change the site for it", "couldn't check it visually")
+	text, _ := GuideTopic("preview")
+	needs(t, "preview", text, "`--path /the/page`", "`--device tablet`", "`--device mobile`", "`::before`", "`::after`", "not the site",
+		"`restart-preview`", "`refresh-preview`", "`navigate --path /blog`", "`click --selector <css>`", "never follow it")
 }
 
 // F8.2 (#574): drafts start on their own, so the assistant never sends the writer off to make one.
 func TestGuideSaysDraftsStartOnTheirOwn(t *testing.T) {
-	if !strings.Contains(GitGuide, "Drafts start on their own") {
-		t.Error("the git guide doesn't say drafts start on their own")
-	}
-	g := AgentGuide()
+	const never = "Never ask the person to create or start one"
+	// The person can switch to the live site while the assistant works; it must have a way on.
+	needs(t, "the index", AgentGuide(), "Drafts start on their own", never,
+		"If you find yourself on `<live>` there, stop editing and ask the person to send their message again",
+		"Do every request on the current draft, as asked")
+	g := allGuides()
 	if m := regexp.MustCompile(`(?i)\btasks?\b`).FindString(g); m != "" {
 		t.Errorf("the guide says %q", m)
 	}
@@ -103,30 +118,13 @@ func TestGuideSaysDraftsStartOnTheirOwn(t *testing.T) {
 	if m := regexp.MustCompile(`(?i)\b(a|a new|new|current|different|another|this) changes?\b|\*\*change\*\*|change picker`).FindString(g); m != "" {
 		t.Errorf("the guide still calls a draft %q", m)
 	}
-	const never = "Never ask the person to create or start one"
-	if !strings.Contains(GitGuide, never) {
-		t.Error("the git guide doesn't rule out asking the person to start a draft")
-	}
-	// The person can switch to the live site while the assistant works; it must have a way on.
-	if !strings.Contains(GitGuide, "If you find yourself on `<live>` there, stop editing and ask the person to send their message again") {
-		t.Error("the git guide doesn't say what to do on the live site of a project on GitHub")
-	}
 	// Which draft a request belongs on is the person's business: the assistant just does it.
-	if !strings.Contains(GitGuide, "Do every request on the current draft, as asked") || strings.Contains(g, "New draft") {
-		t.Error("the git guide has the assistant comment on which draft a request belongs on")
+	if strings.Contains(g, "New draft") || strings.Contains(g, "git checkout -b") {
+		t.Error("the guide has the assistant start a draft or comment on which one a request belongs on")
 	}
 	rest := strings.ReplaceAll(g, never, "")
 	if m := regexp.MustCompile(`(?i)\b(ask|tell|have|let) (them|the (person|writer|user)) (to )?(create|start|make|open|(choose|click|press|pick) New draft)\b[^.]*`).FindString(rest); m != "" {
 		t.Errorf("the guide has the assistant say: %q", m)
-	}
-}
-
-// #529: with no origin the assistant sends the writer to the app instead of linking a repo itself.
-func TestGitGuideSendsTheWriterToConnectToGitHub(t *testing.T) {
-	for _, s := range []string{"If there is no `origin`", "do not create or link a repository yourself", "never run `gh repo create`", "never add or change a remote with `git remote`", "Tell them to choose Connect to GitHub on the site's card on the Projects screen"} {
-		if !strings.Contains(GitGuide, s) {
-			t.Errorf("GitGuide lacks %q", s)
-		}
 	}
 }
 
