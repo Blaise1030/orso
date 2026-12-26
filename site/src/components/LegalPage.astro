@@ -2,7 +2,6 @@
 // A legal page from `src/content/legal/en/<id>.md`, in the page's language when Crowdin has
 // translated it. Replace the placeholder text with your own policy before launch.
 import { render } from "astro:content";
-import UIcon from "@nuxt/ui/components/Icon.vue";
 import Base from "../layouts/Base.astro";
 import PageHeader from "./PageHeader.astro";
 import { breadcrumbs } from "../lib/seo";
@@ -31,10 +30,6 @@ const { Content } = await render(entry);
   <div class="page pb-section">
     <div class="mx-auto max-w-measure">
       <PageHeader title={title} description={description} />
-      <p class="mt-8 flex items-start gap-3 rounded-lg border border-line px-4 py-3 text-small text-muted" role="note">
-        <UIcon name="i-hugeicons-information-circle" class="mt-0.5 size-4 shrink-0 text-ink" aria-hidden="true" />
-        <span>{t("legal.placeholder")}</span>
-      </p>
       <p class="label mt-10">{t("legal.lastUpdated")} <time datetime={updated}>{date(updated, "long")}</time></p>
       <div class="prose mt-6 max-w-none"><Content /></div>
     </div>

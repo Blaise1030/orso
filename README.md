@@ -1,10 +1,10 @@
 # orso
 
-A Mac app that turns your GitHub repo into the CMS for your Astro site. Edit pages with forms
+A Mac app that turns your GitHub repo into the CMS for your site. Edit pages with forms
 and a live preview, ask your coding agent to change things, and publish through a normal GitHub
 pull request.
 
-Your site stays a plain Astro project in a Git repo, so nothing locks you in. Use your existing
+Your site stays a plain project in a Git repo, so nothing locks you in. Use your existing
 Claude Code subscription for the agent: orso adds no AI charges.
 
 Free and open source under the [MIT licence](LICENSE).
@@ -14,7 +14,8 @@ Free and open source under the [MIT licence](LICENSE).
 - **A Mac** with macOS 13 or later, Apple Silicon or Intel. Windows is not supported yet.
 - **A GitHub account.** orso signs you in with GitHub's device flow and opens pull requests for
   you. If your site already lives on GitHub, you need write access to that repo.
-- Nothing else. orso downloads and pins its own Node and agent tools on first run.
+- **A coding agent**, only if you want the assistant: Claude Code, Codex, Cursor or OpenCode. orso
+  shows you the command that installs it. OpenCode's free models need no account.
 
 ## Install
 
@@ -31,8 +32,9 @@ The app runs everything locally: its daemon only listens on `127.0.0.1`.
 
 ## Getting started
 
-1. **Create or open a project.** Choose **New project**, then start from the built-in
-   Astro starter template or pick an existing repo from GitHub. Sign in to GitHub when asked.
+1. **Create or open a project.** Choose **New project**, then start from a template
+   (Astro, Next.js, Nuxt, 11ty, SvelteKit, Remix or TanStack Start) or pick an existing repo from
+   GitHub. Sign in to GitHub when asked.
 2. **Look around.** The left rail has the project tabs:
    - **Preview**: your site running live, with the page you are on.
    - **Content**: blog posts, docs and other content collections, with a form for each entry's
@@ -56,13 +58,13 @@ The app runs everything locally: its daemon only listens on `127.0.0.1`.
 
 ## Use orso with an existing site
 
-orso works best with sites started from its template, but an existing Astro site works too
+orso works best with sites started from its templates, but an existing site works too
 once it meets these requirements:
 
 | Needs | For |
 | --- | --- |
 | Default branch `main` | Changes, sync and publishing |
-| Astro `>=7.3.0 <8`, with a `dev` script | Live preview |
+| A `dev` script in `package.json`, or a `dev` command in `orso.yml` ([which one you need](https://projectorso.cc/help/orso-yml-project/)) | Live preview |
 | An `orso.yml` at the repo root describing the content (`orso init` writes a starter `orso.json`) | Content tab |
 | `DESIGN.md` at the root | Design tab |
 | A deploy that records GitHub Deployments with an `environment_url` | Preview and Open live site links |
