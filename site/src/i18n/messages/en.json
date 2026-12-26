@@ -30,7 +30,6 @@
     "github": "GitHub",
     "starOnGithub": "Star on GitHub",
     "starOnGithubShort": "Star",
-    "githubStars": { "one": "Star on GitHub, {count} star", "other": "Star on GitHub, {count} stars" },
     "getOrso": "Get Orso",
     "main": "Main",
     "menu": "Menu",

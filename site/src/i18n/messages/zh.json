@@ -30,7 +30,6 @@
     "github": "GitHub",
     "starOnGithub": "在 GitHub 上加星",
     "starOnGithubShort": "加星",
-    "githubStars": { "one": "在 GitHub 上加星，{count} 个星标", "other": "在 GitHub 上加星，{count} 个星标" },
     "getOrso": "获取 Orso",
     "main": "主导航",
     "menu": "菜单",

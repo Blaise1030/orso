@@ -30,7 +30,6 @@
     "github": "GitHub",
     "starOnGithub": "Bintangi di GitHub",
     "starOnGithubShort": "Bintang",
-    "githubStars": { "one": "Bintangi di GitHub, {count} bintang", "other": "Bintangi di GitHub, {count} bintang" },
     "getOrso": "Dapatkan Orso",
     "main": "Utama",
     "menu": "Menu",
