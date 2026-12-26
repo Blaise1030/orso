@@ -47,13 +47,14 @@ const jsonLd = [
     { name: entry.data.title, path },
   ]),
 ];
+const markdown = `/help/${entry.id}.md`;
 const navLink = "group flex h-full items-start gap-3 py-2 transition-colors duration-gentle ease-gentle";
 const crumbs = [
   { label: t("help.title"), href: "/help/" },
   { label: category.title, href: `/help/category/${category.id}/` },
 ];
 ---
-<Base title={entry.data.title} description={entry.data.description} type="article" jsonLd={jsonLd}>
+<Base title={entry.data.title} description={entry.data.description} type="article" markdown={markdown} jsonLd={jsonLd}>
   <HelpShell current={current} crumbs={crumbs}>
     <article data-pagefind-body>
       <h1 class="rise mt-4 text-title tracking-display text-ink">{entry.data.title}</h1>
@@ -61,6 +62,7 @@ const crumbs = [
       {toc.length > 1 && <BlogToc headings={toc} variant="inline" class="mt-10" />}
       <div class="prose mt-10 max-w-prose prose-img:h-auto prose-img:max-w-full prose-img:rounded-md prose-table:block prose-table:max-w-full prose-table:overflow-x-auto"><Content /></div>
     </article>
+    <p class="mt-10 text-small"><a class="link" href={markdown} data-astro-reload>{t("help.markdown")}</a></p>
     {(previous || next) && (
       <nav class="mt-14 grid gap-6 border-t border-line pt-8 sm:grid-cols-2" aria-label={t("help.moreArticles")} data-pagefind-ignore>
         <div>{previous && (
