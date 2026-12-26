@@ -330,7 +330,7 @@
 .site-header .nav-pill,
 .site-header nav a,
 .site-header .page > div > a,
-.site-header .page > div > button,
+.site-header .page > div button,
 .site-header [data-send-link] {
   border-radius: var(--radius-full);
 }

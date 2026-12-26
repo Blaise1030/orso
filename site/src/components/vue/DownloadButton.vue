@@ -113,6 +113,7 @@ const items = computed<DropdownMenuItem[][]>(() => [
       :icon="platformIcon(primary)"
       trailing-icon="i-hugeicons-arrow-down-01"
       class="press whitespace-nowrap"
+      :class="{ 'rounded-full': compact }"
     >
       <template v-if="compact">
         <span class="sm:hidden">{{ props.labels.short }}</span>
@@ -171,6 +172,7 @@ const items = computed<DropdownMenuItem[][]>(() => [
     :size="size"
     :icon="copied ? 'i-hugeicons-tick-02' : 'i-hugeicons-computer-phone-sync'"
     class="press hidden min-w-0 pointer-coarse:inline-flex"
+    :class="{ 'rounded-full': compact }"
     @click="sendToComputer"
   >
     <span aria-live="polite">{{ sendLabel }}</span>
