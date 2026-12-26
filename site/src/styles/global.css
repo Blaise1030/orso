@@ -309,11 +309,11 @@
     animation: sticky-header-in var(--transition-duration-switch) var(--ease-gentle);
   }
 }
-.site-header > .page > :is(a, nav, div) {
+.site-header > .page > :is(a, div) {
   @apply m-0 h-11 rounded-full bg-surface-raised/75 p-1 shadow-header-pill ring-1 ring-line/70 backdrop-blur-xl;
 }
 /* At the top of a page (and over the home hero) the groups sit bare; their cards appear once it scrolls. */
-.site-header:is([data-at-top], [data-over-hero]) > .page > :is(a, nav, div) {
+.site-header:is([data-at-top], [data-over-hero]) > .page > :is(a, div) {
   @apply bg-transparent shadow-none ring-0 backdrop-blur-none;
 }
 .site-header > .page > a {
@@ -334,22 +334,11 @@
 .site-header [data-send-link] {
   border-radius: var(--radius-full);
 }
-.site-header > .page > nav {
-  height: auto;
-}
 .site-header a[target="_self"] {
   border-radius: var(--radius-full) 0 0 var(--radius-full);
 }
 .site-header a[target="_self"] + button {
   border-radius: 0 var(--radius-full) var(--radius-full) 0;
-}
-@media (min-width: 64rem) and (width < 75rem) {
-  .site-header > .page > nav {
-    @apply relative left-auto mx-auto translate-x-0;
-  }
-  .site-header > .page > div {
-    margin-left: 0;
-  }
 }
 /* The home hero is a dark painting in both colour schemes, so the bare header uses light type. */
 .site-header[data-over-hero] > .page > a,
