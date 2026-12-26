@@ -277,3 +277,24 @@ func TestHelpListsThePreviewCommands(t *testing.T) {
 		}
 	}
 }
+
+// `ctl guide <topic>` prints a file built into the app: no session, nothing sent.
+func TestGuidePrintsATopicWithoutASession(t *testing.T) {
+	none := func(string) (string, bool) { return "", false }
+	run := func(args ...string) (int, string, string) {
+		var out, errOut strings.Builder
+		code := RunWith("guide", args, none, &out, &errOut)
+		return code, out.String(), errOut.String()
+	}
+	if code, out, errOut := run("sync"); code != 0 || !strings.HasPrefix(out, "# Getting the latest version") || errOut != "" {
+		t.Fatal(code, out, errOut)
+	}
+	for _, args := range [][]string{{}, {"nope"}, {"index"}, {"sync", "preview"}} {
+		if code, out, errOut := run(args...); code != 2 || out != "" || errOut != "orso ctl: usage: orso ctl guide preview|sync\n" {
+			t.Fatal(args, code, out, errOut)
+		}
+	}
+	if code, out, _ := run("--help"); code != 0 || !strings.Contains(out, "orso ctl guide preview|sync") {
+		t.Fatal(code, out)
+	}
+}

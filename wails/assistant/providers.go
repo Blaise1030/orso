@@ -666,9 +666,6 @@ export default {
 `
 }
 
-// AgentGuide is everything a guided agent is told: OrsoGuide then GitGuide.
-func AgentGuide() string { return OrsoGuide + "\n\n" + GitGuide }
-
 // GetsGitGuide reports whether the provider receives AgentGuide (and so may start on main).
 func GetsGitGuide(providerID string) bool { return isBuiltinID(providerID) }
 
