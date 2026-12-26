@@ -76,6 +76,7 @@ const languages = localeKeys.map((key) => ({
   current: key === locale,
 }));
 const stars = header && site.secondaryCta ? await githubStarCount(site.secondaryCta.href) : 0;
+const starLabels = group<{ githubStars: { one: string; other: string } }>("nav").githubStars;
 ---
 
 <html lang={lang} data-home={here === "/" ? "" : undefined}>
@@ -174,6 +175,10 @@ const stars = header && site.secondaryCta ? await githubStarCount(site.secondary
               class="header-quiet press shrink-0 tabular-nums"
               target="_blank"
               rel="noopener noreferrer"
+              data-github-stars
+              data-github-href={site.secondaryCta.href}
+              data-star-label-one={starLabels.one}
+              data-star-label-other={starLabels.other}
             />
             <DownloadButton client:load compact labels={group("download")} />
           </div>
@@ -196,8 +201,10 @@ const stars = header && site.secondaryCta ? await githubStarCount(site.secondary
     <script>
       import { bindSmoothScroll } from "../lib/smoothScroll";
       import { startAnalytics } from "../lib/analytics";
+      import { refreshGithubStars } from "../lib/githubStarsClient";
       startAnalytics();
       document.addEventListener("astro:page-load", bindSmoothScroll);
+      document.addEventListener("astro:page-load", () => refreshGithubStars());
 
       document.addEventListener("astro:page-load", () => {
         const header = document.querySelector("[data-home] .site-header");
