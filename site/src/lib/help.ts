@@ -1,6 +1,7 @@
 import type { CollectionEntry } from "astro:content";
 import { defaultLocale, type Locale } from "../i18n/locales";
 import { getLocalizedCollection } from "./localized";
+import { absoluteUrl } from "./seo";
 
 export type Doc = CollectionEntry<"helpDocs">;
 
@@ -15,6 +16,13 @@ export interface Category {
   /** Every article in the category, in reading order. */
   docs: Doc[];
 }
+
+/** An article's Markdown for reading away from the site: full links, to other articles' Markdown too, and pictures as their description. */
+export const markdownOf = (doc: Doc) =>
+  (doc.body ?? "")
+    .trim()
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, "[Screenshot: $1]")
+    .replace(/\]\((\/[^)]*)\)/g, (_, path) => `](${absoluteUrl(path.replace(/^(\/help\/[a-z0-9-]+)\/(?=#|$)/, "$1.md"))})`);
 
 export const slugify = (value: string) =>
   value.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");

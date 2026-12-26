@@ -55,6 +55,7 @@ func TestTheIndexStaysShortAndNamesEveryTopic(t *testing.T) {
 		t.Errorf("topics: %v", GuideTopics())
 	}
 	needs(t, "the index", g, "`\"$ORSO_HOOK_EXE\" ctl guide <topic>`")
+	needs(t, "the index", g, "`\"$ORSO_HOOK_EXE\" ctl docs`")
 	for _, topic := range GuideTopics() {
 		needs(t, "the index", g, "\n- `"+topic+"`: ")
 	}

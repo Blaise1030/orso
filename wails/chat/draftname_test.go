@@ -63,29 +63,26 @@ func TestATurnThatSavedSaysWhichMessageItAnswered(t *testing.T) {
 	WireTurnEnd(e.chats, TurnEndDeps{Events: bus, Projects: platform.ProjectMap{"site": {Dir: dir}}, StateDir: e.stateDir(),
 		Saved: func(project, name string) { saved <- project + ": " + name }})
 	id := e.createChat(t, "")
-	turnOver := func(want int) {
+	// The announcement follows the commit, so waiting for it keeps the next edit out of this turn.
+	edits := func(file, ask, want string) {
 		t.Helper()
-		e.waitDetail(t, id, func(b map[string]any) bool {
-			n := 0
-			hasChunk(b, func(c map[string]any) bool {
-				if c["type"] == "turn_end" {
-					n++
-				}
-				return false
-			})
-			return n >= want && b["running"] != true
-		}, "turn end")
+		must(0, os.WriteFile(filepath.Join(dir, file), []byte("edited by the agent\n"), 0o644))
+		e.message(t, id, ask)
+		select {
+		case got := <-saved:
+			if got != want {
+				t.Fatal(got)
+			}
+		case <-time.After(20 * time.Second):
+			t.Fatal("the save wasn't announced")
+		}
 	}
+	edits("note.md", "Add a note about parking", "site: Add a note about parking")
+	edits("hero.md", "Make the homepage hero shorter and punchier please", "site: Make the homepage hero shorter and…")
 	e.message(t, id, "What is on the homepage?")
-	turnOver(1)
-	must(0, os.WriteFile(filepath.Join(dir, "note.md"), []byte("edited by the agent\n"), 0o644))
-	e.message(t, id, "Make the homepage hero shorter and punchier please")
 	select {
 	case got := <-saved:
-		if got != "site: Make the homepage hero shorter and…" {
-			t.Fatal(got)
-		}
-	case <-time.After(20 * time.Second):
-		t.Fatal("the save wasn't announced")
+		t.Fatal("a turn that only talked was announced: ", got)
+	case <-time.After(time.Second):
 	}
 }

@@ -25,5 +25,8 @@ Before these, run `"$ORSO_HOOK_EXE" ctl guide <topic>`, once per chat, and follo
 - `preview`: the preview crashed or looks stale, you need a phone or tablet view, or the person asks you to open, click, or try something on their site.
 - `sync`: getting the latest version of the live site, or resolving a conflict.
 
+## Questions about orso
+If you're asked how orso works, or need to know, don't guess: run `"$ORSO_HOOK_EXE" ctl docs` for the address of its help docs, read the article that fits, and answer from it.
+
 ## Save title
 If you changed files, end your reply with one line, under 72 characters: `COMMIT: <short imperative summary of what changed>`, such as `COMMIT: Add sitemap.xml and robots.txt`.

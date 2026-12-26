@@ -28,6 +28,8 @@ interface Props {
   jsonLd?: Record<string, unknown>[];
   /** Article dates (YYYY-MM-DD) for Open Graph. */
   published?: string;
+  /** Path of the page's Markdown version, if it has one. */
+  markdown?: string;
   /** Keep the page out of search results. */
   noindex?: boolean;
   /** Site header. Off on the full-window demo page. */
@@ -46,6 +48,7 @@ const {
   imageAlt = `${site.name}: ${tagline}`,
   type = "website",
   published,
+  markdown,
   noindex = false,
   header = true,
   footer = true,
@@ -82,6 +85,7 @@ const languages = localeKeys.map((key) => ({
     <link rel="canonical" href={canonical} />
     {alternates.map((alt) => <link rel="alternate" hreflang={alt.lang} href={alt.href} />)}
     {alternates.length > 0 && <link rel="alternate" hreflang="x-default" href={alternates[0].href} />}
+    {markdown && <link rel="alternate" type="text/markdown" href={markdown} />}
     {noindex && <meta name="robots" content="noindex" />}
     <meta property="og:type" content={type} />
     <meta property="og:site_name" content={site.name} />
