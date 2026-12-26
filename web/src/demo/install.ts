@@ -4,7 +4,7 @@ import { installFakeDaemon } from "./daemon";
 
 installFakeDaemon();
 
-// Every visit starts with first-run setup: forget a dismiss saved by an earlier visit (see setup.ts).
+// Forget a dismiss saved by an earlier visit: the page the visitor came from decides whether setup shows (see entry.ts).
 try {
   localStorage.removeItem("cms:setup-dismissed");
 } catch {
