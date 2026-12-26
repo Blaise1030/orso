@@ -11,7 +11,7 @@ import { track } from "../../lib/analytics";
 
 const { repo, sponsorUrl, downloads } = site.release;
 
-/** The button's copy, from `download` in src/i18n/messages (`{platform}` is filled in here). */
+/** The button's copy, from `download` in src/i18n/messages. */
 export type DownloadLabels = {
   button: string;
   short: string;
@@ -36,8 +36,10 @@ const props = withDefaults(
     compact?: boolean;
     /** For a dark surface (the demo banner): light buttons instead of ink ones. */
     onDark?: boolean;
+    /** One button that opens the download menu, with the chevron at the end. */
+    dropdown?: boolean;
   }>(),
-  { compact: false, onDark: false },
+  { compact: false, onDark: false, dropdown: false },
 );
 const tone = computed(() => (props.onDark ? ({ color: "neutral", variant: "subtle" } as const) : {}));
 type Download = (typeof downloads)[number];
@@ -45,7 +47,7 @@ type Download = (typeof downloads)[number];
 /** `releases/latest/download` redirects to the newest release's asset, so no version is in the URL. */
 const assetUrl = (d: { target: string; ext: string }) => `${repo}/releases/latest/download/orso-${d.target}.${d.ext}`;
 
-/** Orso is a Mac app; the button names the first download's platform, and the menu lists every build. */
+/** Orso is a Mac app; the button uses the first download, and the menu lists every build. */
 const primary = ref<Download>(downloads[0]);
 
 /** The platform's logo, shown at the front of the button and beside each build in the menu. */
@@ -53,7 +55,7 @@ const platformIcons: Record<string, string> = { mac: "i-simple-icons-apple" };
 const platformIcon = (d: Download) => platformIcons[d.os] ?? "i-hugeicons-download-04";
 
 const size = computed(() => (props.compact ? "sm" : "lg"));
-const fullLabel = computed(() => props.labels.button.replace("{platform}", primary.value.label));
+const fullLabel = computed(() => props.labels.button);
 
 /** The link still downloads the file; the thank-you popup opens alongside it. */
 const downloaded = ref<Download | null>(null);
@@ -101,11 +103,37 @@ const items = computed<DropdownMenuItem[][]>(() => [
 
 <template>
   <!--
-    Split button: the main part (the platform's logo, then "Download for macOS") downloads the default
+    Dropdown trigger: the whole button (logo, "Download Orso", chevron) opens the menu of builds
+    and All releases. Used on the hero, in the header, and in the closing CTA.
+  -->
+  <UDropdownMenu v-if="dropdown" :items="items" :content="{ align: compact ? 'end' : 'start' }" :ui="{ content: 'w-64' }" class="pointer-coarse:hidden">
+    <UButton
+      v-bind="tone"
+      :size="size"
+      :icon="platformIcon(primary)"
+      trailing-icon="i-hugeicons-arrow-down-01"
+      class="press whitespace-nowrap"
+      :class="{ 'rounded-full': compact }"
+    >
+      <template v-if="compact">
+        <span class="sm:hidden">{{ props.labels.short }}</span>
+        <span class="hidden sm:inline">{{ fullLabel }}</span>
+      </template>
+      <template v-else>{{ fullLabel }}</template>
+    </UButton>
+    <template #download-label="{ item }">
+      <span class="flex w-full justify-between gap-3">
+        <span class="text-ink">{{ item.label }}</span>
+        <span class="text-muted">{{ item.detail }}</span>
+      </span>
+    </template>
+  </UDropdownMenu>
+  <!--
+    Split button: the main part (the platform's logo, then "Download Orso") downloads the default
     build straight away; the arrow part opens the menu with every build (logo, platform, chip and file
     type) and All releases.
   -->
-  <UFieldGroup class="min-w-0 pointer-coarse:hidden">
+  <UFieldGroup v-else class="min-w-0 pointer-coarse:hidden">
     <UButton
       v-bind="tone"
       :size="size"
@@ -144,6 +172,7 @@ const items = computed<DropdownMenuItem[][]>(() => [
     :size="size"
     :icon="copied ? 'i-hugeicons-tick-02' : 'i-hugeicons-computer-phone-sync'"
     class="press hidden min-w-0 pointer-coarse:inline-flex"
+    :class="{ 'rounded-full': compact }"
     @click="sendToComputer"
   >
     <span aria-live="polite">{{ sendLabel }}</span>

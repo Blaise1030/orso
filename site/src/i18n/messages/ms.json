@@ -12,6 +12,13 @@
       "privacy": "Privasi",
       "accept": "Terima",
       "decline": "Tolak"
+    },
+    "askAi": {
+      "label": "Tanya AI anda apa itu Orso",
+      "placeholder": "Tanya AI anda apa itu Orso",
+      "prompt": "Apakah Orso?",
+      "close": "Tutup",
+      "open": "Tanya {name}"
     }
   },
   "nav": {
@@ -21,6 +28,8 @@
     "blog": "Blog",
     "help": "Bantuan",
     "github": "GitHub",
+    "starOnGithub": "Bintangi di GitHub",
+    "starOnGithubShort": "Bintang",
     "getOrso": "Dapatkan Orso",
     "main": "Utama",
     "menu": "Menu",
@@ -52,8 +61,9 @@
     "copyright": "© {year} {name}"
   },
   "download": {
-    "button": "Muat turun untuk {platform}",
-    "short": "Muat turun",
+    "button": "Muat turun Orso",
+    "short": "Muat turun Orso",
+    "float": "Muat turun Orso",
     "otherPlatform": "Pilih platform lain",
     "allReleases": "Semua keluaran di GitHub",
     "thanksTitle": "Terima kasih kerana memuat turun Orso",

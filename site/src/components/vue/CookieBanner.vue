@@ -19,6 +19,7 @@ function choose(value: Consent) {
   <div
     v-if="show"
     role="region"
+    data-cookie-banner
     :aria-label="props.labels.privacy"
     class="fixed inset-x-gutter bottom-gutter z-50 flex flex-col gap-3 rounded-lg border border-line bg-surface p-4 text-small text-muted shadow-raised sm:right-auto sm:max-w-sm"
   >

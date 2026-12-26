@@ -42,8 +42,9 @@ test("reports failure when it can neither share nor copy, so the button can open
 
 test("touch-screen visitors see the send-link button instead of the download", () => {
   const button = readFileSync(resolve(import.meta.dirname, "..", "src/components/vue/DownloadButton.vue"), "utf8");
-  // The download split button hides on a touch-first device; the send-link button shows only there.
-  assert.match(button, /<UFieldGroup class="[^"]*\bpointer-coarse:hidden\b/);
+  // The download control hides on a touch-first device; the send-link button shows only there.
+  assert.match(button, /pointer-coarse:hidden/);
+  assert.match(button, /<UFieldGroup v-else class="[^"]*\bpointer-coarse:hidden\b/);
   const send = button.match(/<UButton[^>]*data-send-link[^>]*>/)?.[0] ?? "";
   assert.match(send, /class="[^"]*\bhidden\b[^"]*\bpointer-coarse:inline-flex\b/);
 });

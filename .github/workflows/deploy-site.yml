@@ -111,6 +111,7 @@ jobs:
       - run: npm run build
         env:
           PUBLIC_SITE_URL: ${{ vars.PUBLIC_SITE_URL }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Start GitHub deployment (preview)
         id: preview_deployment

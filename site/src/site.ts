@@ -3,7 +3,7 @@ import en from "./i18n/messages/en.json";
 /**
  * Site-wide name, links and release details, rendered by `layouts/Base.astro`. Every label the
  * visitor reads lives in `src/i18n/messages/en.json` (and its translations); links here name
- * their label by `key`: `nav.<key>` for header links, `footer.links.<key>` for footer links.
+ * their label by `key`: `nav.<key>` for header and footer nav links, `footer.links.<key>` for footer links.
  */
 export type FooterLink = { key: keyof typeof en.footer.links; href: string };
 
@@ -21,6 +21,11 @@ export const site = {
     { key: "product", href: "#product" },
     { key: "howItWorks", href: "#how-it-works" },
     { key: "faq", href: "#faq" },
+    { key: "blog", href: "/blog/" },
+    { key: "help", href: "/help/" },
+  ],
+  /** Header links, shown in the right-hand island. */
+  headerNav: [
     { key: "blog", href: "/blog/" },
     { key: "help", href: "/help/" },
   ],
