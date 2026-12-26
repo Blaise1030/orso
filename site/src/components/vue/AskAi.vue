@@ -76,12 +76,11 @@ onBeforeUnmount(() => {
 <template>
   <form
     v-if="visible"
-    class="ask-ai fixed right-gutter left-gutter z-40 flex items-center gap-3 rounded-full border border-night-line bg-night py-2 pr-2 pl-4 text-on-night shadow-raised sm:left-auto"
+    class="ask-ai fixed right-gutter left-gutter z-40 flex items-center gap-1.5 rounded-full border border-night-line bg-night py-1 pr-1 pl-3 text-on-night shadow-raised sm:left-auto"
     :class="cookieOpen ? 'bottom-52 sm:bottom-gutter' : 'bottom-gutter'"
     :aria-label="props.labels.label"
     @submit.prevent="openFirst"
   >
-    <span class="size-3 shrink-0 rounded-sm bg-claude" aria-hidden="true"></span>
     <label class="sr-only" for="ask-ai-question">{{ props.labels.label }}</label>
     <input
       id="ask-ai-question"
@@ -90,7 +89,7 @@ onBeforeUnmount(() => {
       name="q"
       autocomplete="off"
       :placeholder="props.labels.placeholder"
-      class="min-w-0 flex-1 bg-transparent text-body text-on-night outline-none placeholder:text-on-night-muted sm:w-72 sm:flex-none"
+      class="min-w-0 flex-1 bg-transparent text-small text-on-night outline-none placeholder:text-on-night-muted sm:w-52 sm:flex-none"
     />
     <div class="flex shrink-0 items-center">
       <a
@@ -99,24 +98,24 @@ onBeforeUnmount(() => {
         :href="hrefFor(provider)"
         :aria-label="props.labels.open.replace('{name}', provider.name)"
         :title="provider.name"
-        class="press grid size-10 place-items-center rounded-full text-on-night hover:bg-night-ghost"
+        class="press grid size-8 place-items-center rounded-full text-on-night hover:bg-night-ghost"
         target="_blank"
         rel="noopener noreferrer"
       >
-        <UIcon v-if="provider.id === 'chatgpt'" name="i-simple-icons-openai" class="size-5" aria-hidden="true" />
-        <UIcon v-else-if="provider.id === 'claude'" name="i-simple-icons-claude" class="size-5" aria-hidden="true" />
-        <UIcon v-else-if="provider.id === 'perplexity'" name="i-simple-icons-perplexity" class="size-5" aria-hidden="true" />
-        <UIcon v-else-if="provider.id === 'grok'" name="i-hugeicons-grok" class="size-5" aria-hidden="true" />
-        <UIcon v-else name="i-simple-icons-mistralai" class="size-5" aria-hidden="true" />
+        <UIcon v-if="provider.id === 'chatgpt'" name="i-simple-icons-openai" class="size-4" aria-hidden="true" />
+        <UIcon v-else-if="provider.id === 'claude'" name="i-simple-icons-claude" class="size-4" aria-hidden="true" />
+        <UIcon v-else-if="provider.id === 'perplexity'" name="i-simple-icons-perplexity" class="size-4" aria-hidden="true" />
+        <UIcon v-else-if="provider.id === 'grok'" name="i-hugeicons-grok" class="size-4" aria-hidden="true" />
+        <UIcon v-else name="i-simple-icons-mistralai" class="size-4" aria-hidden="true" />
       </a>
     </div>
     <button
       type="button"
-      class="press grid size-10 shrink-0 place-items-center rounded-full text-on-night-muted hover:bg-night-ghost hover:text-on-night"
+      class="press grid size-8 shrink-0 place-items-center rounded-full text-on-night-muted hover:bg-night-ghost hover:text-on-night"
       :aria-label="props.labels.close"
       @click="dismiss"
     >
-      <UIcon name="i-hugeicons-cancel-01" class="size-5" aria-hidden="true" />
+      <UIcon name="i-hugeicons-cancel-01" class="size-4" aria-hidden="true" />
     </button>
   </form>
 </template>

@@ -312,13 +312,9 @@
 .site-header > .page > :is(a, div) {
   @apply m-0 h-11 rounded-full bg-surface-raised/75 p-1 shadow-header-pill ring-1 ring-line/70 backdrop-blur-xl;
 }
-/* At the top of a page (and over the home hero) the groups stay unfilled; the hairline border stays. */
+/* At the top of a page (and over the home hero) the groups sit bare; their cards and border appear once it scrolls. */
 .site-header:is([data-at-top], [data-over-hero]) > .page > :is(a, div) {
-  @apply bg-transparent shadow-none backdrop-blur-none;
-}
-/* Over the dark hero painting, a light hairline reads on the landscape. */
-.site-header[data-over-hero] > .page > :is(a, div) {
-  @apply ring-on-night/40;
+  @apply bg-transparent shadow-none ring-0 backdrop-blur-none;
 }
 .site-header > .page > a {
   @apply inline-flex items-center justify-center px-2.5;

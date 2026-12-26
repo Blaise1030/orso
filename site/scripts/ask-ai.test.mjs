@@ -38,4 +38,7 @@ test("the bar is on every page with a header, and stays off the demo", () => {
   assert.match(read("src/pages/[...locale]/try.astro"), /header=\{false\}/);
   assert.equal(JSON.parse(read("src/i18n/messages/en.json")).site.askAi.placeholder, "Ask your AI what Orso is");
   assert.doesNotMatch(read("src/layouts/Base.astro"), /ScrollDownload/);
+  assert.doesNotMatch(bar, /bg-claude/);
+  assert.match(bar, /sm:w-52/);
+  assert.match(bar, /size-8/);
 });
