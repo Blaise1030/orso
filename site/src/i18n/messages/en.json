@@ -488,16 +488,16 @@
       "builder-io": {
         "title": "Orso vs Builder.io",
         "description": "Orso and Builder.io compared: where your content lives, how edits are reviewed, what AI costs, and when Builder.io is the better choice.",
-        "intro": "Builder.io is a hosted visual CMS with a separate AI code product. Orso is a free Mac app that turns the GitHub repo of an Astro site into its CMS. Here is how they differ, and when each one fits.",
+        "intro": "Builder.io is a hosted visual CMS with a separate AI code product. Orso is a free Mac app that turns your site's GitHub repo into its CMS. Here is how they differ, and when each one fits.",
         "reviewed": "Reviewed 15 December 2026 against Builder.io's own pages. Prices and features change, so check the sources below before you decide.",
         "choices": {
           "them": {
             "title": "Choose Builder.io if",
-            "body": "You want to build pages visually from approved components, run tests, variants and personalisation, or you need SSO, custom roles, approval workflows and audit trails. It also suits sites built with React, Next.js, Vue, Svelte or Angular, and teams on Windows or Linux."
+            "body": "You want to build pages visually from approved components, run tests, variants and personalisation, or you need SSO, custom roles, approval workflows and audit trails. It also suits teams on Windows or Linux."
           },
           "orso": {
             "title": "Choose Orso if",
-            "body": "Your site is built with Astro and lives on GitHub, and you want its content to stay as files in your repo. Every edit, by a person or a coding agent, goes live through a GitHub pull request you review. The agent runs on your existing Claude Code subscription, so Orso adds no AI charges. You need a Mac."
+            "body": "Your site lives on GitHub, and you want its content to stay as files in your repo. Every edit, by a person or a coding agent, goes live through a GitHub pull request you review. The agent runs on your existing Claude Code subscription, so Orso adds no AI charges. You need a Mac."
           }
         },
         "columns": {
@@ -509,12 +509,12 @@
           "what": {
             "topic": "What it is",
             "them": "Two products: Content, an “Agentic CMS for content teams”, and Code, a visual IDE that also works on your existing repo.",
-            "orso": "A Mac app that turns your GitHub repo into the CMS for your Astro site."
+            "orso": "A Mac app that turns your GitHub repo into the CMS for your site."
           },
           "content": {
             "topic": "Where content lives",
             "them": "In Builder. It calls itself “a headless CMS like any other”: your site queries content through its Content API, or you merge generated code into your codebase.",
-            "orso": "In your repo, as Markdown, MDX or JSON files in your Astro content collections. The site stays a plain Astro project."
+            "orso": "In your repo, as Markdown, MDX or JSON files. The site stays a plain project in the framework you chose."
           },
           "editing": {
             "topic": "How people edit",
@@ -539,7 +539,7 @@
           "frameworks": {
             "topic": "Frameworks",
             "them": "SDKs for React, Next.js, Vue, Svelte and Angular. Astro's docs include a Builder.io guide.",
-            "orso": "Astro only (version 7.3 or later)."
+            "orso": "Templates for Astro, Next.js, Nuxt, 11ty, SvelteKit, Remix and TanStack Start. Existing sites need a dev script and an orso.yml file."
           },
           "runs": {
             "topic": "Where it runs",
@@ -555,7 +555,7 @@
         "sections": {
           "them": {
             "title": "Where Builder.io is the better choice",
-            "body": "Builder.io is made for teams that run many pages and campaigns: visual building from approved components, variants, tests, audience targeting and enterprise controls. Orso has none of those. If marketers need to build pages visually at scale, if you need SSO and fine-grained roles, or if your site isn't built with Astro, Builder.io is the stronger fit."
+            "body": "Builder.io is made for teams that run many pages and campaigns: visual building from approved components, variants, tests, audience targeting and enterprise controls. Orso has none of those. If marketers need to build pages visually at scale, or if you need SSO and fine-grained roles, Builder.io is the stronger fit."
           },
           "orso": {
             "title": "Where Orso is different",
@@ -613,7 +613,7 @@
           },
           "orso": {
             "title": "Choose Orso if",
-            "body": "Your Astro site is on GitHub and editors need to change more than form fields: they can ask a coding agent for a new section or a layout change and see it in a live preview. Every edit goes through a pull request at no cost, and the agent uses your own Claude Code subscription. You need a Mac."
+            "body": "Your site is on GitHub and editors need to change more than form fields: they can ask a coding agent for a new section or a layout change and see it in a live preview. Every edit goes through a pull request at no cost, and the agent uses your own Claude Code subscription. You need a Mac."
           }
         },
         "columns": {
@@ -657,7 +657,7 @@
             "topic": "Frameworks",
             "decap": "Most static site generators. Astro's docs include a Decap CMS guide.",
             "tina": "The framework you choose. Astro is its default starter.",
-            "orso": "Astro only (version 7.3 or later)."
+            "orso": "Templates for Astro, Next.js, Nuxt, 11ty, SvelteKit, Remix and TanStack Start. Existing sites need a dev script and an orso.yml file."
           }
         },
         "sections": {
@@ -667,7 +667,7 @@
           },
           "them": {
             "title": "Where Decap CMS and TinaCMS are the better choice",
-            "body": "Editors open a web page and start writing: nothing to install, on any operating system. Both work with more frameworks than Orso, and Decap works with more Git hosts. If your editors use Windows or Linux, or your site isn't built with Astro, choose one of them."
+            "body": "Editors open a web page and start writing: nothing to install, on any operating system. Decap also works with more Git hosts. If your editors use Windows or Linux, choose one of them."
           },
           "orso": {
             "title": "Where Orso is different",
@@ -737,7 +737,7 @@
           },
           "orso": {
             "title": "Orso",
-            "body": "A Mac app on top of your Astro site's GitHub repo. Editors use forms and a live preview, or ask a coding agent for layout changes, and every edit is a GitHub pull request you review. Free and MIT-licensed, using your own Claude Code subscription. Mac, Astro and GitHub only."
+            "body": "A Mac app on top of your Astro site's GitHub repo. Editors use forms and a live preview, or ask a coding agent for layout changes, and every edit is a GitHub pull request you review. Free and MIT-licensed, using your own Claude Code subscription. Mac and GitHub only."
           }
         },
         "columns": {
@@ -868,7 +868,6 @@
     "home": "Home"
   },
   "legal": {
-    "lastUpdated": "Last updated",
-    "placeholder": "Placeholder text. Replace this page with your own policy, reviewed by someone qualified, before you launch."
+    "lastUpdated": "Last updated"
   }
 }

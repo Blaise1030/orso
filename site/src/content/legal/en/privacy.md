@@ -1,14 +1,22 @@
 ---
 title: Privacy policy
 description: What Project Orso does with your information, on this website and in the Mac app.
-updated: "2026-12-17"
+updated: "2026-12-26"
 ---
 
 Project Orso is a free, open-source Mac app. It has no accounts and no servers that hold your content. This policy explains what happens to your information when you visit this website or use the app.
 
 ## This website
 
-This website does not use analytics, advertising or tracking cookies. Like any website, the company that hosts it may keep standard server logs, such as your IP address and the pages you request, to keep the site running and secure.
+We use [PostHog](https://posthog.com/privacy) to count visits and improve this site. It records the pages you view, how you got here (the referring site and any campaign tags in the link), when you download the app, how fast pages load, and basic details about your browser and device. This data goes to PostHog's servers in the United States, which also receive your IP address, as any website you connect to does.
+
+- **Before you choose, or if you decline,** we count your visit without setting cookies, so we can't tell when you come back.
+- **If you accept,** PostHog also keeps an ID in cookies and your browser's storage, so we can tell when you return.
+- **Your choice** is saved in your browser. To change it, clear this site's data in your browser settings and the question appears again.
+
+We don't use advertising, and we don't record your screen or what you type.
+
+Like any website, the company that hosts this one may keep standard server logs, such as your IP address and the pages you request, to keep the site running and secure.
 
 ## The Mac app
 
