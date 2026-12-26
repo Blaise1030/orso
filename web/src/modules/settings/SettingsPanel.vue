@@ -8,6 +8,7 @@ import UIcon from "@nuxt/ui/components/Icon.vue";
 import { useDaemon } from "@/core/daemon";
 import { useProjectsStore } from "@/modules/projects";
 import SegmentedControl from "@/components/ui/SegmentedControl.vue";
+import { SETTINGS_HELP_URL, askAgentAboutSettings } from "./agentRequests";
 import SettingsEditor from "./SettingsEditor.vue";
 import SchemaField from "./SchemaField.vue";
 import { orsoSchema } from "./orsoSchema";
@@ -62,10 +63,23 @@ onBeforeUnmount(() => { window.removeEventListener("beforeunload", beforeUnload)
 <template>
   <div class="relative flex h-full min-h-0 flex-col" data-testid="settings-panel">
     <template v-if="store.doc">
-      <header class="bar-fade pointer-events-none absolute start-2 end-[max(0.45rem,var(--shell-chat,0px))] top-(--shell-top) z-10 flex items-center justify-between gap-2 pt-1.5" data-full-bleed>
+      <header class="@container bar-fade pointer-events-none absolute start-2 end-[max(0.45rem,var(--shell-chat,0px))] top-(--shell-top) z-10 flex items-center justify-between gap-2 pt-1.5" data-full-bleed>
         <div class="flex items-center px-1 py-0.5 pointer-events-auto min-w-0 gap-1 ps-2 pe-2" data-pill>
         <h2 class="text-highlighted truncate px-1 text-sm font-medium" data-testid="settings-file">{{ store.file }}</h2>
         <UBadge color="neutral" variant="subtle" size="sm" icon="i-hugeicons-git-branch" :label="store.doc.branch" class="min-w-0 truncate" />
+        <UButton
+          :to="SETTINGS_HELP_URL"
+          target="_blank"
+          color="neutral"
+          variant="ghost"
+          size="sm"
+          square
+          icon="i-hugeicons-help-circle"
+          class="text-muted shrink-0"
+          :aria-label="`Help with ${store.file}`"
+          :title="`Help with ${store.file}`"
+          data-testid="settings-help"
+        />
         </div>
         <div class="flex items-center px-1 py-0.5 pointer-events-auto ml-auto shrink-0 gap-2" data-pill>
           <SegmentedControl
@@ -85,6 +99,18 @@ onBeforeUnmount(() => { window.removeEventListener("beforeunload", beforeUnload)
             <UIcon name="i-hugeicons-alert-circle" class="size-3.5" aria-hidden="true" />
             {{ problemCount === 1 ? "1 problem" : `${problemCount} problems` }}
           </span>
+          <UButton
+            color="neutral"
+            variant="ghost"
+            size="sm"
+            icon="i-hugeicons-sparkles"
+            label="Ask assistant"
+            aria-label="Ask assistant"
+            title="Ask assistant"
+            :ui="{ label: 'hidden @2xl:inline' }"
+            data-testid="settings-ask-assistant"
+            @click="askAgentAboutSettings(store.file, problems, store.dirty ? store.text : null)"
+          />
           <UButton
             v-if="store.canConvert"
             color="neutral"

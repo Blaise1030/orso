@@ -18,6 +18,8 @@ Open **Settings** in the project's left-hand rail. You can edit the file two way
 - **Form** shows the main keys, with a short help line and the default where there is one. Fill in a field and orso writes the YAML for you.
 - **YAML** shows the file as text, with comments and layout kept as you wrote them.
 
+For help, choose **Ask assistant** in the header. It puts a request in the chat with any problems and unsaved edits, for you to finish and send. The **?** button opens this article.
+
 Choose **Save** to write the file. Like any other edit, it is saved on a draft. If you are on the live site, orso starts a draft for it.
 
 orso checks the file as you type:
