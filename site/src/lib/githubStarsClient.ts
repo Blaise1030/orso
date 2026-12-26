@@ -23,8 +23,8 @@ export async function refreshGithubStars(root: ParentNode = document, fetchImpl:
       typeof data?.stargazers_count === "number" && Number.isFinite(data.stargazers_count) && data.stargazers_count >= 0
         ? Math.floor(data.stargazers_count)
         : 0;
-    const label = link.querySelector("[data-slot='label']");
-    if (label) label.textContent = String(count);
+    const countEl = link.querySelector("[data-github-star-count]");
+    if (countEl) countEl.textContent = String(count);
     const one = link.dataset.starLabelOne;
     const other = link.dataset.starLabelOther;
     if (one && other) link.setAttribute("aria-label", fill(count === 1 ? one : other, count));

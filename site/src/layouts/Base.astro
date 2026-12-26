@@ -169,17 +169,20 @@ const starLabels = group<{ githubStars: { one: string; other: string } }>("nav")
               to={site.secondaryCta.href}
               aria-label={t("nav.githubStars", { count: stars })}
               icon="i-simple-icons-github"
-              label={String(stars)}
               color="neutral"
               variant="ghost"
-              class="header-quiet press shrink-0 tabular-nums"
+              class="header-quiet press shrink-0 whitespace-nowrap"
               target="_blank"
               rel="noopener noreferrer"
               data-github-stars
               data-github-href={site.secondaryCta.href}
               data-star-label-one={starLabels.one}
               data-star-label-other={starLabels.other}
-            />
+            >
+              <span class="lg:hidden">{t("nav.starOnGithubShort")}</span>
+              <span class="hidden lg:inline">{t("nav.starOnGithub")}</span>
+              <span class="tabular-nums" data-github-star-count>{stars}</span>
+            </UButton>
             <DownloadButton client:load compact labels={group("download")} />
           </div>
         </div>

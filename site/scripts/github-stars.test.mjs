@@ -73,16 +73,16 @@ test("a failed request is retried instead of sticking at 0", async () => {
 });
 
 test("the browser refresh writes the live count onto the header link", async () => {
-  const label = { textContent: "0" };
-  const attrs = { "aria-label": "GitHub, 0 stars" };
+  const countEl = { textContent: "0" };
+  const attrs = { "aria-label": "Star on GitHub, 0 stars" };
   const link = {
     href,
     dataset: {
       githubHref: href,
-      starLabelOne: "GitHub, {count} star",
-      starLabelOther: "GitHub, {count} stars",
+      starLabelOne: "Star on GitHub, {count} star",
+      starLabelOther: "Star on GitHub, {count} stars",
     },
-    querySelector: (sel) => (sel === "[data-slot='label']" ? label : null),
+    querySelector: (sel) => (sel === "[data-github-star-count]" ? countEl : null),
     setAttribute: (name, value) => {
       attrs[name] = value;
     },
@@ -91,18 +91,20 @@ test("the browser refresh writes the live count onto the header link", async () 
     { querySelector: (sel) => (sel === "a[data-github-stars]" ? link : null) },
     async () => ({ ok: true, json: async () => ({ stargazers_count: 1 }) }),
   );
-  assert.equal(label.textContent, "1");
-  assert.equal(attrs["aria-label"], "GitHub, 1 star");
+  assert.equal(countEl.textContent, "1");
+  assert.equal(attrs["aria-label"], "Star on GitHub, 1 star");
 });
 
 test("the header GitHub button shows the star count", () => {
   const source = read("src/layouts/Base.astro");
   assert.match(source, /githubStarCount/);
-  assert.match(source, /label=\{String\(stars\)\}/);
+  assert.match(source, /nav\.starOnGithub/);
+  assert.match(source, /data-github-star-count/);
   assert.match(source, /nav\.githubStars/);
   assert.match(source, /data-github-stars/);
   assert.match(source, /refreshGithubStars/);
   const messages = JSON.parse(read("src/i18n/messages/en.json"));
-  assert.equal(messages.nav.githubStars.one, "GitHub, {count} star");
-  assert.equal(messages.nav.githubStars.other, "GitHub, {count} stars");
+  assert.equal(messages.nav.starOnGithub, "Star on GitHub");
+  assert.equal(messages.nav.githubStars.one, "Star on GitHub, {count} star");
+  assert.equal(messages.nav.githubStars.other, "Star on GitHub, {count} stars");
 });
