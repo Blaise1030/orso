@@ -1,5 +1,24 @@
 # Changelog
 
+## v0.1.43
+
+[compare changes](https://github.com/Blaise1030/CMS/compare/nightly...v0.1.43)
+
+### Features
+
+- **ui:** Say draft instead of task everywhere ([#646](https://github.com/Blaise1030/CMS/pull/646))
+- **ctl:** Point agents at the help docs, and serve each article as Markdown ([#649](https://github.com/Blaise1030/CMS/pull/649))
+- **settings:** Link to help and ask the assistant from orso.yml settings ([#651](https://github.com/Blaise1030/CMS/pull/651))
+
+### Performance
+
+- **assistant:** Start chats with a short guide and read the rest when needed ([#648](https://github.com/Blaise1030/CMS/pull/648))
+
+### Fixes
+
+- **assistant:** Do every request on the open draft without comment ([#647](https://github.com/Blaise1030/CMS/pull/647))
+- **site:** Show demo onboarding only from the landing page ([#650](https://github.com/Blaise1030/CMS/pull/650))
+
 ## v0.1.42
 
 [compare changes](https://github.com/Blaise1030/CMS/compare/nightly...v0.1.42)
