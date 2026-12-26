@@ -29,3 +29,12 @@ test("the hero and header downloads are one dropdown trigger with a chevron at t
   assert.match(button, /v-if="dropdown"/);
   assert.match(button, /trailing-icon="i-hugeicons-arrow-down-01"/);
 });
+
+test("every download button says Download, without a platform name", () => {
+  for (const locale of ["en", "zh", "ms"]) {
+    const download = JSON.parse(read(`src/i18n/messages/${locale}.json`)).download;
+    assert.equal(download.button, download.short, `${locale} download button matches the short label`);
+    assert.doesNotMatch(download.button, /macOS|\{platform\}/i, `${locale} download button names no platform`);
+  }
+  assert.doesNotMatch(read("src/components/vue/DownloadButton.vue"), /labels\.button\.replace\("\{platform\}"/);
+});

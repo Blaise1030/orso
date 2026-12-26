@@ -60,7 +60,7 @@
     "copyright": "© {year} {name}"
   },
   "download": {
-    "button": "Download for {platform}",
+    "button": "Download",
     "short": "Download",
     "otherPlatform": "Choose another platform",
     "allReleases": "All releases on GitHub",

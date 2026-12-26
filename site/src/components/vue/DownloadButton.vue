@@ -11,7 +11,7 @@ import { track } from "../../lib/analytics";
 
 const { repo, sponsorUrl, downloads } = site.release;
 
-/** The button's copy, from `download` in src/i18n/messages (`{platform}` is filled in here). */
+/** The button's copy, from `download` in src/i18n/messages. */
 export type DownloadLabels = {
   button: string;
   short: string;
@@ -47,7 +47,7 @@ type Download = (typeof downloads)[number];
 /** `releases/latest/download` redirects to the newest release's asset, so no version is in the URL. */
 const assetUrl = (d: { target: string; ext: string }) => `${repo}/releases/latest/download/orso-${d.target}.${d.ext}`;
 
-/** Orso is a Mac app; the button names the first download's platform, and the menu lists every build. */
+/** Orso is a Mac app; the button uses the first download, and the menu lists every build. */
 const primary = ref<Download>(downloads[0]);
 
 /** The platform's logo, shown at the front of the button and beside each build in the menu. */
@@ -55,7 +55,7 @@ const platformIcons: Record<string, string> = { mac: "i-simple-icons-apple" };
 const platformIcon = (d: Download) => platformIcons[d.os] ?? "i-hugeicons-download-04";
 
 const size = computed(() => (props.compact ? "sm" : "lg"));
-const fullLabel = computed(() => props.labels.button.replace("{platform}", primary.value.label));
+const fullLabel = computed(() => props.labels.button);
 
 /** The link still downloads the file; the thank-you popup opens alongside it. */
 const downloaded = ref<Download | null>(null);
@@ -103,7 +103,7 @@ const items = computed<DropdownMenuItem[][]>(() => [
 
 <template>
   <!--
-    Dropdown trigger: the whole button (logo, "Download for macOS", chevron) opens the menu of builds
+    Dropdown trigger: the whole button (logo, "Download", chevron) opens the menu of builds
     and All releases. Used on the hero and in the header.
   -->
   <UDropdownMenu v-if="dropdown" :items="items" :content="{ align: compact ? 'end' : 'start' }" :ui="{ content: 'w-64' }" class="pointer-coarse:hidden">
@@ -129,7 +129,7 @@ const items = computed<DropdownMenuItem[][]>(() => [
     </template>
   </UDropdownMenu>
   <!--
-    Split button: the main part (the platform's logo, then "Download for macOS") downloads the default
+    Split button: the main part (the platform's logo, then "Download") downloads the default
     build straight away; the arrow part opens the menu with every build (logo, platform, chip and file
     type) and All releases.
   -->

@@ -55,7 +55,7 @@
     "copyright": "© {year} {name}"
   },
   "download": {
-    "button": "Muat turun untuk {platform}",
+    "button": "Muat turun",
     "short": "Muat turun",
     "otherPlatform": "Pilih platform lain",
     "allReleases": "Semua keluaran di GitHub",
