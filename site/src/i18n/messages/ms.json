@@ -1,6 +1,6 @@
 {
   "site": {
-    "tagline": "Repositori GitHub anda sudah menjadi CMS",
+    "tagline": "Repositori GitHub anda sudah menjadi CMS natif AI",
     "description": "Berikan pasukan editor untuk Markdown dalam repo anda. Setiap perubahan ialah pull request. Kandungan kekal milik anda.",
     "homeLabel": "Laman utama {name}",
     "alpha": "Alpha",
@@ -85,7 +85,7 @@
   },
   "home": {
     "hero": {
-      "headline": "Repositori GitHub anda sudah menjadi CMS.",
+      "headline": "Repositori GitHub anda sudah menjadi CMS natif AI.",
       "body": "Pasukan anda menyunting laman secara visual dalam Orso. Anda menyemak setiap perubahan sebagai pull request.",
       "secondary": "Tonton lawatan",
       "note": "Percuma dan sumber terbuka · Kandungan anda kekal di GitHub",

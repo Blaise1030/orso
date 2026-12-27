@@ -1,6 +1,6 @@
 # orso
 
-A Mac app that turns your GitHub repo into the CMS for your site. Edit pages with forms
+A Mac app that turns your GitHub repo into an AI-native CMS for your site. Edit pages with forms
 and a live preview, ask your coding agent to change things, and publish through a normal GitHub
 pull request.
 

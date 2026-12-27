@@ -1,6 +1,6 @@
 {
   "site": {
-    "tagline": "Your GitHub repository is already a CMS",
+    "tagline": "Your GitHub repository is already an AI-native CMS",
     "description": "Give your team an editor for the Markdown in your repo. Every change is a pull request. Content stays yours.",
     "homeLabel": "{name} home",
     "alpha": "Alpha",
@@ -95,7 +95,7 @@
   },
   "home": {
     "hero": {
-      "headline": "Your GitHub repository is already a CMS.",
+      "headline": "Your GitHub repository is already an AI-native CMS.",
       "body": "Your team edits the site visually in Orso. You review every change as a pull request.",
       "secondary": "Watch the tour",
       "note": "Free and open source · Your content stays in GitHub",
@@ -520,7 +520,7 @@
           "what": {
             "topic": "What it is",
             "them": "Two products: Content, an “Agentic CMS for content teams”, and Code, a visual IDE that also works on your existing repo.",
-            "orso": "A Mac app that turns your GitHub repo into the CMS for your site."
+            "orso": "A Mac app that turns your GitHub repo into an AI-native CMS for your site."
           },
           "content": {
             "topic": "Where content lives",
