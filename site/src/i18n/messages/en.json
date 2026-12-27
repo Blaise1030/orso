@@ -63,7 +63,8 @@
       "github": "GitHub",
       "x": "Follow Blaise on X"
     },
-    "copyright": "© {year} {name}"
+    "copyright": "© {year} {name}",
+    "productHunt": "Orso on Product Hunt"
   },
   "download": {
     "button": "Download Orso",

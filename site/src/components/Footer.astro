@@ -72,6 +72,24 @@ const watermark = site.name.split(" ").at(-1);
             <BearMark class="h-10 w-auto transition-transform duration-gentle ease-settle group-hover/brand:-translate-y-0.5" />
           </a>
           <p class="mt-4 max-w-xs text-body text-ink/80">{t("site.tagline")}</p>
+          <a
+            class="mt-6 inline-block"
+            href={site.productHunt.href}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <picture>
+              <source srcset={site.productHunt.badge.dark} media="(prefers-color-scheme: dark)" />
+              <img
+                src={site.productHunt.badge.light}
+                alt={t("footer.productHunt")}
+                width="250"
+                height="54"
+                loading="lazy"
+                decoding="async"
+              />
+            </picture>
+          </a>
           <p class="m-0 mt-6 text-small text-ink/80">{t("footer.copyright", { year: String(year), name: site.name })}</p>
         </div>
 
