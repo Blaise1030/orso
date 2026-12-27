@@ -58,7 +58,8 @@
       "portfolio": "Portfolio",
       "github": "GitHub"
     },
-    "copyright": "© {year} {name}"
+    "copyright": "© {year} {name}",
+    "productHunt": "Orso di Product Hunt"
   },
   "download": {
     "button": "Muat turun Orso",

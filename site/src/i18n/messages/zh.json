@@ -58,7 +58,8 @@
       "portfolio": "作品集",
       "github": "GitHub"
     },
-    "copyright": "© {year} {name}"
+    "copyright": "© {year} {name}",
+    "productHunt": "Orso 的 Product Hunt 页面"
   },
   "download": {
     "button": "下载 Orso",

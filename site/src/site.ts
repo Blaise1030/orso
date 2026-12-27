@@ -81,4 +81,12 @@ export const site = {
     { key: "portfolio", href: "https://blaisetiong.dev", icon: "globe" as const },
     { key: "x", href: "https://x.com/blaise1030", icon: "x" as const },
   ],
+  /** Product Hunt featured badge in the footer. Light and dark SVGs follow the colour scheme. */
+  productHunt: {
+    href: "https://www.producthunt.com/products/orso-2?embed=true&utm_source=badge-featured&utm_medium=badge&utm_campaign=badge-orso-2",
+    badge: {
+      light: "https://api.producthunt.com/widgets/embed-image/v1/featured.svg?post_id=1383342&theme=light",
+      dark: "https://api.producthunt.com/widgets/embed-image/v1/featured.svg?post_id=1383342&theme=dark",
+    },
+  },
 };
