@@ -38,7 +38,7 @@ test("app captures and clips are all in use", () => {
 
 test("hero keeps the headline and speaks to the developer", () => {
   const hero = messages().home.hero;
-  assert.equal(hero.headline, "Your GitHub repository is already a CMS.");
+  assert.equal(hero.headline, "Your GitHub repository is already an AI-native CMS.");
   assert.match(hero.body, /visually.*review.*pull request/i);
   assert.match(hero.note, /open source.*GitHub/i);
   const source = read("src/components/sections/Hero.astro");

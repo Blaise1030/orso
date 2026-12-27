@@ -1,6 +1,6 @@
 {
   "site": {
-    "tagline": "你的 GitHub 仓库本身就是 CMS",
+    "tagline": "你的 GitHub 仓库本身就是 AI 原生 CMS",
     "description": "给团队一个编辑器，直接改仓库里的 Markdown。每次修改都是拉取请求。内容始终归你。",
     "homeLabel": "{name} 首页",
     "alpha": "Alpha",
@@ -85,7 +85,7 @@
   },
   "home": {
     "hero": {
-      "headline": "你的 GitHub 仓库本身就是 CMS。",
+      "headline": "你的 GitHub 仓库本身就是 AI 原生 CMS。",
       "body": "团队在 Orso 中直接编辑网页。每次改动都会生成拉取请求，由你审核。",
       "secondary": "观看导览",
       "note": "免费开源 · 内容始终保存在 GitHub 上",
