@@ -40,7 +40,9 @@ export function startAnalytics() {
     client = posthog;
     started = true;
     posthog.init(KEY, {
-      api_host: "https://us.i.posthog.com",
+      // PostHog's managed reverse proxy: a DNS-only CNAME in Cloudflare. ui_host keeps links to the PostHog app working.
+      api_host: "https://hello.projectorso.cc",
+      ui_host: "https://us.posthog.com",
       defaults: "2025-05-24",
       persistence: persistence(),
       autocapture: false,

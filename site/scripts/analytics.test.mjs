@@ -13,3 +13,8 @@ test("analytics does not load PostHog until the live site starts it", () => {
   assert.match(analytics, /import\.meta\.env\.DEV/);
   assert.match(analytics, /location\.hostname === new URL\(site\.url\)\.hostname/);
 });
+
+test("analytics sends events through the proxy on our own domain", () => {
+  assert.match(analytics, /api_host: "https:\/\/hello\.projectorso\.cc"/);
+  assert.match(analytics, /ui_host: "https:\/\/us\.posthog\.com"/);
+});
