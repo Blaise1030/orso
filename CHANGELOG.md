@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.1.44
+
+[compare changes](https://github.com/Blaise1030/CMS/compare/nightly...v0.1.44)
+
+### Features
+
+- **site:** Send PostHog events through our own domain ([#658](https://github.com/Blaise1030/CMS/pull/658))
+
 ## v0.1.43
 
 [compare changes](https://github.com/Blaise1030/CMS/compare/nightly...v0.1.43)
